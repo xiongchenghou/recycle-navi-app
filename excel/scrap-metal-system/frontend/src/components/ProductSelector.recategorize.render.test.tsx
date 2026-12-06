@@ -75,16 +75,26 @@ const headerOf = (c: HTMLElement, cat: string) => c.querySelector<HTMLElement>(`
 const ptr = (type: string, x: number, y: number, target?: Element | Window) =>
   (target ?? window).dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
 
-/** 鉄くずA を掴み、銅類の見出しの上へ運ぶ。`holdMs` 止めて離す */
+/**
+ * 鉄くずA を掴み、銅類の見出しの上へ運ぶ。`holdMs` 止めて離す。
+ * 🔴 0.3 秒の溜め（HOVER_ARM_MS）を測るので、運ぶ間だけ偽の時計で進める。
+ *    実時間の sleep だと、混んだ CI 機では「止めずに離す」の 140ms が 0.3 秒を越え、
+ *    見出しが armed になって確認条へ回り ps-move-msg が出なかった（run 47612315094）。
+ */
 async function dragToCopperHeader(c: HTMLElement, holdMs: number, release = true) {
   const header = headerOf(c, '銅類');
   document.elementFromPoint = () => header;
   const t = tileOf(c, '鉄くずA');
-  ptr('pointerdown', 50, 10, t);
-  await act(async () => { ptr('pointermove', 320, 10); await sleep(80); });
-  await act(async () => { ptr('pointermove', 330, 15); await sleep(60); });
-  if (holdMs) await act(async () => { await sleep(holdMs); });
-  if (release) await act(async () => { ptr('pointerup', 330, 15); await sleep(30); });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+  try {
+    ptr('pointerdown', 50, 10, t);
+    await act(async () => { ptr('pointermove', 320, 10); await vi.advanceTimersByTimeAsync(80); });
+    await act(async () => { ptr('pointermove', 330, 15); await vi.advanceTimersByTimeAsync(60); });
+    if (holdMs) await act(async () => { await vi.advanceTimersByTimeAsync(holdMs); });
+    if (release) await act(async () => { ptr('pointerup', 330, 15); await vi.advanceTimersByTimeAsync(30); });
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 describe('品目を別の分類の見出しへ（0.3 秒止めて離す）', () => {
