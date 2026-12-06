@@ -8,6 +8,7 @@ import com.scrapmetalrecycling.util.YardLocations;
 import com.scrapmetalrecycling.util.YardScaleRules;
 import com.scrapmetalrecycling.util.YardScaleRules.ScaleNow;
 import com.scrapmetalrecycling.util.YardSerialVote;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,6 +16,7 @@ import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -63,7 +65,11 @@ public class YardArrivalService {
     private final int residentMinutes;
     private final YardLocations locations;
     private final int scaleWindowSeconds;
+    /** 「今」と「今日」の出どころ。本番は JST の実時計。テストは固定時刻を渡す（0 時をまたぐ CI で「今日」がずれないように） */
+    private final Clock clock;
 
+    /** 構築子が 2 つあるので、Spring が使う方を明示する（無いと起動で落ちる） */
+    @Autowired
     public YardArrivalService(JdbcTemplate jdbc,
                               YardPlateHistory history,
                               YardArrivalHub hub,
@@ -74,7 +80,15 @@ public class YardArrivalService {
                               @Value("${app.yard.arrivals.resident-minutes:180}") int residentMinutes,
                               @Value("${app.yard.locations:}") String locations,
                               @Value("${app.yard.scale.window-seconds:600}") int scaleWindowSeconds) {
+        this(jdbc, history, hub, enabled, windowMinutes, offlineAfterSeconds, residentMinutes, locations,
+                scaleWindowSeconds, Clock.system(JstBusinessDate.ZONE));
+    }
+
+    public YardArrivalService(JdbcTemplate jdbc, YardPlateHistory history, YardArrivalHub hub, boolean enabled,
+                              int windowMinutes, int offlineAfterSeconds, int residentMinutes, String locations,
+                              int scaleWindowSeconds, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
         this.history = history;
         this.hub = hub;
         this.enabled = enabled;
@@ -89,7 +103,7 @@ public class YardArrivalService {
     public Snapshot snapshot() {
         // ⚠️ 番号を先に取る。読んだ後に取ると、その隙に進んだ分を「もう見た」ことにして取りこぼす
         String token = hub.token();
-        LocalDateTime now = LocalDateTime.now(JstBusinessDate.ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         if (!enabled) return new Snapshot(token, false, false, now, List.of());
 
         LocalDateTime windowStart = now.minusMinutes(windowMinutes);
@@ -148,7 +162,7 @@ public class YardArrivalService {
     public ScaleNow scaleNow(Long tripId, boolean moving) {
         Set<String> cameras = locations.scaleCameras();
         if (!enabled || cameras.isEmpty()) return YardScaleRules.decide(List.of(), Set.of(), null);
-        return evaluate(LocalDateTime.now(JstBusinessDate.ZONE), tripId, moving, null, null);
+        return evaluate(LocalDateTime.now(clock), tripId, moving, null, null);
     }
 
     /**
@@ -301,13 +315,13 @@ public class YardArrivalService {
     public YardScaleRules.ScaleAt scaleAt(LocalDateTime t, LocalDateTime tripStartedAt) {
         Set<String> cameras = locations.scaleCameras();
         YardScaleRules.Trip trip = t == null || cameras.isEmpty() || tripStartedAt == null || tripStartedAt.isAfter(t)
-                ? null : truckTrip(tripStartedAt, LocalDateTime.now(JstBusinessDate.ZONE));
+                ? null : truckTrip(tripStartedAt, LocalDateTime.now(clock));
         if (t == null || cameras.isEmpty()) return YardScaleRules.decideAt(List.of(), Set.of(), t, trip);
         // received_at は写りより数秒遅い。ずれの上限ぶん広く取り、時刻の選び直しは YardScaleRules で
         LocalDateTime from = (trip != null ? trip.from() : t.minusSeconds(YardScaleRules.LOOKBACK_SECONDS))
                 .minusSeconds(CAPTURED_SKEW_LIMIT_SECONDS);
         LocalDateTime end = trip == null ? t.plusSeconds(YardScaleRules.AFTER_SECONDS)
-                : trip.open() ? LocalDateTime.now(JstBusinessDate.ZONE)
+                : trip.open() ? LocalDateTime.now(clock)
                 : (trip.end() != null && trip.end().isAfter(t) ? trip.end() : t).plusSeconds(YardScaleRules.TRIP_MARGIN_SECONDS);
         LocalDateTime to = end.plusSeconds(CAPTURED_SKEW_LIMIT_SECONDS);
         List<Object> args = new ArrayList<>(cameras);
@@ -366,7 +380,7 @@ public class YardArrivalService {
     public Optional<Snapshot> dismiss(long eventId, String actorName) {
         Optional<String> plate = plateOf(eventId);
         if (plate.isEmpty()) return Optional.empty();
-        LocalDateTime now = LocalDateTime.now(JstBusinessDate.ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         jdbc.update(
                 "UPDATE yard_vehicle_events SET resolution = 'IGNORED', resolution_source = 'MANUAL', "
                         + "resolved_by_name = ?, resolved_at = ? "
@@ -387,7 +401,7 @@ public class YardArrivalService {
     public Optional<Snapshot> restore(long eventId) {
         Optional<String> plate = plateOf(eventId);
         if (plate.isEmpty()) return Optional.empty();
-        LocalDateTime now = LocalDateTime.now(JstBusinessDate.ZONE);
+        LocalDateTime now = LocalDateTime.now(clock);
         jdbc.update(
                 "UPDATE yard_vehicle_events SET resolution = 'SUPERSEDED', resolution_source = NULL, "
                         + "resolved_by_name = NULL, resolved_at = NULL "

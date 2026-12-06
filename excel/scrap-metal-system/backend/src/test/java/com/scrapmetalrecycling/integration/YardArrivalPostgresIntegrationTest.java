@@ -24,6 +24,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import javax.sql.DataSource;
 import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.UUID;
@@ -53,6 +56,9 @@ class YardArrivalPostgresIntegrationTest {
     private static JdbcTemplate jdbc;
     private static final AtomicLong SLIP_NO = new AtomicLong(990_000);
 
+    /** 写り・伝票・心拍を「何分前」で置くときの基準。既定は実時計、居座りの試験だけ昼に固定する */
+    private static Clock clock = Clock.system(JstBusinessDate.ZONE);
+
     private YardArrivalHub hub;
     private YardArrivalService service;
 
@@ -72,13 +78,18 @@ class YardArrivalPostgresIntegrationTest {
         jdbc.update("DELETE FROM scale_history_events");
         jdbc.update("DELETE FROM slips WHERE slip_no >= 990000");
         hub = new YardArrivalHub();
-        service = new YardArrivalService(jdbc, new YardPlateHistory(jdbc), hub, true, 90, 60, 180, "", 600);
+        clock = Clock.system(JstBusinessDate.ZONE);
+        service = service(180);
+    }
+
+    private YardArrivalService service(int residentMinutes) {
+        return new YardArrivalService(jdbc, new YardPlateHistory(jdbc), hub, true, 90, 60, residentMinutes, "", 600, clock);
     }
 
     // ---------- helpers ----------
 
     private static LocalDateTime minutesAgo(long minutes) {
-        return LocalDateTime.now(JstBusinessDate.ZONE).minusMinutes(minutes);
+        return LocalDateTime.now(clock).minusMinutes(minutes);
     }
 
     /** 読み終えた来車（DONE）を 1 行。 */
@@ -118,7 +129,7 @@ class YardArrivalPostgresIntegrationTest {
     }
 
     private static void heartbeat(long secondsAgo) {
-        LocalDateTime at = LocalDateTime.now(JstBusinessDate.ZONE).minusSeconds(secondsAgo);
+        LocalDateTime at = LocalDateTime.now(clock).minusSeconds(secondsAgo);
         jdbc.update(
                 "INSERT INTO yard_agent_heartbeat (agent_id, last_seen_at, updated_at) VALUES ('agent-1', ?, ?)",
                 Timestamp.valueOf(at), Timestamp.valueOf(at));
@@ -191,15 +202,20 @@ class YardArrivalPostgresIntegrationTest {
 
     // ---------- 居座り（店の車・朝から停めている車） ----------
 
-    /** 居座りは「今日」の写りで見る。0 時をまたぐ時間帯は今日の写りが足りないので試さない。 */
-    private static void assumeDaytime() {
-        org.junit.jupiter.api.Assumptions.assumeTrue(
-                LocalDateTime.now(JstBusinessDate.ZONE).getHour() >= 4, "JST 04:00 前は今日の写りが 3 時間ぶん無い");
+    /**
+     * 居座りは「今日」（JST 0 時から）の写りで見る。実時計のままだと 0〜3 時台は「200 分前」が昨日になり、
+     * 試験の前提が崩れる（以前は assumeTrue で黙って飛ばしていた＝夜に流れた CI では 4 本が無試験）。
+     * 写りも判断も同じ固定の昼で数えるので、いつ流しても同じ答えになる。
+     */
+    private void atNoon() {
+        clock = Clock.fixed(LocalDate.of(2026, 6, 15).atTime(LocalTime.NOON)
+                .atZone(JstBusinessDate.ZONE).toInstant(), JstBusinessDate.ZONE);
+        service = service(180);
     }
 
     @Test
     void 今日三時間より前から写っていて伝票の無い車号は_並ばない() {
-        assumeDaytime();
+        atNoon();
         seen("7777", 200);   // 窓（90 分）の外・今日
         seen("7777", 5);
         seen("2222", 4);
@@ -209,7 +225,7 @@ class YardArrivalPostgresIntegrationTest {
 
     @Test
     void 朝の来場で伝票を切った客が_また来たら並ぶ() {
-        assumeDaytime();
+        atNoon();
         seen("7777", 200);
         slip("7777", "PRINTED", 190);
         seen("7777", 5);
@@ -237,8 +253,8 @@ class YardArrivalPostgresIntegrationTest {
 
     @Test
     void 居座りの時間は窓より短くできない_荷下ろし中の車を居座りにしない() {
-        assumeDaytime();
-        YardArrivalService shortResident = new YardArrivalService(jdbc, new YardPlateHistory(jdbc), hub, true, 90, 60, 30, "", 600);
+        atNoon();
+        YardArrivalService shortResident = service(30);
         seen("7777", 40);   // 窓（90 分）の中・30 分より前
         seen("7777", 5);
 
@@ -247,8 +263,8 @@ class YardArrivalPostgresIntegrationTest {
 
     @Test
     void 居座りの時間を0にすると_居座りで外さない() {
-        assumeDaytime();
-        YardArrivalService off = new YardArrivalService(jdbc, new YardPlateHistory(jdbc), hub, true, 90, 60, 0, "", 600);
+        atNoon();
+        YardArrivalService off = service(0);
         seen("7777", 200);
         seen("7777", 5);
 
