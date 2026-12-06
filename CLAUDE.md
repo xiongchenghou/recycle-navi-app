@@ -111,7 +111,7 @@ Windows 下 npm 不在 PATH 时 `export PATH="/c/Program Files/nodejs:$PATH"`。
 
 ## 部署环境
 
-- **GitHub**: https://github.com/xiongchenghou/scrap-metal-system（私有）| **AWS 账号** <infra.env:AWS_ACCOUNT_ID> | admin@example.test
+- **GitHub**: https://github.com/xiongchenghou/recycle-navi-app（公开；文档和交接在私有仓库 recycle-navi-private）| **AWS 账号** <infra.env:AWS_ACCOUNT_ID> | admin@example.test
 - **前端** Vercel → app.recycle-navi.co.jp（`cd frontend && vercel --prod`；认证 `vercel login`，token 勿写入仓库）
 - **后端** EC2 t3.medium 东京 `<infra.env:INSTANCE_ID>`（<infra.env:PROD_IP>）→ api.recycle-navi.co.jp。应用 `/opt/scrap-metal/app.jar`、配置 `/opt/scrap-metal/.env`、systemd `scrap-metal`
 - **SSH 不通**（SG `<infra.env:SG_EC2>` 只开 80/443，2026-08-31 AWS 实测；pem 已于 2026-07-27 退役）。唯一经路 **SSM Session Manager**，命令见 `skills/SKILL-deployment.md`
@@ -203,7 +203,7 @@ DEPLOY_WITH_MIGRATION=1 ./scripts/deploy-backend.sh    # 差分含 Flyway 迁移
 
 - 金额: 日本円(¥)，含税显示 | 重量: kg 小数 1 位 | 时区: Asia/Tokyo
 - 车辆番号: 0～9999 的数字，客户识别主键 | ダスト引: 铁类 = 重量 × 5%，其他 0（可按商品设定）
-- 代码注释和界面文案用日文；与大王交流用中文
+- 代码注释和界面文案用日文；提交说明、PR 标题和正文用简体中文；与大王交流用中文
 
 ## 详细文档（按需读，不要复制回本文件）
 
