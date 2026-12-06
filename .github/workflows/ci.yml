@@ -115,8 +115,11 @@ jobs:
       #    時間の大半は容器・Flyway・文脈停止の「待ち」で CPU を使い切っていない
       #    （本機 forkCount=4 で 8,690 件全緑・CPU 181%）。テスト数は surefire の集計で従来と同じ。
       #    ⚠️ 標準 runner は 2 核 8GB（nproc 実測）。4 にすると 41 分で 301/773 類しか進まず
-      #    runner ごと応答を失い取り消された（PR #1175 初回）。核の数を超えない 2 にする。
-      - run: mvn -B verify -DforkCount=2
+      #    runner ごと応答を失い取り消された（PR #1175 初回）。核の数を超えない 2 にした。
+      #    2026-12-06 公開倉庫（recycle-navi-app）へ移り、GitHub 公式 runner は 4 核 16GB（nproc 実測）。
+      #    forkCount=2 で 29 分 47 秒（テスト 28 分・11,288 件）だったため、核の数に合わせて 4 へ上げる。
+      #    15 分を超える・止まる場合は後端テストを matrix で分片する案へ切り替える。
+      - run: mvn -B verify -DforkCount=4
         if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests == ''
       # 前端だけ変わった回も、前端のソースを読む後端の守衛だけは回す。
       # 一覧は ci_changed_jobs.py の BACKEND_GUARDS_READING（後端テストを走査する単体テストが食い違いを止める）。
