@@ -813,7 +813,10 @@ describe('開単の「個人｜法人｜その他」（大王 2026-10-14・裁�
     await act(async () => { stripCallbacks.read!(A_SESSION.current as never); });
     for (const kind of ['INDIVIDUAL', 'CORPORATE', 'SOLE_PROPRIETOR'])
       expect((screen.getByTestId(`customer-kind-${kind}`) as HTMLButtonElement).disabled).toBe(true);
-    await act(async () => { stripCallbacks.read!({ ...A_SESSION.current, status: 'CANCELLED' } as never); });
+    // 本物の帯は 1.5 秒ごとに読み直す（readSession は A_SESSION.current を返す）。取消を後端の状態にも入れないと、
+    // 負荷で取消の後に読み直しが入ったとき IN_PROGRESS が戻って押さえ直され、8 秒待っても灰色のまま（CI で 2 回）
+    A_SESSION.current = { ...A_SESSION.current, status: 'CANCELLED' };
+    await act(async () => { stripCallbacks.read!(A_SESSION.current as never); });
     await waitFor(() => expect((screen.getByTestId('customer-kind-CORPORATE') as HTMLButtonElement).disabled).toBe(false), { timeout: 8000 });
   });
   it('🔴 署名後に自動収下されても、客が OCR で明細を確認している間は「OCR へ渡す」を押させない（大王 2026-10-15）', async () => {
