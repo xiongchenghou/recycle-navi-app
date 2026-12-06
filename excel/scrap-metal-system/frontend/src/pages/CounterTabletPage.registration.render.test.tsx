@@ -23,10 +23,13 @@ vi.mock('../components/counter/CounterFaces',async original=>{
 };});
 import CounterTabletPage from './CounterTabletPage';
 import { PEN_RETURN_HINT_MS } from '../utils/counterPenGuide';
-// 表示済みの入力やAPI呼出だけでは選択は完了していない。次の人操作は釦が復帰してから。
+// 表示済みの入力やAPI呼出だけでは選択は完了していない。次の人操作は返事が届いて釦が復帰してから。
+// 「呼ばれた・釦はまだ灰色になっていない」の一瞬に押すと、送信中の守衛（registrationInFlight）が黙って捨てる。
+// CI の忙しい時に 30ms 遅延の便だけ「2 回のはずが 1 回」で時々赤かった（2026-11〜12）。返事の決着まで待って塞ぐ。
 async function waitForIndividualSelection(callCount:number) {
  await waitFor(()=>{
   expect(api.select).toHaveBeenCalledTimes(callCount);
+  expect(api.select.mock.settledResults.filter(r=>r.type!=='incomplete')).toHaveLength(callCount);
   expect(screen.getByText('individual-kind')).toHaveProperty('disabled',false);
  });
 }
