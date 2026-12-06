@@ -124,9 +124,6 @@ jobs:
           python3 "$GITHUB_WORKSPACE/.github/scripts/backend_test_shards.py" plan \
             --shard "$SHARD" --total "$SHARD_TOTAL" --root src/test/java \
             --weights "$GITHUB_WORKSPACE/.github/backend-test-weights.tsv" --out "$RUNNER_TEMP/backend-shard"
-      - name: "TEMP guard demo: shard 1 silently drops its first class"
-        if: matrix.shard == 1
-        run: sed -i '1d' "$RUNNER_TEMP/backend-shard/includes.txt" && wc -l "$RUNNER_TEMP/backend-shard/includes.txt"
       # 全量 verify（本番計算ロジックの回帰ゲート）を、この片のテスト類だけに絞って回す。
       # 🔴 forkCount（2026-10-28・大王「先做不花钱的」）: テストクラスを同じ runner 上の
       #    複数 JVM へ振り分ける。runner は 1 台のままなので分数（課金）は増えない。
