@@ -2,10 +2,12 @@ name: Nightly full
 # 每天定时「全选全量」（2026-12-07・GitHub 流水线方案 v2 的 1-8）＝第二道网。
 # - 跑在 main 最新提交上，不看改了什么，ci.yml 的全部 job 都跑（调用 ci.yml 本身，不复制 job，免得走样）。
 # - 并发组和 push 那一轮分开（ci.yml 里 inputs.full 走自己的组）。
-# - 红了：开固定标题的 issue（同名开着就只追加评论），转绿自动关。发前检查读最近一次的结论：
-#     gh run list -R xiongchenghou/recycle-navi-app -w nightly-full.yml -b main -L 1 --json conclusion,headSha,createdAt
+# - 红了：开固定标题的 issue「【定时检查】每日全量检查红了」（同名开着就只追加评论），转绿自动关。
+#   「红」只按这个 issue 开没开着读（方案 v3）：本工作流的 report job 永远报成功，不发失败邮件。
+#   ci job 的红会在运行页面显示，但整个运行的通知只看最后结果——见 PR 正文的实测。
+#   发前检查（1.0 门禁）读：gh issue list -R xiongchenghou/recycle-navi-app --state open --search '"【定时检查】每日全量检查红了" in:title'
 #   这里的检查名带前缀「ci / …」，和 main 分支保护的必检名不同，不会被当成某个提交的必检结果。
-# - 超过 36 小时没有成功由 watchdog.yml 提示。
+# - 超过 36 小时没有成功由 watchdog.yml 提醒 1.0（不算红）。
 # 不是必检，不挡任何 PR。只用公开仓库的免费机器。
 on:
   schedule:
@@ -61,4 +63,4 @@ jobs:
           发前检查会读到这个结论并拦住；1.0 判断后带明确开关放行。修好后下一次全量转绿时本 issue 自动关闭。"
           n=$(echo "$nums" | head -1)
           if [ -n "$n" ]; then gh issue comment "$n" --body "$body"; else gh issue create --title "$ISSUE_TITLE" --body "$body"; fi
-          exit 1
+          echo "::warning::每日全量没有通过，已开/更新 issue「$ISSUE_TITLE」"
