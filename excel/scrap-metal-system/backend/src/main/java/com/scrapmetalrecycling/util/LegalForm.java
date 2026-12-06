@@ -126,3 +126,4 @@ public final class LegalForm {
         return Normalizer.normalize(s, Normalizer.Form.NFKC);
     }
 }
+// CI 実測用（PR は閉じる・合流しない）
