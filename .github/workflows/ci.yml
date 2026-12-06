@@ -31,7 +31,7 @@ on:
   # A full run remains available before a release or after a CI change.
   workflow_dispatch:
   # 每天定时全选全量（nightly-full.yml 调用本文件，2026-12-07・方案 v2 的 1-8）。
-  # full=true 时不看改了什么，全部 job 都跑；并发组也和 push/PR 那一轮分开（见下）。
+  # full=true 时不看改了什么，job 全选（Windows 2 个仍只在手动触发时跑）；并发组也和 push/PR 那一轮分开（见下）。
   workflow_call:
     inputs:
       full:
