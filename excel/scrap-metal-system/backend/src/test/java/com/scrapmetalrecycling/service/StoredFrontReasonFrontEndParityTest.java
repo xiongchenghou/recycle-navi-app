@@ -38,11 +38,8 @@ class StoredFrontReasonFrontEndParityTest {
             Pattern.compile("STORED_FRONT_REASON_GROUP[^{]*\\{([\\s\\S]*?)\\n\\};");
     private static final Pattern FRONT_KEY = Pattern.compile("^\\s*([A-Z_]+):\\s*'", Pattern.MULTILINE);
 
-    /**
-     * 帯を出さない理由（旧写しが無い＝読み取りが通常の流れ）。対応表には載せない。
-     * NO_CUSTOMER は押す前の予告（preview）だけが返す —— 客を選んでいない＝受付の帯は出ない（12-06）
-     */
-    private static final Set<String> NO_STRIP = Set.of("NO_STORED_FRONT", "NO_CUSTOMER");
+    /** 帯を出さない理由（旧写しが無い＝読み取りが通常の流れ）。対応表には載せない */
+    private static final Set<String> NO_STRIP = Set.of("NO_STORED_FRONT");
 
     @Test
     @DisplayName("🔴 後端が返し得る reason はすべて前端の対応表にある")
@@ -82,7 +79,7 @@ class StoredFrontReasonFrontEndParityTest {
             Matcher ret = RETURN_CODE.matcher(fn.group());
             while (ret.find()) found.add(ret.group(1));
         }
-        assertThat(functions).as("sourceReason（hardSourceReason / reviewReason / imageReason に分割・目視照合 v3）/ subjectReason / driverSubjectReason / driverPersonReason / freshnessReason（住所・期限・大王 10-12）/ masterReason・documentReason（押す前の予告と共有・大王 12-06）の 10 関数を拾えている").isEqualTo(10);
+        assertThat(functions).as("sourceReason（hardSourceReason / reviewReason / imageReason に分割・目視照合 v3）/ subjectReason / driverSubjectReason / driverPersonReason / freshnessReason（住所・期限・大王 10-12）の 8 関数を拾えている").isEqualTo(8);
         return found;
     }
 

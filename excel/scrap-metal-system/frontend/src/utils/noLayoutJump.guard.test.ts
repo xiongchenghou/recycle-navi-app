@@ -82,6 +82,7 @@ const BLIND_BASELINE: Record<string, number> = {
   'components/counter/CounterContactInfoDialog.tsx': 3,
   'components/counter/CounterDetailsGateDialog.tsx': 1,
   'components/counter/CounterFaces.tsx': 12,
+  'components/counter/CounterHandoffButton.tsx': 1,
   'components/counter/CounterIpadBypassDialog.tsx': 1,
   'components/counter/CounterOpenBanner.tsx': 1,
   'components/counter/CounterRecoveryDialog.tsx': 2,

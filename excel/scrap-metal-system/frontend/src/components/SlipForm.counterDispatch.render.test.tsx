@@ -63,7 +63,6 @@ const collect = vi.hoisted(() => vi.fn());
 const cancelSession = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const stripCallbacks = vi.hoisted(() => ({ read: null as null | ((s: never) => void), collected: null as null | ((s: never) => void), cancel: null as null | ((id: string, phase: 'start' | 'done' | 'failed') => void), dismiss: null as null | (() => void) }));
 const voicePerson = vi.hoisted(() => vi.fn());
-const handoffPreviewGet = vi.hoisted(() => vi.fn());
 const voiceOnceSend = vi.hoisted(() => vi.fn());
 vi.mock('../api/counterVoiceFamiliar', async (orig) => ({ ...await orig<typeof import('../api/counterVoiceFamiliar')>(),
   fetchVoicePerson: voicePerson, setVoiceSessionOnce: voiceOnceSend }));
@@ -91,7 +90,6 @@ vi.mock('../api/counter', async (orig) => {
     cancelCounterSession: cancelSession,
     getCounterSignature: vi.fn().mockResolvedValue({ pngBase64: 'SIG', meta: { hasPressure: false } }),
     getCounterDeviceState: deviceState,
-    getCounterHandoffPreview: handoffPreviewGet,
   };
 });
 vi.mock('../api/slipContinuation', async orig => ({ ...await orig<typeof import('../api/slipContinuation')>(),
@@ -170,7 +168,6 @@ beforeEach(() => {
   listContacts.mockReset().mockResolvedValue({ data: [{ id: 77, name: '合成運転手', phone: '0000000077', primary: false }] });
   updateContact.mockReset().mockImplementation(async (_companyId, id, body) => ({ data: { ...body, id } }));
   useCounterDeviceStore.setState({ state: { readiness: 'READY' }, dispatch: { deviceId: 'test-ipad', testMode: true }, confirmed: ['test-ipad', 'other-test-device', 'another-ipad', 'other-ipad'] /* 初回確認は済み（大王 2026-10-19 v2 ③） */ });
-  handoffPreviewGet.mockReset().mockImplementation(() => new Promise(() => {}));
   list.mockReset().mockResolvedValue([]);deviceState.mockReset().mockResolvedValue({readiness:'READY'});
   receipt.mockReset().mockResolvedValue(null);
   // 喇叭の札は人を読みに行く。この describe 以外では返事を返さない（読み込み中のまま・他の試験の流れを変えない）
@@ -832,8 +829,7 @@ describe('開単の「個人｜法人｜その他」（大王 2026-10-14・裁�
     // 陽性対照: 客が送信を終えたら（COMPLETED・収下済み）従来どおり押せる
     await act(async () => { stripCallbacks.read!({ ...A_SESSION.current, status: 'COMPLETED', step: 'DONE' } as never); });
     await waitFor(() => expect(button().disabled).toBe(false));
-    // 見える字は道だけに短くなった（349 卡答 A）。何の釦かは読み上げの名前「OCR へ渡す…」が持つ
-    expect(screen.getByRole('button', { name: /OCR へ渡す/ })).toBe(button());
+    expect(button().textContent).toContain('OCR へ渡す');
     expect(request).not.toHaveBeenCalled();
   });
   it('作廃（隔離）した受付の読みでも「OCR に表示中」は最新に追いつく —— 押さえたまま固まらない（#856 A P3）', async () => {
@@ -2640,39 +2636,5 @@ describe('署名なしで強制印刷', () => {
     await act(async()=>{await new Promise(r=>setTimeout(r,50));});
     expect(slipCreate).not.toHaveBeenCalled();
     expect(printPdf).not.toHaveBeenCalled();
-  });
-});
-
-/** 大王 2026-12-06「像开盲盒」: 押す前に iPad の道を釦に書く。答えは後端の同じ判断（GET /counter/handoff-preview） */
-describe('🔴 「OCR へ渡す」に iPad の道を書く（D 草稿 ULHYW7Eg）', () => {
-  const person = { id: 41, name: '見本 太郎', address: '架空の住所', phone: '', customerKind: 'INDIVIDUAL' };
-  beforeEach(() => {
-    getCustomer.mockReset().mockResolvedValue({ data: person });
-    getStatus.mockReset().mockResolvedValue({ data: { customerKind: 'INDIVIDUAL', copied: false } });
-    store().updateTabFields(tabId, { customerId: 41, customerName: person.name, plateNo: '0041' });
-  });
-  it('写しが使える老客は緑の「そのまま確認」＋電話なし・聞くのはこの客とこの回（テスト）', async () => {
-    handoffPreviewGet.mockResolvedValue({ customerId: 41, testMode: true, eligible: true, reason: null, phonePresent: false });
-    mount();
-    const button = await screen.findByTestId('counter-handoff');
-    await waitFor(() => expect(button.getAttribute('data-route')).toBe('CONFIRM'));
-    expect(handoffPreviewGet).toHaveBeenCalledWith(41, true, expect.anything());
-    expect(button.textContent).toContain('そのまま確認');
-    expect(screen.getByTestId('counter-handoff-chip').textContent).toBe('電話なし');
-  });
-  it('期限切れの老客は「証明書を読む」＋「期限切れ」', async () => {
-    handoffPreviewGet.mockResolvedValue({ customerId: 41, testMode: true, eligible: false, reason: 'FRONT_EXPIRED', phonePresent: true });
-    mount();
-    const button = await screen.findByTestId('counter-handoff');
-    await waitFor(() => expect(button.getAttribute('data-route')).toBe('SCAN'));
-    expect(screen.getByTestId('counter-handoff-chip').textContent).toBe('期限切れ');
-  });
-  it('🔴 答えが取れなければ今までの「OCR へ渡す」のまま押せる（止めない）', async () => {
-    handoffPreviewGet.mockRejectedValue(new Error('offline'));
-    mount();
-    const button = await screen.findByTestId('counter-handoff');
-    await waitFor(() => expect(handoffPreviewGet).toHaveBeenCalled());
-    expect(button.getAttribute('data-route')).toBe('');
-    expect(button.hasAttribute('disabled')).toBe(false);
   });
 });

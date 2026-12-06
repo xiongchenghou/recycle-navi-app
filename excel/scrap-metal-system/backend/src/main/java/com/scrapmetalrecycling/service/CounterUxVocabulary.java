@@ -40,7 +40,7 @@ final class CounterUxVocabulary {
             "details-total-waiting", "details-waiting", "details-waiting-text", "details-weighing", "done", "done-next-time", "invoice-confirm", "invoice-correct", "invoice-denied-message", "invoice-number", "invoice-undo", "invoice-wrong", "link-unstable", "slot", "slot-shown", "slot-hidden", "slot-stage", "slot-see-details", "slot-back-to-machine", "slot-record", "slot-with-record", "drink-big", "drink-big-box", "drink-big-dim",
             "drink-big-line1", "drink-big-line2", "drink-big-video", "drink-perk", "drink-perk-progress", "drink-perk-video", "edit-cancel", "edit-input", "edit-save", "face-layout",
             "forget-strip", "gate", "gate-amounts", "gate-note", "gate-push", "gate-record", "gate-verbal",
-            "gate-verbal-form", "handoff", "handoff-test", "handoff-chip", "identity-candidates", "identity-card", "identity-dialog",
+            "gate-verbal-form", "handoff", "handoff-test", "identity-candidates", "identity-card", "identity-dialog",
             "idexit-retry", "idexit-reuse", "idle-anim", "idle-anim-cap", "idle-anim-sub", "idle-company", "idle-dots", "idle-video", "idle-voice-credit", "ipad-audit", "ipad-bypass", "ipad-legal", "ipad-note",
             "ipad-record", "join-back", "join-choose", "join-choose-register", "join-choose-today", "join-digits",
             "join-done", "join-done-ok", "join-error", "join-joined", "join-key", "join-name", "join-name-input",

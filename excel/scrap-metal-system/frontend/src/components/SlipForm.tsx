@@ -209,8 +209,6 @@ import { autofillHeldFor, nextAutofillHeld, type AutofillHeldState } from '../ut
 import IdDocumentPanel from './customer/IdDocumentPanel';
 import Modal from './ui/Modal';
 import { swapCounterAccount } from '../api/counter';
-import { useHandoffPreview } from '../hooks/useHandoffPreview';
-import { resolveHandoffRoute } from '../utils/counterHandoffRoute';
 import { type AttachSlipResult, type CounterDetailsReceipt, type CounterDocumentCustomerChoiceContext, getCounterDocumentCustomerChoice, chooseCounterDocumentCustomer, assignCounterPcCompany, autoAssignCounterPcCompany, getCounterIdentity, decideCounterIdentity, undoCounterAutoRecognition, getCounterDetailsReceipt, attachCounterSlip, recordIpadUnavailableForSlip, collectCounterSession, releaseCounterSessionFromTab, getCounterSession, requestCounterSession, listCounterSessionsByTab, pushCounterDisplay, putCounterPlate, putCounterWeighing, getCounterDeviceState, closeCounterIpad, markCounterPrintSent, withdrawCounterDetails, counterIpadResidentSession, COUNTER_CONSENT_VERSION, COUNTER_QUICK_CONSENT_VERSION } from '../api/counter';
 import { PLATE_KEYS, plateFromSessionView, plateSendFailed, plateToAdopt, plateToSend, type PlateKey, type PlateValues } from '../utils/counterPlateSync';
 import { counterWeighingCount, weighingToSend, type WeighingSent } from '../utils/counterWeighing';
@@ -1039,19 +1037,6 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
   });
   const counterKindCheck = counterKindGate(counterKind, tab?.customerName, currentNameGuess,
     { choice: counterKindChoice(tab), customerId: tab?.customerId });
-
-  /* 「OCR へ渡す」を押す前に iPad の道を書く（大王 2026-12-06「像开盲盒」・D 草稿 ULHYW7Eg）。
-     答えは後端の同じ判断（GET /counter/handoff-preview）。取れない間・失敗は null ＝ 釦は今までの字（止めない）。
-     受付が終わったら取り直す（読み直した写しで道が変わる） */
-  const previewCustomerId = tab?.slipType !== 'SALE' && counterKind !== 'CORPORATE' ? tab?.customerId ?? null : null;
-  const previewTestMode = counterEntry.testMode;
-  // 主档の住所・電話を直したら進める（A 審査 c349: 直しても「住所なし」「電話なし」の札が残っていた）
-  const [handoffPreviewRevision, setHandoffPreviewRevision] = useState(0);
-  const handoffPreview = useHandoffPreview(previewCustomerId, previewTestMode, counterSession != null, handoffPreviewRevision);
-  const handoffRoute = resolveHandoffRoute({
-    slipType: tab?.slipType, kind: counterKind, customerId: tab?.customerId ?? null,
-    testMode: previewTestMode, preview: handoffPreview,
-  });
 
   /* ── 開単の客区（大王 2026-10-27・D 草稿 FQuHo5zih33sREg6eHfPhN）。判断は utils/slipCustomerInline ── */
   /** ②「✎ 修正」の面板を開いているか */
@@ -2675,7 +2660,7 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
           updateField(tabId, 'customerAddress', plan.address);
           getPcTrace(pcTraceKeyRef.current)?.markOcrFilled('customerAddress');
         }
-        if (data.filled.length > 0) { toast.success(t('counterFill.saved')); setHandoffPreviewRevision(n => n + 1); }
+        if (data.filled.length > 0) toast.success(t('counterFill.saved'));
         /* 控えなかった番号（既に別の番号が在った）は、以前は 8 秒のトーストで消えていた。
            いまは変更カード（BOARD #43）が前後を残して見せる —— ここでは言わない */
         if (data.filled.includes('phone')) {
@@ -8534,8 +8519,6 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
   // =========== 顧客情報更新（ドロップダウン内で車牌等を編集した場合、表示も同期） ===========
   const handleCustomerUpdated = (updated: Customer, intent?: CustomerCandidateUpdateIntent) => {
     updateCustomerResult(updated);
-    // 主档の住所・電話が変わったかもしれない —— 「OCR へ渡す」の道を読み直す（裁定349〔仮番〕）
-    setHandoffPreviewRevision(n => n + 1);
     // 🔴 この 1 行が落ちていると、車号を直した直後に履歴パネルの見出しだけ旧番号のまま残る
     //    （2026-09-16 の実ブラウザ検証で発見。store も単体テストも緑のまま誰も呼んでいなかった）。
     //    宛先の id を渡すので、掛かっていない客を直してもパネルの客は取り違えない
@@ -8579,7 +8562,6 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
     const updated = r.customer;
     const changed = r.changed ?? [];
     updateCustomerResult(updated);
-    if (changed.length > 0) setHandoffPreviewRevision(n => n + 1); // 「OCR へ渡す」の道を読み直す（裁定349〔仮番〕）
     noteCustomerUpdated(updated.id, {
       name: updated.name, plateNo: updated.plateNo, plateRegion: updated.plateRegion || updated.region || '',
       plateClass: updated.plateClass, plateKana: updated.plateKana,
@@ -10729,7 +10711,6 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
                   who={tab.customerName}
                   onClick={() => { void startCounterSession(); }}
                   onExit={(path) => navigateApp(path)}
-                  route={handoffRoute}
                   className="max-md:w-full max-md:min-h-touch md:h-[var(--slip-cust-input-h)]"
                 />}
                 {tab.slipType !== 'SALE' && !isLocked && counterSession == null && (

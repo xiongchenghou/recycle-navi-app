@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { HANDOFF_CHIP_LABEL, reuseChipForReason, reuseChipIsReread } from '../../utils/counterHandoffRoute';
 import type { Customer, CustomerContact } from '../../types';
 import { customerApi } from '../../api/customers';
 import { getApiErrorMessage } from '../../api/client';
@@ -155,11 +154,6 @@ export default function CustomerCandidateRow({ customer, testMode, context, sale
   const reusable = testMode === true ? facts?.reusableFrontTest
     : testMode === false ? facts?.reusableFrontLive
     : facts?.reusableFrontLive === facts?.reusableFrontTest ? facts?.reusableFrontLive : undefined;
-  // 使えない理由は釦の予告と同じ判断（後端 preview）。理由が来たときだけ「期限切れ・要再読取」等に替える（卡答 ②）
-  const reuseReason = testMode === true ? facts?.reuseReasonTest
-    : testMode === false ? facts?.reuseReasonLive
-    : facts?.reuseReasonLive === facts?.reuseReasonTest ? facts?.reuseReasonLive : undefined;
-  const reuseChip = reusable === false ? reuseChipForReason(reuseReason) : undefined;
   const phone = corporate ? undefined : customer.phone?.trim();
   const tone = failed ? 'failed'
     : reusable === false ? 'scan' : reusable === true && decoded
@@ -238,10 +232,7 @@ export default function CustomerCandidateRow({ customer, testMode, context, sale
     <div className="customer-candidate-plate">{typeof plate === 'function' ? plate({ actionKey: actionKey.replace('ui.customerSearch.candidate.', '') as CandidateRowFacts['actionKey'], corporate, salesMode: !!salesMode }) : plate}</div>
     <div className="customer-candidate-status">
       {/* 法人は状態牌を出さない（誰が来たかで変わるので、下段の司機カードが 1 人ずつ言う・裁定 175） */}
-      {!salesMode && !sellTarget && !driverStripShown && <><span className={`customer-candidate-state customer-candidate-state--${tone}`} data-testid="candidate-state">{tone === 'scan' && reuseChip
-        ? t(reuseChipIsReread(reuseReason) ? 'ui.customerSearch.candidate.scanReason' : 'ui.customerSearch.candidate.scanReasonFirst',
-          { reason: t(HANDOFF_CHIP_LABEL[reuseChip]) })
-        : t(stateKey)}</span>
+      {!salesMode && !sellTarget && !driverStripShown && <><span className={`customer-candidate-state customer-candidate-state--${tone}`}>{t(stateKey)}</span>
         {!corporate && <><span className="sr-only">{t(evidence.documentKey)}</span><span className="sr-only">{t(evidence.phoneKey)}</span></>}</>}
       {history}
     </div>

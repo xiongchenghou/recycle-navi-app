@@ -153,18 +153,8 @@ public class CustomerDTO {
     /** 候補を選ぶ前の材料だけ。画像・証件番号・住所・生日を含めない。未取得は null。 */
     private CounterEvidence counterEvidence;
 
-    /**
-     * reusableFront* は「OCR へ渡す」を押した後に自動で採用されるか（受付後の資格と同じ判定・大王 2026-12-06）。
-     * reuseReason* はそうならない理由（写しが無い客は null）—— 候補に「期限切れ・要再読取」等を出す。
-     */
     public record CounterEvidence(Boolean hasFrontImage, Boolean hasBackImage, Boolean phonePresent,
-                                  Boolean reusableFrontLive, Boolean reusableFrontTest, Boolean requiresContact,
-                                  String reuseReasonLive, String reuseReasonTest) {
-        public CounterEvidence(Boolean hasFrontImage, Boolean hasBackImage, Boolean phonePresent,
-                               Boolean reusableFrontLive, Boolean reusableFrontTest, Boolean requiresContact) {
-            this(hasFrontImage, hasBackImage, phonePresent, reusableFrontLive, reusableFrontTest, requiresContact, null, null);
-        }
-    }
+                                  Boolean reusableFrontLive, Boolean reusableFrontTest, Boolean requiresContact) {}
 
     // ===== 車号候補の来店先験（Phase 0, vehicle-plate-customer-matching, 2026-09-04） =====
 
