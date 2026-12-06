@@ -8437,6 +8437,8 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
     // ・手で打った「事前入力」→ 残す。今まさにその車を見て打った値で、
     //   ここで消すと打ち直しになる。
     const fromSelectedCustomer = !!tab.customerId;
+    // 操作員が「新規顧客」を選んだ → 前に外れた客へ名前で付け直さない（✕ と同じ明示）
+    detachedCustomerRef.current.delete(tabId);
     updateFields(tabId, {
       customerId: undefined,
       // 新規顧客の登録番号は毎回まっさらから。前の客の番号を引き継がない

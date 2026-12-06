@@ -30,7 +30,10 @@ vi.mock('./customer/IdScanTray', () => ({ default: () => null }));
 vi.mock('./customer/InvoiceRegistrationPicker', () => ({ default: () => null }));
 vi.mock('./ProductSelector', () => ({ default: () => null }));
 vi.mock('./RemarkDropdown', () => ({ default: () => null }));
-vi.mock('./CustomerSearchDropdown', () => ({ default: () => null }));
+const dropdown = vi.hoisted(() => ({ onNewCustomer: null as null | (() => void) }));
+vi.mock('./CustomerSearchDropdown', () => ({ default: (p: { onNewCustomer: () => void }) => {
+  dropdown.onNewCustomer = p.onNewCustomer; return null;
+} }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
 import SlipForm from './SlipForm';
 
@@ -112,5 +115,13 @@ describe('氏名欄を触って外れた客は、名前が元に戻れば付け�
     expect(live().customerId).toBeUndefined();
     await typeName('架空 太一');
     expect(live()).toMatchObject({ customerId: A.id, customerName: A.name });
+  });
+  it('🔴 文字を直して外れた後に「新規顧客」を選んだら、同じ名前を打っても戻さない（A nit）', async () => {
+    renderWithA();
+    await typeName('架空 太');
+    expect(live().customerId).toBeUndefined();
+    await act(async () => { dropdown.onNewCustomer!(); });
+    await typeName('架空 太一');
+    expect(live().customerId).toBeUndefined();
   });
 });
