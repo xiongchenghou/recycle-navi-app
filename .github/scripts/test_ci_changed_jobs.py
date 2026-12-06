@@ -2,7 +2,7 @@ import re
 import unittest
 from pathlib import Path
 
-from ci_changed_jobs import BACKEND_GUARDS_READING, FIELD_READS_PC, JOBS, ROOT, outputs, select_jobs
+from ci_changed_jobs import BACKEND_GUARDS_READING, DOC_GUARDS, FIELD_READS_PC, JOBS, ROOT, outputs, select_jobs
 
 REPO = Path(__file__).resolve().parents[2]
 BACKEND_TESTS = REPO / ROOT / "backend" / "src" / "test" / "java"
@@ -95,7 +95,9 @@ class SelectJobsTest(unittest.TestCase):
         for paths in (
             [],
             [".github/workflows/ci.yml"],
-            ["excel/scrap-metal-system/docs/requirements/README.md"],
+            ["excel/scrap-metal-system/docs/fixtures/invoice-registration-normalization.json"],
+            ["excel/scrap-metal-system/docs/ux-findings/LEDGER.md"],
+            ["excel/scrap-metal-system/package.json"],
             ["excel/scrap-metal-system/frontend/src/App.tsx", "PROJECT-JOURNAL.md"],
             ["excel/scrap-metal-system/field-frontend-old/package.json"],
         ):
@@ -173,6 +175,56 @@ class BackendGuardsTest(unittest.TestCase):
                     set(BACKEND_GUARDS_READING.get(module, ())),
                     "Update BACKEND_GUARDS_READING in ci_changed_jobs.py",
                 )
+
+    def test_docs_only_change_runs_doc_guards_not_full_verify(self):
+        for paths in (
+            ["excel/scrap-metal-system/docs/requirements/README.md"],
+            ["excel/scrap-metal-system/CLAUDE.md", "excel/scrap-metal-system/skills/SKILL-database.md"],
+            ["excel/scrap-metal-system/DEPLOY.md"],
+            ["excel/scrap-metal-system/docs/REQ-customer-info-completion-店頭告知-A4.html"],
+        ):
+            with self.subTest(paths=paths):
+                result = parse(outputs(select_jobs(paths)))
+                self.assertEqual(result["backend"], "true")
+                self.assertEqual(result["backend_tests"].split(","), sorted(DOC_GUARDS["docs"]))
+                for job in JOBS:
+                    if job != "backend":
+                        self.assertEqual(result[job.replace("-", "_")], "false", job)
+
+    def test_doc_areas_add_their_own_reader(self):
+        result = parse(outputs(select_jobs(["excel/scrap-metal-system/docs/schema-candidates/x.sql"])))
+        self.assertEqual(result["backend_tests"], "FlywayUpgradePathIntegrationTest")
+        result = parse(outputs(select_jobs(["excel/scrap-metal-system/docs/integrations/price-sync/a.json"])))
+        self.assertEqual(result["backend_tests"], "CatalogContractBundleTest")
+
+    def test_docs_with_backend_change_still_runs_full_verify(self):
+        result = parse(outputs(select_jobs(["excel/scrap-metal-system/docs/RELEASES.md",
+                                            "excel/scrap-metal-system/backend/pom.xml"])))
+        self.assertEqual((result["backend"], result["backend_tests"]), ("true", ""))
+
+    def test_docs_with_frontend_change_runs_both_guard_sets(self):
+        result = parse(outputs(select_jobs(["excel/scrap-metal-system/docs/RELEASES.md",
+                                            "excel/scrap-metal-system/frontend/src/App.tsx"])))
+        self.assertEqual(result["frontend"], "true")
+        self.assertEqual(set(result["backend_tests"].split(",")),
+                         set(DOC_GUARDS["docs"]) | set(BACKEND_GUARDS_READING["frontend"]))
+
+    def test_repo_root_rule_files_need_no_check(self):
+        for path in ("AGENTS.md", "docs/RULINGS.md", "docs/rulings/350.md", ".agents/x", ".codex/y"):
+            with self.subTest(path=path):
+                result = parse(outputs(select_jobs([path])))
+                self.assertEqual({k for k, v in result.items() if v == "true"}, set())
+
+    def test_doc_guard_list_matches_backend_tests_that_read_docs(self):
+        pattern = re.compile(
+            r'DOC_ROOT\.resolve\(|resolve\("\.\./docs"\)|"\.\./docs/|"\.\./DEPLOY\.md"'
+            r'|getParent\(\)\.resolve\("docs/|Path\.of\(checkout, "docs/'
+        )
+        readers = {path.stem for path in BACKEND_TESTS.rglob("*Test.java")
+                   if pattern.search(path.read_text(encoding="utf-8"))}
+        self.assertGreater(len(readers), 5)  # 母数: the scan must find the known readers
+        listed = {t for tests in DOC_GUARDS.values() for t in tests}
+        self.assertEqual(readers, listed, "Update DOC_GUARDS in ci_changed_jobs.py")
 
 
 if __name__ == "__main__":
