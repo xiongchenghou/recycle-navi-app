@@ -108,7 +108,9 @@ describe('🔴 待認の受付: 顧客欄の下の三択（P0 A）', () => {
     expect(screen.getByText('認人してからお支払いください')).toBeTruthy();
     expect(screen.getByRole('button', { name: '新しいお客様として登録' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'ほかのお客様を検索して選ぶ' })).toBeTruthy();
-    expect(identity.get).toHaveBeenCalledWith('sess-A', tabId);
+    // 卡は描かれた時点で釦まで出る。候補を取る getCounterIdentity は卡の effect の中なので、DOM より遅れて来る
+    // （CI の忙しい時に「卡は在るのに 0 回」で時々赤かった・2026-11）。呼ばれるまで待つ
+    await waitFor(() => expect(identity.get).toHaveBeenCalledWith('sess-A', tabId), { timeout: 8000 });
   });
 
   it('🔴 PC では顧客欄の下へ浮かせ（流れへ戻さない・裁定 111）、卡は押せる（浮き層の pointer-events-none を卡の包みが打ち消す・A 審 #1291 ②）', async () => {
