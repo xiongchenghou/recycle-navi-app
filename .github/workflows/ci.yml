@@ -137,6 +137,9 @@ jobs:
           set -o pipefail
           mvn -B verify -DforkCount=2 -Dsurefire.includesFile="$RUNNER_TEMP/backend-shard/includes.txt" \
             | tee "$RUNNER_TEMP/mvn.log"
+      - name: "TEMP guard demo: shard 3 fails on purpose"
+        if: matrix.shard == 3
+        run: exit 1
       # この片が実際に回した類と件数を門へ渡す（取りこぼし・二重実行・件数減の検知）。
       - name: Collect what this shard ran
         run: |
