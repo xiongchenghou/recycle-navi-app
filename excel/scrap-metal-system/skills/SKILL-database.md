@@ -355,7 +355,7 @@ CopperPrice findLatest();
 
 **Flyway `db/migration/` V1–V235 是唯一的 DDL 事实源**(`spring.flyway.enabled=${FLYWAY_ENABLED:true}`, baseline-on-migrate=true)。旧 `schema.sql` 直接执行默认关闭(`spring.sql.init.mode=never`)。
 
-> ⚠️ **仓库 = V235 / 下一个可用号V236。** 生产 2026-11-22 23:02 JST SSM 只读实测为 V225、failed0，后端 app-20261122-041143-060771a34.jar（#1822 发布后；V225 特典の看板娘）。新合流时仍按规则A核main最大号、全部分支/worktree与生产；发布前必须再实测生产版本。
+> ⚠️ **仓库 = V235 / 下一个可用号V236。** 生产 2026-12-07 00:38 JST SSM 只读实测为 V235、failed0，后端 app-20261206-221806-eb71e27f8.jar（切换到公开仓库 recycle-navi-app 后的第一便）。新合流时仍按规则A核main最大号、全部分支/worktree与生产；发布前必须再实测生产版本。
 > F1–F8 系列功能(买掛金/税理士报告/主数据治理/同期健全性/権限三层分离/断流修复/売鉄管理等)均已合流本仓库,
 > **不要再当作待部署** — 但生产**实际应用到哪一版仍需现查**:`SELECT max(version::int) FROM flyway_schema_history
 > WHERE success` (连接步骤见 `SKILL-deployment.md`),不要照抄文档里的数字。
