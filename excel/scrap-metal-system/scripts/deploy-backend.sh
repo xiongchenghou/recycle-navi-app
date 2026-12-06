@@ -5,6 +5,8 @@
 # 用法:
 #   ./scripts/deploy-backend.sh              # 构建 + 部署当前 HEAD
 #   ./scripts/deploy-backend.sh rollback     # 回滚到 .prev_release 记录的上一版本
+#   DEPLOY_SKIP_TESTS=revert|emergency DEPLOY_SKIP_TESTS_REASON='…' ./scripts/deploy-backend.sh
+#                                            # 一次性不跑测试（只限撤回・紧急修复。见「部署」節）
 #
 # ⚠️ なぜ SSH ではないのか(この注釈を消さないこと):
 #   本番 EC2 のセキュリティグループは 80/443 しか開いておらず、22 番は許可元ゼロ。
@@ -313,11 +315,35 @@ preflight
 
 HASH=$(git rev-parse --short HEAD)
 STAMP=$(date +%Y%m%d-%H%M%S)
-JAR_NAME="app-${STAMP}-${HASH}.jar"
+
+# ⓪' 一次性「不跑测试」开关（2026-12-07 裁定 351・方案 v3 2-2a。2-2 落地后整段删除）
+#   不带开关 = 和以前一样，打包时跑全量测试。
+#   只给两种场合用，值必须是其中一个，并写明理由：
+#     DEPLOY_SKIP_TESTS=revert    冻结时已定的撤回（该提交的 5 项必检先在 GitHub 上全绿）
+#     DEPLOY_SKIP_TESTS=emergency 题 3 的紧急修复（A 审过；GitHub 恢复后补跑全套并报告）
+#     DEPLOY_SKIP_TESTS_REASON='一句话理由（PR 号等）'   ← 必填
+#   用了会在 jar 名里留「-notest-」（EC2 releases/ 上永久可见），并打印一行写进发布记录。
+SKIP_TESTS="${DEPLOY_SKIP_TESTS:-}"
+NOTEST_TAG=""
+if [ -n "$SKIP_TESTS" ]; then
+  case "$SKIP_TESTS" in
+    revert|emergency) ;;
+    *) echo "❌ DEPLOY_SKIP_TESTS は revert か emergency だけ（今: '${SKIP_TESTS}'）" >&2; exit 1 ;;
+  esac
+  [ -n "${DEPLOY_SKIP_TESTS_REASON:-}" ] || { echo "❌ DEPLOY_SKIP_TESTS を使うときは DEPLOY_SKIP_TESTS_REASON（理由）が必須" >&2; exit 1; }
+  NOTEST_TAG="notest-"
+fi
+JAR_NAME="app-${STAMP}-${NOTEST_TAG}${HASH}.jar"
 S3_KEY="${DEPLOY_PREFIX}/${JAR_NAME}"
 
-echo "== 构建 ${JAR_NAME}(测试不跳过) =="
-mvn -q clean package
+if [ -n "$SKIP_TESTS" ]; then
+  echo "⚠️ == 构建 ${JAR_NAME}(测试跳过・一次性开关 ${SKIP_TESTS}) =="
+  echo "📝 发布记录用: skip-tests=${SKIP_TESTS} sha=$(git rev-parse HEAD) jar=${JAR_NAME} reason=${DEPLOY_SKIP_TESTS_REASON}"
+  mvn -q clean package -DskipTests
+else
+  echo "== 构建 ${JAR_NAME}(测试不跳过) =="
+  mvn -q clean package
+fi
 LOCAL_JAR=$(ls target/scrap-metal-backend-*.jar | head -1)
 
 # md5 コマンドは macOS と Linux で違う
