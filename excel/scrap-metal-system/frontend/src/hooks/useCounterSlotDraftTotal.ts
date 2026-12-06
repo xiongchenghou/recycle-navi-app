@@ -28,6 +28,10 @@ export function useCounterSlotDraftTotal({ sessionId, pcTabKey, totalYen, active
   /* 返事を待っている間に合計が「送った値」へ戻ると effect は送らずに終わる。返事が来たら今の合計と
      突き合わせ直すため、返事のたびに 1 つ進めて effect を回し直す（後端に古い合計を残さない） */
   const [settled, setSettled] = useState(0);
+  /* 送り直しの予約は effect の外（返事の後）で作るので effect の片付けでは消えない。外れたときに消す
+     （残すと外れた部品へ setState が走り、テストでは jsdom を畳んだ後に「window is not defined」で落ちる） */
+  const retryTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (retryTimer.current != null) window.clearTimeout(retryTimer.current); }, []);
 
   useEffect(() => {
     if (!active || sessionId == null || pcTabKey == null) return;
@@ -44,7 +48,10 @@ export function useCounterSlotDraftTotal({ sessionId, pcTabKey, totalYen, active
       }).catch((err: { response?: { status?: number } }) => {
         /* 確定後に引く客のため、通信の失敗は合計が変わらなくても送り直す。4xx（別のタブ等）は送り直しても同じなので次の変化を待つ */
         const status = err?.response?.status;
-        if (status == null || status >= 500) window.setTimeout(() => setSettled((n) => n + 1), SLOT_DRAFT_RETRY_MS);
+        if (status == null || status >= 500) {
+          if (retryTimer.current != null) window.clearTimeout(retryTimer.current);
+          retryTimer.current = window.setTimeout(() => { retryTimer.current = null; setSettled((n) => n + 1); }, SLOT_DRAFT_RETRY_MS);
+        }
       });
     }, SLOT_DRAFT_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
