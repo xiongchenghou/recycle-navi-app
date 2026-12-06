@@ -170,6 +170,8 @@ jobs:
       # matrix の結果は 1 つでも落ちれば failure、1 つでも取り消され・時間切れなら cancelled になる。
       - name: Check every backend test shard
         if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests == ''
+        # checkout 前なので後端の目録はまだ無い（既定の working-directory では bash が起動できない）
+        working-directory: ${{ github.workspace }}
         env:
           SHARDS_RESULT: ${{ needs.backend-test.result }}
         run: |
