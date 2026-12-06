@@ -9,7 +9,10 @@ name: Nightly full
 # 不是必检，不挡任何 PR。只用公开仓库的免费机器。
 on:
   schedule:
-    - cron: '0 18 * * *'   # 18:00 UTC = 日本 03:00（夜里没人合并）
+    # 20:00 UTC = 日本 05:00。避开 00:00〜04:00：YardArrivalPostgresIntegrationTest 有 4 条（assumeDaytime）
+    # 在日本 04:00 前自动跳过，放在那段时间这 4 条在第二道网里永远不跑。05:00 留 1 小时余量
+    # （GitHub 定时可能晚到），约 25 分钟跑完，开门营业前结论已出。
+    - cron: '0 20 * * *'
   workflow_dispatch:
 
 # 调用方的组名不能和 ci.yml 里的「<名字>-full-run」相同，否则互相等死
