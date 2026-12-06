@@ -153,67 +153,6 @@ class CounterStoredFrontDocumentIntegrationTest {
         assertThat(f.stored.storedCopyUsable(f.session)).isFalse();
         assertThat(jdbc.queryForObject("SELECT intake_id FROM counter_sessions WHERE id=?",Long.class,f.session)).isEqualTo(pending);
     }
-    /**
-     * 大王 2026-12-06「每次都像是开盲盒一样」: 押す前の予告（preview）は、押した後の資格（qualification）と同じ答えを出す。
-     * 1 つの客の写しを状態ごとに変え、両方の eligible・reason が揃うことを確かめる。
-     */
-    @Test void previewBeforeHandoffAgreesWithTheQualificationAfterIt() throws Exception {
-        var f=fixture(false);
-        java.util.function.Consumer<String> same=label->{
-            var q=qualify(f);var p=f.stored.preview(f.customer,false);
-            assertThat(p.path("eligible").asBoolean()).as(label+" eligible q="+q+" p="+p).isEqualTo(q.path("eligible").asBoolean());
-            assertThat(p.path("reason").asText(null)).as(label+" reason").isEqualTo(q.path("reason").asText(null));
-            assertThat(p.path("expiryState").asText()).as(label+" expiry").isEqualTo(q.path("expiryState").asText());
-            assertThat(p.path("visualAdoptable").asBoolean()).as(label+" visual").isEqualTo(q.path("visualAdoptable").asBoolean());
-            // 候補一覧（A c349: 画像をデコードしない一括の判定）も同じ答え。live／test の両方
-            for (boolean mode : new boolean[]{false, true}) {
-                var one=f.stored.preview(f.customer,mode);
-                var batch=f.stored.candidateReasons(java.util.List.of(f.customer)).get(f.customer);
-                assertThat(batch).as(label+" batch present").isNotNull();
-                assertThat(batch[mode?1:0]).as(label+" batch reason test="+mode).isEqualTo(one.path("eligible").asBoolean()?null:one.path("reason").asText(null));
-            }
-        };
-        same.accept("使える");
-        assertThat(f.stored.preview(f.customer,false).path("eligible").asBoolean()).isTrue();
-        jdbc.update("UPDATE customer_id_documents SET expires_on=? WHERE id=?",java.time.LocalDate.now(JST).minusDays(1),f.document);
-        same.accept("期限切れ");
-        assertThat(f.stored.preview(f.customer,false).path("reason").asText()).isEqualTo("FRONT_EXPIRED");
-        jdbc.update("UPDATE customer_id_documents SET expires_on=NULL WHERE id=?",f.document);
-        same.accept("期限不明");
-        jdbc.update("UPDATE customer_id_documents SET expires_on=CURRENT_DATE + 3650, ocr_reviewed_at=NULL WHERE id=?",f.document);
-        same.accept("未確認");
-        assertThat(f.stored.preview(f.customer,false).path("reason").asText()).isEqualTo("MATERIAL_NOT_REVIEWED");
-        jdbc.update("UPDATE customer_id_documents SET ocr_reviewed_at=ocr_extracted_at+interval '1 hour' WHERE id=?",f.document);
-        jdbc.update("UPDATE customers SET address=NULL WHERE id=?",f.customer);
-        jdbc.update("UPDATE customer_id_documents SET ocr_json=(ocr_json::jsonb - 'address')::text, doc_no='123456789012' WHERE id=?",f.document);
-        same.accept("住所なし");
-        assertThat(f.stored.preview(f.customer,false).path("reason").asText()).isEqualTo("MASTER_PROFILE_INCOMPLETE");
-        jdbc.update("UPDATE customers SET address='合成住所' WHERE id=?",f.customer);
-        jdbc.update("UPDATE customer_id_documents SET is_test=true WHERE id=?",f.document);
-        same.accept("本番にテストの写し");
-        jdbc.update("UPDATE customer_id_documents SET is_test=false WHERE id=?",f.document);
-        jdbc.update("UPDATE customers SET customer_kind=NULL,name='株式会社合成運送' WHERE id=?",f.customer);
-        same.accept("社名の客");
-        assertThat(f.stored.preview(f.customer,false).path("reason").asText()).isEqualTo("NOT_PERSONAL_CUSTOMER");
-    }
-
-    @Test void previewSaysNoStoredFrontForACustomerWithoutAnyCopyAndNoCustomerWhenNoneIsPicked() throws Exception {
-        var f=fixture(false);
-        jdbc.update("DELETE FROM customer_id_documents WHERE id=?",f.document);
-        assertThat(qualify(f).path("reason").asText()).isEqualTo("NO_STORED_FRONT");
-        assertThat(f.stored.preview(f.customer,false).path("reason").asText()).isEqualTo("NO_STORED_FRONT");
-        var none=f.stored.preview(null,false);
-        assertThat(none.path("eligible").asBoolean()).isFalse();
-        assertThat(none.path("reason").asText()).isEqualTo("NO_CUSTOMER");
-    }
-
-    @Test void previewReportsWhetherTheMasterHasAPhone() throws Exception {
-        var f=fixture(false);
-        assertThat(f.stored.preview(f.customer,false).path("phonePresent").asBoolean()).isFalse();
-        jdbc.update("UPDATE customers SET phone='090-0000-0000' WHERE id=?",f.customer);
-        assertThat(f.stored.preview(f.customer,false).path("phonePresent").asBoolean()).isTrue();
-    }
-
     @Test void storedCopyUsableFollowsTheQualification() throws Exception {
         var f=fixture(false);
         assertThat(f.stored.storedCopyUsable(f.session)).isTrue();
@@ -336,16 +275,6 @@ class CounterStoredFrontDocumentIntegrationTest {
     @Test void bytesRatherThanDeclaredDigestDecideQualification() throws Exception {
         var f=fixture(false);jdbc.update("UPDATE customer_id_documents SET sha256=repeat('0',64) WHERE id=?",f.document);
         assertThat(qualify(f).path("reason").asText()).isEqualTo("IMAGE_DIGEST_MISMATCH");
-        // 候補一覧は画像を Java へ運ばないが、要約は DB で計算して同じく見破る（A c349）
-        assertThat(f.stored.candidateReasons(java.util.List.of(f.customer)).get(f.customer)[0]).isEqualTo("IMAGE_DIGEST_MISMATCH");
-    }
-    @Test void candidateReasonsSaysNoStoredFrontAndSkipsUnknownCustomers() throws Exception {
-        var f=fixture(false);
-        jdbc.update("DELETE FROM customer_id_documents WHERE id=?",f.document);
-        var r=f.stored.candidateReasons(java.util.List.of(f.customer, -1L));
-        assertThat(r.get(f.customer)).containsExactly("NO_STORED_FRONT","NO_STORED_FRONT");
-        assertThat(r.get(-1L)).containsExactly("CUSTOMER_CHANGED","CUSTOMER_CHANGED");
-        assertThat(f.stored.candidateReasons(java.util.List.of())).isEmpty();
     }
     @Test void expiryTodayIsValidAndUnknownIsNotInventedAsExpired() throws Exception {
         var f=fixture(false);

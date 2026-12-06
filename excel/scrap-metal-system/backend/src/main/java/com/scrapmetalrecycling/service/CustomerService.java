@@ -61,13 +61,6 @@ public class CustomerService {
      */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private PcTraceService pcTraceService;
-    /**
-     * 候補の「可直接確認」を、押した後の自動採用と同じ判定にする（大王 2026-12-06）。🔴 コンストラクタ引数にしない（上と同じ理由）。
-     * {@code @Lazy}: 受付側のサービス群との循環を作らない。無ければ（試験）旧来の粗い SQL の値のまま。
-     */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    @org.springframework.context.annotation.Lazy
-    private CounterStoredFrontDocumentService storedFrontDocuments;
 
     // ========== 基本CRUD ==========
 
@@ -2238,22 +2231,6 @@ public class CustomerService {
                     ids.size(), error.getClass().getSimpleName(), error.getMessage());
             return;
         }
-        // 粗い SQL は上限（それで落ちる客は確かに使えない）。通った客だけ、押した後と同じ判定で絞り直す。
-        // 🔴 A 審査 c349: 1 人ずつ preview（画像を運んでデコード）すると 50 人で約 2 秒。一括・画像を運ばない判定で 1 回だけ読む
-        Map<Long, String[]> refined = Map.of();
-        if (storedFrontDocuments != null) {
-            List<Long> refine = candidates.stream().filter(c -> !Boolean.TRUE.equals(c.getCorporate()))
-                    .filter(c -> { var r = evidence.get(c.getId()); return r != null && Boolean.TRUE.equals(r.get("front"))
-                            && (Boolean.TRUE.equals(r.get("reusableLive")) || Boolean.TRUE.equals(r.get("reusableTest"))); })
-                    .map(CustomerDTO::getId).distinct().toList();
-            if (!refine.isEmpty()) {
-                try {
-                    refined = storedFrontDocuments.candidateReasons(refine);
-                } catch (RuntimeException error) {
-                    log.warn("候補の写し再利用の予告を読めませんでした candidates={} type={}", refine.size(), error.getClass().getSimpleName());
-                }
-            }
-        }
         for (CustomerDTO candidate : candidates) {
             Map<String, Object> row = evidence.get(candidate.getId());
             if (row == null) continue;
@@ -2261,23 +2238,12 @@ public class CustomerService {
             candidate.setPrimaryContactPhone(emptyToNull((String) row.get("phone")));
             candidate.setHasRelatedImages((Boolean) row.get("images"));
             boolean requiresContact = Boolean.TRUE.equals(candidate.getCorporate());
-            Boolean reusableLive = (Boolean) row.get("reusableLive");
-            Boolean reusableTest = (Boolean) row.get("reusableTest");
-            String reasonLive = null;
-            String reasonTest = null;
-            String[] reasons = requiresContact ? null : refined.get(candidate.getId());
-            if (reasons != null) {
-                // 粗い SQL で通った側だけ絞り直す（粗い SQL で落ちた側はそのまま false・理由は出さない）
-                if (Boolean.TRUE.equals(reusableLive)) { reasonLive = reasons[0]; reusableLive = reasonLive == null; }
-                if (Boolean.TRUE.equals(reusableTest)) { reasonTest = reasons[1]; reusableTest = reasonTest == null; }
-            }
             candidate.setCounterEvidence(new CustomerDTO.CounterEvidence(
                     requiresContact ? null : (Boolean) row.get("front"),
                     requiresContact ? null : (Boolean) row.get("back"),
                     requiresContact ? null : (Boolean) row.get("phonePresent"),
-                    requiresContact ? null : reusableLive,
-                    requiresContact ? null : reusableTest, requiresContact,
-                    requiresContact ? null : reasonLive, requiresContact ? null : reasonTest));
+                    requiresContact ? null : (Boolean) row.get("reusableLive"),
+                    requiresContact ? null : (Boolean) row.get("reusableTest"), requiresContact));
         }
         fillIdDocumentNames(candidates);
     }

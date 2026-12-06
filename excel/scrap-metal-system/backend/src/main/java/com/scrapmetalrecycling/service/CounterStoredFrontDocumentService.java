@@ -414,85 +414,16 @@ public class CounterStoredFrontDocumentService {
                 .put("sourceImageDigest", imageDigest(source)).put("sourceTest", Boolean.TRUE.equals(source.get("is_test")))
                 .put("expiryState", IdDocumentExpiry.state(expiry, bytes(source).length > 0, day).name());
         if (expiry == null) out.putNull("expiresOn"); else out.put("expiresOn", expiry.toString());
-        String reason = documentReason(source, customer(number(visit.get("customer_id"))), test(visit), day);
+        String reason = sourceReason(source, test(visit));
+        // 🔴 大王 2026-10-12: 住所がどこにも無い・期限切れ・期限不明の写しは「扫过」と見ない（freshnessReason）
+        if (reason == null || VISUAL_MATCH_REASONS.contains(reason)) {
+            String fresh = freshnessReason(source, visit, IdDocumentExpiry.state(expiry, bytes(source).length > 0, day));
+            if (fresh != null) reason = fresh;
+        }
         return out.put("eligible", reason == null).put("reason", reason)
                 .put("visualAdoptable", reason != null && VISUAL_MATCH_REASONS.contains(reason))
                 .put("historicalBasis", reason == null ? "STORED_REVIEWED_FRONT" : "UNQUALIFIED_STORED_FRONT").put("requiresSamePersonConfirmation", true)
                 .put("requiresNewSignature", true).put("canRescan", true);
-    }
-
-    /** 写しそのものの理由（硬い理由→人の確認）に、住所・期限の理由を重ねる。受付後の資格（describe）と渡す前の予告（preview）が同じこれを使う */
-    private static String documentReason(Map<String,Object> source, Map<String,Object> master, boolean test, LocalDate day) {
-        LocalDate expiry = source.get("expires_on") instanceof java.sql.Date d ? d.toLocalDate() : null;
-        String reason = sourceReason(source, test);
-        // 🔴 大王 2026-10-12: 住所がどこにも無い・期限切れ・期限不明の写しは「扫过」と見ない（freshnessReason）
-        if (reason == null || VISUAL_MATCH_REASONS.contains(reason)) {
-            String fresh = freshnessReason(source, master, IdDocumentExpiry.state(expiry, imageLength(source) > 0, day));
-            if (fresh != null) reason = fresh;
-        }
-        return reason;
-    }
-
-    /**
-     * 「OCR へ渡す」を押す前の予告（裁定349〔仮番〕・大王 2026-12-06「每次都像是开盲盒一样」）。押した後に {@link #qualification} が
-     * 自動採用を決めるのと<b>同じ判定</b>（顧客の主档・写し・住所・期限）を、受付を作る前に読むだけ。
-     * 受付の形（販売・法人・PC の選び方）は PC が自分で知っているので見ない。読み取り専用・何も書かない。
-     */
-    @Transactional(readOnly = true)
-    public ObjectNode preview(Long customerId, boolean testMode) {
-        var out = JSON.createObjectNode().put("testMode", testMode).put("expiryState", IdDocumentExpiry.State.NONE.name());
-        if (customerId == null) return out.putNull("customerId").put("eligible", false).put("reason", "NO_CUSTOMER");
-        out.put("customerId", customerId);
-        var master = customer(customerId);
-        out.put("phonePresent", master != null && !blank(Objects.toString(master.get("phone"), null)));
-        String subject = masterReason(master, testMode);
-        if (subject != null) return out.put("eligible", false).put("reason", subject);
-        var source = source(customerId, false);
-        if (source == null) return out.put("eligible", false).put("reason", "NO_STORED_FRONT");
-        var day = LocalDate.now(JST);
-        LocalDate expiry = source.get("expires_on") instanceof java.sql.Date d ? d.toLocalDate() : null;
-        out.put("expiryState", IdDocumentExpiry.state(expiry, bytes(source).length > 0, day).name());
-        String reason = documentReason(source, master, testMode, day);
-        return out.put("eligible", reason == null).put("reason", reason)
-                .put("visualAdoptable", reason != null && VISUAL_MATCH_REASONS.contains(reason));
-    }
-
-    /**
-     * 候補一覧用の一括の予告（A 審査 c349）。{@link #preview} と同じ判定を、客ごと {@code [live の理由, test の理由]}（使えるなら null）で返す。
-     * <p>画像の本体は Java へ運ばず、大きさと要約（sha256）を DB で計算して見る。デコードはしない
-     * （候補 50 人ぶん毎回デコードすると検索ごとに約 2 秒増える）。問い合わせは客の数によらず 2 本。</p>
-     */
-    @Transactional(readOnly = true)
-    public Map<Long, String[]> candidateReasons(java.util.Collection<Long> customerIds) {
-        List<Long> ids = customerIds == null ? List.of() : customerIds.stream().filter(Objects::nonNull).distinct().toList();
-        if (ids.isEmpty()) return Map.of();
-        String marks = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
-        Map<Long, Map<String,Object>> masters = new java.util.HashMap<>();
-        for (var row : jdbc.queryForList("SELECT id,customer_kind,name,address,phone,invoice_registration,merged_into_customer_id,is_test "
-                + "FROM customers WHERE id IN (" + marks + ")", ids.toArray())) masters.put(number(row.get("id")), row);
-        Map<Long, List<Map<String,Object>>> sources = new java.util.HashMap<>();
-        for (var row : jdbc.queryForList("SELECT id,customer_id,side,doc_type,mime,byte_size,sha256,doc_no,expires_on,ocr_status,ocr_json,"
-                + "ocr_reviewed_at,ocr_reviewed_by,ocr_extracted_at,is_test,"
-                + "COALESCE(OCTET_LENGTH(image_bytes),0) AS " + SUMMARY_LENGTH + ",ENCODE(SHA256(image_bytes),'hex') AS " + SUMMARY_DIGEST + " "
-                + "FROM customer_id_documents WHERE customer_id IN (" + marks + ") AND side='FRONT' AND contact_id IS NULL", ids.toArray()))
-            sources.computeIfAbsent(number(row.get("customer_id")), k -> new java.util.ArrayList<>()).add(row);
-        var day = LocalDate.now(JST);
-        Map<Long, String[]> out = new java.util.LinkedHashMap<>();
-        for (Long id : ids) {
-            var master = masters.get(id);
-            var rows = sources.get(id);
-            // source() と同じく、表の写しがちょうど 1 枚のときだけ「在る」
-            var source = rows != null && rows.size() == 1 ? rows.getFirst() : null;
-            String[] reasons = new String[2];
-            for (int i = 0; i < 2; i++) {
-                boolean test = i == 1;
-                String reason = masterReason(master, test);
-                if (reason == null) reason = source == null ? "NO_STORED_FRONT" : documentReason(source, master, test, day);
-                reasons[i] = reason;
-            }
-            out.put(id, reasons);
-        }
-        return out;
     }
 
     /**
@@ -504,7 +435,8 @@ public class CounterStoredFrontDocumentService {
      *       （裁定 21 の「UNKNOWN は失格ではない」は台帳の書き方の話。新しく読ませれば期限は確かめられる）。顔が同じでも期限は顔では判らない</li>
      * </ul>
      */
-    private static String freshnessReason(Map<String,Object> source, Map<String,Object> master, IdDocumentExpiry.State expiryState) {
+    private String freshnessReason(Map<String,Object> source, Map<String,Object> visit, IdDocumentExpiry.State expiryState) {
+        var master = customer(number(visit.get("customer_id")));
         String masterAddress = master == null ? null : Objects.toString(master.get("address"), null);
         if (blank(masterAddress) && blank(IdDocumentOcrJson.read(source.get("ocr_json")).address())) return "MASTER_PROFILE_INCOMPLETE";
         if (expiryState == IdDocumentExpiry.State.EXPIRED) return "FRONT_EXPIRED";
@@ -521,12 +453,12 @@ public class CounterStoredFrontDocumentService {
             "REVIEW_STALE_FOR_CURRENT_MATERIAL", "DRIVER_BIRTH_UNVERIFIED");
 
     /** 硬い理由（画像・テスト・読取内容）を先に、人の確認（目視で代えられる）を後に見る。逆だと壊れた画像が「未確認」として目視に回る */
-    private static String sourceReason(Map<String,Object> source, boolean test) {
+    private String sourceReason(Map<String,Object> source, boolean test) {
         String hard = hardSourceReason(source, test);
         return hard != null ? hard : reviewReason(source);
     }
 
-    private static String hardSourceReason(Map<String,Object> source, boolean test) {
+    private String hardSourceReason(Map<String,Object> source, boolean test) {
         if (Boolean.TRUE.equals(source.get("is_test")) && !test) return "TEST_DOCUMENT_IN_LIVE";
         if (!"DONE".equals(source.get("ocr_status"))) return "OCR_NOT_DONE";
         if (!object(source.get("ocr_json")).isEmpty()) {
@@ -549,35 +481,26 @@ public class CounterStoredFrontDocumentService {
     }
 
     private static String imageReason(Map<String,Object> source) {
-        int length = imageLength(source);
-        if (length == 0 || length > CustomerIdDocumentService.MAX_IMAGE_BYTES)
+        if (bytes(source).length == 0 || bytes(source).length > CustomerIdDocumentService.MAX_IMAGE_BYTES)
             return "IMAGE_MISSING_OR_OVERSIZED";
-        if (!Objects.equals(number(source.get("byte_size")), (long)length)) return "IMAGE_SIZE_MISMATCH";
-        boolean summary = isSummary(source);
-        String actualDigest = summary ? Objects.toString(source.get(SUMMARY_DIGEST), null) : imageDigest(source);
-        if (!Objects.equals(actualDigest, source.get("sha256"))) return "IMAGE_DIGEST_MISMATCH";
-        if (!List.of("image/png","image/jpeg").contains(Objects.toString(source.get("mime"),""))) return "IMAGE_UNREADABLE";
-        // 候補一覧（要約の行）は画像を開かない（A c349: 50 人で約 2 秒）。開いて確かめるのは釦の予告と受付後だけ。
-        // 要約が保存時の sha256 と一致している＝保存された時と同じ中身なので、ここで食い違うのは保存時に既に壊れていた写しだけ
-        if (summary) return null;
+        if (!Objects.equals(number(source.get("byte_size")), (long)bytes(source).length)) return "IMAGE_SIZE_MISMATCH";
+        if (!Objects.equals(imageDigest(source), source.get("sha256"))) return "IMAGE_DIGEST_MISMATCH";
         try {
-            if (ImageIO.read(new ByteArrayInputStream(bytes(source))) == null) return "IMAGE_UNREADABLE";
+            if (!List.of("image/png","image/jpeg").contains(Objects.toString(source.get("mime"),""))
+                    || ImageIO.read(new ByteArrayInputStream(bytes(source))) == null) return "IMAGE_UNREADABLE";
         } catch (Exception ex) { return "IMAGE_UNREADABLE"; }
         return null;
     }
 
-    /** 候補一覧の要約の行（画像を運ばない）に付ける列名。{@code SELECT *} の行には無い */
-    private static final String SUMMARY_LENGTH = "image_len";
-    private static final String SUMMARY_DIGEST = "image_sha";
-    private static boolean isSummary(Map<String,Object> source) { return source.containsKey(SUMMARY_LENGTH); }
-    private static int imageLength(Map<String,Object> source) {
-        if (isSummary(source)) { Long n = number(source.get(SUMMARY_LENGTH)); return n == null ? 0 : n.intValue(); }
-        return bytes(source).length;
-    }
-
     private static String subjectReason(Map<String,Object> visit, Map<String,Object> master) {
-        String person = masterReason(master, test(visit));
-        if (person != null) return person;
+        if (master == null || master.get("merged_into_customer_id") != null) return "CUSTOMER_CHANGED";
+        // 🔴 区分が空の客を「個人」と決めつけない: 統一の判定（空なら社名の法人格・登録番号で推定）で法人なら対象外
+        if (com.scrapmetalrecycling.util.CustomerCategoryResolver.isCorporate((String) master.get("customer_kind"),
+                (String) master.get("name"), (String) master.get("invoice_registration")))
+            return "NOT_PERSONAL_CUSTOMER";
+        if (Boolean.TRUE.equals(master.get("is_test")) && !test(visit)) return "TEST_CUSTOMER_IN_LIVE";
+        // 🔴 大王 2026-10-12「没有姓名，没有地址，都要扫描」: 主档に氏名が無い客は「扫过」と見ない（住所は写しの読みでも足りる・describe）
+        if (blank(Objects.toString(master.get("name"), null))) return "MASTER_PROFILE_INCOMPLETE";
         var display = object(visit.get("display_json"));
         if (!"STANDARD".equals(visit.get("reception_mode")) || "SALE".equals(display.path("mode").asText())
                 || "CORPORATE".equals(display.path("partyKind").asText()) || display.hasNonNull("company")
@@ -586,19 +509,6 @@ public class CounterStoredFrontDocumentService {
         if (!display.path(CounterTransactionProfileService.SEED).isObject()
                 || display.path(CounterTransactionProfileService.SEED).path("accountId").asLong(-1) != number(visit.get("customer_id")))
             return "ACCOUNT_CONTEXT_MISSING";
-        return null;
-    }
-
-    /** 顧客の主档だけで決まる理由（受付の形は見ない）。{@link #preview} と受付後の {@link #subjectReason} が共有する */
-    private static String masterReason(Map<String,Object> master, boolean test) {
-        if (master == null || master.get("merged_into_customer_id") != null) return "CUSTOMER_CHANGED";
-        // 🔴 区分が空の客を「個人」と決めつけない: 統一の判定（空なら社名の法人格・登録番号で推定）で法人なら対象外
-        if (com.scrapmetalrecycling.util.CustomerCategoryResolver.isCorporate((String) master.get("customer_kind"),
-                (String) master.get("name"), (String) master.get("invoice_registration")))
-            return "NOT_PERSONAL_CUSTOMER";
-        if (Boolean.TRUE.equals(master.get("is_test")) && !test) return "TEST_CUSTOMER_IN_LIVE";
-        // 🔴 大王 2026-10-12「没有姓名，没有地址，都要扫描」: 主档に氏名が無い客は「扫过」と見ない（住所は写しの読みでも足りる・describe）
-        if (blank(Objects.toString(master.get("name"), null))) return "MASTER_PROFILE_INCOMPLETE";
         return null;
     }
 
@@ -616,7 +526,7 @@ public class CounterStoredFrontDocumentService {
 
     private Map<String,Object> customer(Long id) {
         if (id == null) return null;
-        var rows = jdbc.queryForList("SELECT id,customer_kind,name,address,phone,invoice_registration,merged_into_customer_id,is_test FROM customers WHERE id=?", id);
+        var rows = jdbc.queryForList("SELECT id,customer_kind,name,address,invoice_registration,merged_into_customer_id,is_test FROM customers WHERE id=?", id);
         return rows.isEmpty() ? null : rows.getFirst();
     }
     private Map<String,Object> source(Long customerId, boolean lock) {

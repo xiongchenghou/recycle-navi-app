@@ -56,9 +56,6 @@ export interface Customer {
     phonePresent?: boolean | null;
     reusableFrontLive?: boolean | null;
     reusableFrontTest?: boolean | null;
-    /** 写しを使えない理由（「OCR へ渡す」の予告と同じ判断・大王 2026-12-06）。使える・未判定は null */
-    reuseReasonLive?: string | null;
-    reuseReasonTest?: string | null;
     requiresContact?: boolean | null;
   } | null;
   /**

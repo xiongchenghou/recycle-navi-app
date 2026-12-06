@@ -212,7 +212,6 @@ export const UX_CONTROLS = [
   'gate-verbal-form',
   'handoff',
   'handoff-test',
-  'handoff-chip',
   'identity-candidates',
   'identity-card',
   'identity-dialog',

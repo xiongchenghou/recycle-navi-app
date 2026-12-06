@@ -1,6 +1,5 @@
 import type { HistoryPrintSignatureResult, PostAttachRetryResult } from '../utils/historyPrintSignature';
 import type { DriverAdoptRequest, StoredFrontAdoptRequest } from '../utils/counterStoredFront';
-import type { HandoffPreview } from '../utils/counterHandoffRoute';
 import client from './client';
 import type { CounterDeviceReadiness } from '../utils/counterStrip';
 import type { CounterNetwork, CounterShiftMode } from '../utils/counterShift';
@@ -1086,10 +1085,6 @@ export async function postCounterContactCorrection(sessionId: string, body: Coun
   return (await client.post<{ customer: { name?: string; address?: string; phone?: string } }>(`/counter/sessions/${sessionId}/contact-correction`, body)).data;
 }
 
-/** 「OCR へ渡す」を押す前に、iPad の道を後端の同じ判断で聞く（大王 2026-12-06）。書かない・受付を開かない */
-export async function getCounterHandoffPreview(customerId:number,testMode:boolean,signal?:AbortSignal):Promise<HandoffPreview>{
- return (await client.get<HandoffPreview>('/counter/handoff-preview',{params:{customerId,testMode},signal})).data;
-}
 export async function getCounterStoredFront(sessionId:string,pcTabKey:string):Promise<unknown>{
  return (await client.get<unknown>('/counter/sessions/'+sessionId+'/stored-front',{params:{pcTabKey}})).data;
 }
