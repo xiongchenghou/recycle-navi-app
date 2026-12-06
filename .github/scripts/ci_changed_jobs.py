@@ -11,7 +11,9 @@ JOBS = ("backend", "frontend", "kaisha-web", "scanner-agent", "field-frontend", 
 ROOT = "excel/scrap-metal-system/"
 # These root files are outside the test document root. The push workflow already
 # ignores them because no test reads them; PRs still need required check results.
-NO_TEST_FILES = {"CLAUDE.md", "README.md", ".gitignore"}
+NO_TEST_FILES = {"CLAUDE.md", "README.md", ".gitignore", "AGENTS.md"}
+# Repo-root rule folders (RULINGS 等). No test opens them; tests only cite ruling numbers in comments.
+NO_TEST_PREFIXES = (".claude/", ".agents/", ".codex/", "docs/")
 # Backend tests that read another module's source files. When only that module
 # changed, the backend check still runs these guards (not the whole verify).
 # test_ci_changed_jobs.py scans the backend tests so this list cannot drift.
@@ -40,6 +42,41 @@ BACKEND_GUARDS_READING = {
 }
 
 
+# Docs under the module root that backend tests read (公开仓库 2026-12-07・1.0 分工 3）。
+# A docs-only change runs just these guards instead of the whole verify (~30 min → a few).
+# Keys are pseudo-modules returned by select_jobs; test_ci_changed_jobs.py scans the backend
+# tests so a new doc-reading test cannot be missed.
+DOC_GUARDS = {
+    "docs": (
+        "ControllerCoverageGuardTest",       # skills/SKILL-backend-api.md, CLAUDE.md
+        "MigrationVersionRegistryTest",      # every .md in ROOT, skills/, docs/
+        "ProductionVersionFreshnessTest",    # CLAUDE.md, README.md, skills/*.md, docs/RELEASES.md
+        "ResetKeepListGuardTest",            # docs/RESET-TABLE-LIST.md
+        "ShoumeishoWordingGuardTest",        # docs/*店頭告知*.html
+        "V60CashClosingSqlContractTest",     # DEPLOY.md
+    ),
+}
+# Shared contracts / schema proposals: a docs path, but treated as backend code → full verify.
+DOCS_RUN_FULL_BACKEND = {
+    f"{ROOT}docs/schema-candidates/": "FlywayUpgradePathIntegrationTest",
+    f"{ROOT}docs/integrations/price-sync/": "CatalogContractBundleTest",
+}
+# Docs that non-backend tests read too: keep failing open to every check.
+DOCS_READ_BY_UI_TESTS = (f"{ROOT}docs/fixtures/", f"{ROOT}docs/ux-findings/")
+
+
+def doc_area(path):
+    """Pseudo-module for a doc path under ROOT, or None when it is not a plain doc."""
+    if not path.startswith(ROOT) or path.startswith(DOCS_READ_BY_UI_TESTS):
+        return None
+    if path.startswith(tuple(DOCS_RUN_FULL_BACKEND)):
+        return "backend"
+    rest = path[len(ROOT):]
+    if rest.startswith(("docs/", "skills/")) or ("/" not in rest and rest.endswith((".md", ".html"))):
+        return "docs"
+    return None
+
+
 # PC files that field-frontend keeps byte copies of (src/pcShared, guarded by src/pcShared.test.mjs).
 # A PR touching only these must still run the field check, or the copies drift silently.
 # test_ci_changed_jobs.py reads PC_SHARED from field-frontend/scripts/sync-pc-shared.mjs so this cannot drift.
@@ -55,7 +92,11 @@ def select_jobs(paths):
 
     selected = set()
     for path in paths:
-        if path in NO_TEST_FILES or path.startswith(".claude/"):
+        if path in NO_TEST_FILES or path.startswith(NO_TEST_PREFIXES):
+            continue
+        area = doc_area(path)
+        if area:
+            selected.add(area)
             continue
         if path in FIELD_READS_PC:
             selected.add("field-frontend")
@@ -77,6 +118,7 @@ def backend_guard_tests(selected):
     tests = set()
     for job in selected:
         tests.update(BACKEND_GUARDS_READING.get(job, ()))
+        tests.update(DOC_GUARDS.get(job, ()))
     return tuple(sorted(tests))
 
 
