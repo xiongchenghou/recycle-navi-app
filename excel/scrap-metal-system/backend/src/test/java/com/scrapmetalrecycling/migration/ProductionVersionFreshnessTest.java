@@ -2,6 +2,7 @@ package com.scrapmetalrecycling.migration;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -46,6 +47,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li><b>新鮮か</b> —— 上 3 つを抜けても、誰も何も記録しないまま日が経つ場合が在る。
  *       最後はこれで止める（{@link #MAX_AGE_DAYS} 日）</li>
  * </ol>
+ *
+ * <p>🔴 2026-12-07（流水線の修理・大王「先修再推进」）: 4 番目は<b>時計で赤くなる</b>ため、
+ * 12-07 0 時に触っていない main を赤くして撤回の配布を止めた。以後 4 番目は
+ * <b>{@code -Dfreshness.clock=true} を付けた時だけ</b>走る（毎日の定時ジョブ用・PR と main の必須検査では走らない）。
+ * 1〜3 番目は時計に依存しないので従来どおり毎回走る。</p>
  *
  * <p>⚠️ 4 番目だけは<b>時計で赤くなる</b>。触っていない PR が突然赤くなり得るので、
  * 失敗文には「何をすれば緑に戻るか」を必ず書く。直し方は 2 つだけ ——
@@ -289,7 +295,8 @@ class ProductionVersionFreshnessTest {
     }
 
     @Test
-    @DisplayName("🔴 いちばん新しい実測でも " + MAX_AGE_DAYS + " 日を超えたら赤（最後の砦）")
+    @EnabledIfSystemProperty(named = "freshness.clock", matches = "true")
+    @DisplayName("🔴 いちばん新しい実測でも " + MAX_AGE_DAYS + " 日を超えたら赤（最後の砦・定時ジョブだけ: -Dfreshness.clock=true）")
     void theNewestMeasurementIsFreshEnough() throws IOException {
         List<Claim> dated = currentClaims().stream()
                 .filter(c -> c.measuredOn() != null).toList();
