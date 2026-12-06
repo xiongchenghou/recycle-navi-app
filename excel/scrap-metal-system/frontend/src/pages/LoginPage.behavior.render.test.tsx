@@ -142,8 +142,12 @@ describe('② 間違い・締め出し', () => {
     fill('tanaka', 'wrong');
     press();
     await screen.findByTestId('login-invalid');
-    expect(document.activeElement).toBe(pwBox());
-    expect([pwBox().selectionStart, pwBox().selectionEnd]).toEqual([0, 5]);
+    // 光標を移して丸ごと選ぶのは知らせが描かれた後の effect。CI の忙しい時は ID 欄に光標が残ったまま
+    // 見てしまい時々赤かった（2026-11）—— 移るまで待つ
+    await waitFor(() => {
+      expect(document.activeElement).toBe(pwBox());
+      expect([pwBox().selectionStart, pwBox().selectionEnd]).toEqual([0, 5]);
+    });
     expect(screen.queryByText(/あと 3 回/)).toBeNull();
 
     vi.mocked(authApi.login).mockRejectedValueOnce(err(401, { remainingAttempts: 2 }));
