@@ -55,8 +55,11 @@ DOC_GUARDS = {
         "ShoumeishoWordingGuardTest",        # docs/*店頭告知*.html
         "V60CashClosingSqlContractTest",     # DEPLOY.md
     ),
-    "docs/schema-candidates": ("FlywayUpgradePathIntegrationTest",),
-    "docs/integrations/price-sync": ("CatalogContractBundleTest",),
+}
+# Shared contracts / schema proposals: a docs path, but treated as backend code → full verify.
+DOCS_RUN_FULL_BACKEND = {
+    f"{ROOT}docs/schema-candidates/": "FlywayUpgradePathIntegrationTest",
+    f"{ROOT}docs/integrations/price-sync/": "CatalogContractBundleTest",
 }
 # Docs that non-backend tests read too: keep failing open to every check.
 DOCS_READ_BY_UI_TESTS = (f"{ROOT}docs/fixtures/", f"{ROOT}docs/ux-findings/")
@@ -66,10 +69,9 @@ def doc_area(path):
     """Pseudo-module for a doc path under ROOT, or None when it is not a plain doc."""
     if not path.startswith(ROOT) or path.startswith(DOCS_READ_BY_UI_TESTS):
         return None
+    if path.startswith(tuple(DOCS_RUN_FULL_BACKEND)):
+        return "backend"
     rest = path[len(ROOT):]
-    for area in ("docs/schema-candidates", "docs/integrations/price-sync"):
-        if rest.startswith(area + "/"):
-            return area
     if rest.startswith(("docs/", "skills/")) or ("/" not in rest and rest.endswith((".md", ".html"))):
         return "docs"
     return None

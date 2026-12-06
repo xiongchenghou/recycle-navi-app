@@ -2,7 +2,7 @@ import re
 import unittest
 from pathlib import Path
 
-from ci_changed_jobs import BACKEND_GUARDS_READING, DOC_GUARDS, FIELD_READS_PC, JOBS, ROOT, outputs, select_jobs
+from ci_changed_jobs import BACKEND_GUARDS_READING, DOC_GUARDS, DOCS_RUN_FULL_BACKEND, FIELD_READS_PC, JOBS, ROOT, outputs, select_jobs
 
 REPO = Path(__file__).resolve().parents[2]
 BACKEND_TESTS = REPO / ROOT / "backend" / "src" / "test" / "java"
@@ -191,11 +191,19 @@ class BackendGuardsTest(unittest.TestCase):
                     if job != "backend":
                         self.assertEqual(result[job.replace("-", "_")], "false", job)
 
-    def test_doc_areas_add_their_own_reader(self):
-        result = parse(outputs(select_jobs(["excel/scrap-metal-system/docs/schema-candidates/x.sql"])))
-        self.assertEqual(result["backend_tests"], "FlywayUpgradePathIntegrationTest")
-        result = parse(outputs(select_jobs(["excel/scrap-metal-system/docs/integrations/price-sync/a.json"])))
-        self.assertEqual(result["backend_tests"], "CatalogContractBundleTest")
+    def test_must_run_full_backend_never_downgraded_to_guards(self):
+        # 漏判方向：这些改动只跑守卫＝该跑没跑
+        for path in (
+            "excel/scrap-metal-system/docs/schema-candidates/x.sql",
+            "excel/scrap-metal-system/docs/integrations/price-sync/catalog.json",
+            "excel/scrap-metal-system/backend/pom.xml",
+            "excel/scrap-metal-system/backend/src/main/resources/db/migration/V236__x.sql",
+            ".github/workflows/ci.yml",
+            ".github/scripts/ci_changed_jobs.py",
+        ):
+            with self.subTest(path=path):
+                result = parse(outputs(select_jobs([path, "excel/scrap-metal-system/docs/RELEASES.md"])))
+                self.assertEqual((result["backend"], result["backend_tests"]), ("true", ""))
 
     def test_docs_with_backend_change_still_runs_full_verify(self):
         result = parse(outputs(select_jobs(["excel/scrap-metal-system/docs/RELEASES.md",
@@ -223,7 +231,7 @@ class BackendGuardsTest(unittest.TestCase):
         readers = {path.stem for path in BACKEND_TESTS.rglob("*Test.java")
                    if pattern.search(path.read_text(encoding="utf-8"))}
         self.assertGreater(len(readers), 5)  # 母数: the scan must find the known readers
-        listed = {t for tests in DOC_GUARDS.values() for t in tests}
+        listed = {t for tests in DOC_GUARDS.values() for t in tests} | set(DOCS_RUN_FULL_BACKEND.values())
         self.assertEqual(readers, listed, "Update DOC_GUARDS in ci_changed_jobs.py")
 
 
