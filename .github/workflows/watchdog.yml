@@ -60,18 +60,19 @@ jobs:
           echo "| 定时检查 | main 上最近一次成功 | 距今（小时） | 判定 |" >> "$GITHUB_STEP_SUMMARY"
           echo "|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
           check() {  # $1 工作流文件  $2 issue 标题  $3 red|hint
-            local wf=$1 title=$2 kind=$3 last age verdict
+            local wf=$1 title=$2 kind=$3 last age age_s verdict
             if ! gh api "repos/$GH_REPO/contents/.github/workflows/$wf?ref=main" --silent 2>/dev/null; then
               echo "| $wf | — | — | 还没启用（main 上没有这个文件） |" >> "$GITHUB_STEP_SUMMARY"
               return 0
             fi
             last=$(gh run list -w "$wf" -b main -s success -L 1 --json createdAt --jq '.[0].createdAt // empty')
             if [ -n "$last" ]; then
-              age=$(( ( $(date -u +%s) - $(date -u -d "$last" +%s) ) / 3600 ))
+              age_s=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
             else
-              last="从没成功过"; age=9999
+              last="从没成功过"; age_s=999999999
             fi
-            if [ "$age" -le "$LIMIT_HOURS" ]; then
+            age=$(awk "BEGIN{printf \"%.1f\", $age_s/3600}")
+            if [ "$age_s" -le $(( LIMIT_HOURS * 3600 )) ]; then
               verdict="正常"
               # freshness 的 issue 只由 freshness 自己转绿时关（它红着的时候这里不能替它关）
               if [ "$kind" = hint ]; then close_issue "$title" "最近一次成功：$last（$RUN_URL），自动关闭。"; fi
