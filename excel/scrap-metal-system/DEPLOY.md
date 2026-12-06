@@ -7,7 +7,7 @@
 
 ## 项目概况
 
-- **GitHub 仓库**: https://github.com/xiongchenghou/scrap-metal-system (私有)
+- **GitHub 仓库**: https://github.com/xiongchenghou/recycle-navi-app (公开)
 - **后端**: Spring Boot 3.5.8 + Java 21 + MyBatis Plus + PostgreSQL
 - **前端**: React 19 + TypeScript + Vite 7 + Tailwind CSS
 - **域名**: recycle-navi.co.jp（已购买）

@@ -22,7 +22,7 @@ User(日本) -> Vercel CDN(東京edge) -> React SPA (app.recycle-navi.co.jp)
 | RDS SG | <infra.env:SG_RDS> | EC2 only (default) |
 | シェル経路 | **SSM Session Manager** | SG は 80/443 のみ。22 番は許可元ゼロ = SSH / scp / EC2 Instance Connect は届かない |
 | AWS Account | <infra.env:AWS_ACCOUNT_ID> | admin@example.test |
-| GitHub | xiongchenghou/scrap-metal-system | Private |
+| GitHub | xiongchenghou/recycle-navi-app | Public |
 | Vercel | scrap-metal-frontend | Hobby plan |
 
 ## 部署现状 ⚠️
