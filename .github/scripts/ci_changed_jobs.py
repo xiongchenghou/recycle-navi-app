@@ -85,6 +85,15 @@ FIELD_READS_PC = tuple(f"{ROOT}frontend/src/utils/{name}" for name in (
 ))
 
 
+# 方向相反：backend 以外的模块的测试读 backend 下的文件（前端测试拿后端的 Java 常量、固定样本对照）。
+# 只改这些文件时，读它的模块的检查也要跑，否则对照的另一头悄悄漂走（2026-12-07・方案 v2 的 1-1 补洞）。
+# test_ci_changed_jobs.py 扫描各模块的源码和测试，名单不会漂移。
+UI_TESTS_READ_BACKEND = {
+    f"{ROOT}backend/src/main/java/com/scrapmetalrecycling/util/CounterDocumentMatch.java": ("frontend",),
+    f"{ROOT}backend/src/test/resources/fixtures/counter-details-revisions.json": ("frontend",),
+}
+
+
 def select_jobs(paths):
     paths = list(paths)
     if not paths:
@@ -100,6 +109,7 @@ def select_jobs(paths):
             continue
         if path in FIELD_READS_PC:
             selected.add("field-frontend")
+        selected.update(UI_TESTS_READ_BACKEND.get(path, ()))
         matched = False
         for job in JOBS:
             if path.startswith(f"{ROOT}{job}/"):

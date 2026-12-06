@@ -2,7 +2,10 @@ import re
 import unittest
 from pathlib import Path
 
-from ci_changed_jobs import BACKEND_GUARDS_READING, DOC_GUARDS, DOCS_RUN_FULL_BACKEND, FIELD_READS_PC, JOBS, ROOT, outputs, select_jobs
+import os
+
+from ci_changed_jobs import (BACKEND_GUARDS_READING, DOC_GUARDS, DOCS_RUN_FULL_BACKEND, FIELD_READS_PC, JOBS, ROOT,
+                             UI_TESTS_READ_BACKEND, outputs, select_jobs)
 
 REPO = Path(__file__).resolve().parents[2]
 BACKEND_TESTS = REPO / ROOT / "backend" / "src" / "test" / "java"
@@ -18,6 +21,26 @@ def backend_tests_reading(module):
         for path in BACKEND_TESTS.rglob("*.java")
         if pattern.search(path.read_text(encoding="utf-8"))
     }
+
+
+# 前端等模块的测试里写成 '../../../backend/...' 的相对路径（import ?raw / readFileSync 两种写法都在用）
+UI_READ_PATTERN = re.compile(r"""['"`]((?:\.\./)+(?:[\w.-]+/)*backend/[^'"`?\s$]*)""")
+SOURCE_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py")
+
+
+def ui_files_reading_backend():
+    """{backend 下的文件: {读它的模块}}：扫描 backend 以外每个模块的源码和测试。"""
+    found = {}
+    for job in JOBS:
+        if job == "backend":
+            continue
+        for path in (REPO / ROOT / job).rglob("*"):
+            if "node_modules" in path.parts or not path.is_file() or path.suffix not in SOURCE_SUFFIXES:
+                continue
+            for rel in UI_READ_PATTERN.findall(path.read_text(encoding="utf-8", errors="ignore")):
+                target = Path(os.path.normpath(path.parent / rel)).relative_to(REPO).as_posix()
+                found.setdefault(target, set()).add(job)
+    return found
 
 
 def parse(output):
@@ -233,6 +256,33 @@ class BackendGuardsTest(unittest.TestCase):
         self.assertGreater(len(readers), 5)  # 母数: the scan must find the known readers
         listed = {t for tests in DOC_GUARDS.values() for t in tests} | set(DOCS_RUN_FULL_BACKEND.values())
         self.assertEqual(readers, listed, "Update DOC_GUARDS in ci_changed_jobs.py")
+
+
+class UiTestsReadBackendTest(unittest.TestCase):
+    """方向相反的洞（2026-12-07・方案 v2 的 1-1 补洞）：前端的测试读后端的文件。
+    只改那个后端文件时，后端照常全跑，但读它的前端测试也必须跑。"""
+
+    def test_backend_file_read_by_frontend_test_also_runs_frontend(self):
+        self.assertTrue(UI_TESTS_READ_BACKEND)
+        for path, jobs in UI_TESTS_READ_BACKEND.items():
+            selected = select_jobs([path])
+            self.assertIn("backend", selected, path)
+            for job in jobs:
+                self.assertIn(job, selected, path)
+
+    def test_other_backend_change_runs_backend_only(self):
+        self.assertEqual(
+            select_jobs([f"{ROOT}backend/src/main/java/com/scrapmetalrecycling/Application.java"]),
+            {"backend"},
+        )
+
+    def test_list_matches_files_ui_tests_actually_read(self):
+        found = ui_files_reading_backend()
+        self.assertTrue(found, "扫描一件都没找到：扫描本身坏了")
+        self.assertEqual({k: tuple(sorted(v)) for k, v in found.items()}, UI_TESTS_READ_BACKEND,
+                         "Update UI_TESTS_READ_BACKEND in ci_changed_jobs.py")
+        for path in found:
+            self.assertTrue((REPO / path).is_file(), f"被读的文件不存在：{path}")
 
 
 if __name__ == "__main__":
