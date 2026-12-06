@@ -14,6 +14,8 @@ name: Watchdog (hourly)
 #    不等于 = 有人把旧完整历史（含客户资料、旧密钥）推上来了 → 开 issue。
 #    ⚠️ 推上来又马上删掉的分支查不到（GitHub 仍可按提交号访问），所以本机钩子仍是第一道。
 on:
+  push:
+    branches: [ci/probe-watchdog]
   schedule:
     - cron: '7 * * * *'
   workflow_dispatch:
@@ -38,7 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      LIMIT_HOURS: '36'
+      LIMIT_HOURS: '0'
       FRESHNESS_TITLE: '【定时检查】生产版本记录过期（ProductionVersionFreshnessTest）'
       NIGHTLY_TITLE: '【定时检查】每日全量检查 36 小时没有成功结果'
     steps:

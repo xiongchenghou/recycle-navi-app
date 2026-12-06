@@ -5,6 +5,8 @@ name: Freshness (daily)
 # 🔴 この守衛は過去 4 回「赤のまま誰も見ない」で腐った。赤になったら固定タイトルの issue を開き
 #    （開いている同名 issue があれば評論を足すだけ）、緑に戻ったら自動で閉じる。外部の密鑰は使わない。
 on:
+  push:
+    branches: [ci/probe-watchdog]
   schedule:
     - cron: '30 15 * * *'   # 15:30 UTC = 日本 00:30
   workflow_dispatch:

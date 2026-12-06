@@ -74,7 +74,7 @@ class ProductionVersionFreshnessTest {
      * 短すぎると<b>触っていない PR が巻き添えで赤くなる</b>。
      * 赤くなったときの直し方は失敗文に書いてある。
      */
-    static final int MAX_AGE_DAYS = 14;
+    static final int MAX_AGE_DAYS = -1;
 
     /** 本番は Asia/Tokyo で回っている。CI は UTC なので<b>必ずゾーンを書く</b> */
     private static final ZoneId ZONE = ZoneId.of("Asia/Tokyo");
