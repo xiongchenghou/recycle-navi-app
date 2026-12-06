@@ -1,0 +1,173 @@
+================================================================================
+SCRAP METAL RECYCLING MANAGEMENT SYSTEM - BACKEND
+Spring Boot 3.2 REST API
+================================================================================
+
+QUICK START GUIDE
+================================================================================
+
+1. PREREQUISITES
+   - Java 17 or higher installed
+   - Maven 3.8 or higher installed
+   - Access to terminal/command prompt
+
+2. BUILD THE PROJECT
+   $ cd /sessions/busy-awesome-davinci/mnt/excel/scrap-metal-system/backend
+   $ mvn clean install
+   
+   This will:
+   - Download all dependencies
+   - Compile all Java files
+   - Run tests (if any)
+   - Create target/scrap-metal-backend-1.0.0.jar
+
+3. RUN THE APPLICATION
+
+   Development Mode:
+   $ mvn spring-boot:run
+   
+   OR Production Mode:
+   $ java -jar target/scrap-metal-backend-1.0.0.jar
+
+4. VERIFY IT'S RUNNING
+   - Application will start in ~5-10 seconds
+   - Look for: "Tomcat started on port(s): 8080"
+   - Database will be created at: ./data/scrapmetaldb.mv.db
+
+5. ACCESS THE APPLICATION
+   API Base URL: http://localhost:8080/api
+   
+   Test endpoints:
+   - GET http://localhost:8080/api/products (list all 60 products)
+   - GET http://localhost:8080/api/stats/dashboard (today's summary)
+   - GET http://localhost:8080/api/h2-console (H2 console)
+
+6. SAMPLE API CALL - Create a Customer
+   
+   curl -X POST http://localhost:8080/api/customers \
+     -H "Content-Type: application/json" \
+     -d '{
+       "region": "東京",
+       "plateNo": "品川100あ1234",
+       "name": "テスト業者",
+       "features": "信頼できる"
+     }'
+
+7. SAMPLE API CALL - Create a Slip
+
+   curl -X POST http://localhost:8080/api/slips \
+     -H "Content-Type: application/json" \
+     -d '{
+       "transactionDate": "2025-02-25T10:30:00",
+       "customerName": "テスト業者",
+       "plateNo": "品川100あ1234",
+       "operatorName": "太郎",
+       "remarks": "テスト",
+       "items": [
+         {
+           "productName": "鉄くず",
+           "grossWeight": 110,
+           "emptyWeight": 10,
+           "weightDeduction": 0,
+           "unitPrice": 40
+         }
+       ]
+     }'
+
+8. SHUTDOWN
+   Press Ctrl+C in the terminal where the application is running
+
+================================================================================
+KEY INFORMATION
+================================================================================
+
+Port:                   8080
+Context Path:           /api
+Database:               H2 (file-based at ./data/scrapmetaldb)
+Timezone:               Asia/Tokyo
+Tax Rate:               10% (消費税)
+Initial Slip Number:    38850 (auto-incremented)
+Loaded Products:        60 (all Japanese scrap materials)
+Loaded Operators:       3 (太郎, 花子, 次郎)
+
+================================================================================
+IMPORTANT FILES
+================================================================================
+
+README.md               - Project overview and features
+API_REFERENCE.md        - Complete API endpoint documentation
+IMPLEMENTATION_GUIDE.md - Technical implementation details
+pom.xml                 - Maven configuration and dependencies
+application.properties  - Spring Boot configuration
+
+================================================================================
+COMMON ISSUES & SOLUTIONS
+================================================================================
+
+Issue: "mvn: command not found"
+Solution: Maven is not installed. Install Maven from:
+          https://maven.apache.org/download.cgi
+
+Issue: "port 8080 is already in use"
+Solution: Change port in application.properties:
+          server.port=8081
+
+Issue: "Database file permission denied"
+Solution: Create data directory and ensure it's writable:
+          mkdir -p data
+          chmod 755 data
+
+Issue: CORS errors when calling from frontend
+Solution: Frontend must be running on localhost:3000 or localhost:3001
+          (Configure in CorsConfig.java if different)
+
+Issue: "Cannot find class" compilation errors
+Solution: Run: mvn clean install -U
+          (This forces Maven to re-download dependencies)
+
+================================================================================
+FEATURES INCLUDED
+================================================================================
+
+✓ Customer Management (CRUD + search)
+✓ Product Catalog (60 products with prices & dust rates)
+✓ Transaction Management (Slips with auto-calculations)
+✓ Automatic Calculations:
+  - Dust deduction (5% for iron products)
+  - Net weight calculation
+  - Item amounts and totals
+  - Tax calculation (10%)
+✓ Reporting & Statistics:
+  - Today's dashboard
+  - Daily product aggregation
+  - Monthly summaries
+  - Customer-specific analysis
+✓ REST API (23 endpoints total)
+✓ CORS enabled for frontend integration
+✓ H2 database with automatic schema creation
+✓ Initial data loading (products & operators)
+
+================================================================================
+NEXT STEPS
+================================================================================
+
+1. Connect frontend application to http://localhost:8080/api
+2. Test each endpoint using the API_REFERENCE.md
+3. Review IMPLEMENTATION_GUIDE.md for business logic details
+4. For production:
+   - Replace H2 with PostgreSQL/MySQL
+   - Add authentication (Spring Security)
+   - Add validation layer
+   - Set up CI/CD pipeline
+   - Deploy to cloud infrastructure
+
+================================================================================
+SUPPORT
+================================================================================
+
+For detailed information, see:
+- API_REFERENCE.md - All endpoints with request/response examples
+- IMPLEMENTATION_GUIDE.md - Business logic and calculations
+- README.md - Project overview and architecture
+
+================================================================================

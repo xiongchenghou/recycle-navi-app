@@ -1,0 +1,8 @@
+.demo-notebook-status { padding:6px 16px; color:#52635d; background:#f4faf7; font-size:13px; line-height:1.5; }
+.demo-notebook-status[data-state="error"],.demo-notebook-guard { color:#713d00; background:#fff4dc; padding:12px 16px; }
+.demo-notebook-status small { display:block; overflow-wrap:anywhere; }
+
+/* Recovery describes tab-local pending data; it grants no editing permission. */
+.demo-notebook-status{flex:none;overflow-wrap:anywhere}
+.demo-notebook-status[data-state="recovered"]{color:#713d00;background:#fff4dc;padding:12px 16px}
+.demo-notebook-status small[data-diagnostic]{max-height:3em;overflow-y:auto;overscroll-behavior:contain}

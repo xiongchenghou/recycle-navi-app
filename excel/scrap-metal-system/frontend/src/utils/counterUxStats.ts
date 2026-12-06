@@ -1,0 +1,533 @@
+/**
+ * OCR 利用統計の看板（ADMIN）の判断（大王 2026-10-18「就好像 google 广告分析一下」・D 草稿 v2 点頭）。
+ *
+ * <p>後端 `GET /counter/ux-stats`（{@link UxStats}）を画面の行へ直す純関数だけを置く。JSX は並べるだけ（並行窓口の作法⑦）。</p>
+ * <ul>
+ *   <li>頁の番号は声の頁（`counterPageVoice.ts`）と同じ。待機・未登録・オフライン・取消の面は客の時間ではないので滞在・離脱に出さない。</li>
+ *   <li>🔴 サンプルが {@link UX_FEW_SAMPLES} 件未満の頁は「サンプル少」: 最慢・赤の判定に入れない（数件の偶然で改版を誤らない）。</li>
+ *   <li>日別の記録の無い日（定休日）は 0 ではなく空白（null）。0 と描くと「その日は誰も完了しなかった」に読める。</li>
+ * </ul>
+ */
+
+export interface UxPageStat {
+  page: string;
+  enters: number;
+  sessions: number;
+  medianMs?: number | null;
+  p90Ms?: number | null;
+  dwellSamples: number;
+  timeouts: number;
+  cancels: number;
+}
+
+export interface UxControlStat {
+  page: string;
+  control: string;
+  taps: number;
+  backs: number;
+  calls: number;
+  edits: number;
+  blocks: number;
+}
+
+export interface UxTrendPoint {
+  bucket?: string | null;
+  sessions: number;
+  completed: number;
+  dropped: number;
+  medianTotalMs?: number | null;
+}
+
+export interface UxStats {
+  from: string;
+  to: string;
+  includeTest: boolean;
+  pages: UxPageStat[];
+  controls: UxControlStat[];
+  daily: UxTrendPoint[];
+  weekly: UxTrendPoint[];
+  total?: UxTrendPoint | null;
+  /** 完了しなかった受付の来源 × 止まった頁（D1）。旧い後端は持たない → 空として扱う */
+  restarts?: UxRestartStat[] | null;
+  /** 日ごとの口コミのお願い（④b-2）。旧い後端は持たない → 空として扱う */
+  reviewDaily?: UxReviewDay[] | null;
+}
+
+/** 後端 `CounterUxEventRepository.ReviewDay` の写し */
+export interface UxReviewDay {
+  day: string;
+  fullShown: number;
+  smallShown: number;
+  smallTaps: number;
+  bigClosed: number;
+}
+
+/**
+ * 口コミのお願いの表（④b-2）。新しい日が上・期間の合計つき。
+ * 「見せた数」＝大きい画面＋角の小さい QR（週の転化率の分母。分子の口コミ件数は Google 側で人が見る）。
+ */
+export function uxReviewTable(rows: UxReviewDay[] | null | undefined): {
+  rows: (UxReviewDay & { shown: number })[];
+  total: { fullShown: number; smallShown: number; smallTaps: number; bigClosed: number; shown: number };
+} {
+  const list = (rows ?? []).map(r => ({ ...r, shown: r.fullShown + r.smallShown }))
+    .sort((a, b) => b.day.localeCompare(a.day));
+  const total = list.reduce((t, r) => ({
+    fullShown: t.fullShown + r.fullShown, smallShown: t.smallShown + r.smallShown,
+    smallTaps: t.smallTaps + r.smallTaps, bigClosed: t.bigClosed + r.bigClosed, shown: t.shown + r.shown,
+  }), { fullShown: 0, smallShown: 0, smallTaps: 0, bigClosed: 0, shown: 0 });
+  return { rows: list, total };
+}
+
+/** 後端 `CounterUxEventRepository.RestartStat` の写し */
+export interface UxRestartStat {
+  source: string;
+  step: string;
+  sessions: number;
+}
+
+export interface UxVersionSeen {
+  appVersion: string;
+  firstSeen: string;
+  lastSeen: string;
+  sessions: number;
+}
+
+export interface UxRange { from: string; to: string }
+
+/** これ未満の頁は「サンプル少」（草稿の口径） */
+export const UX_FEW_SAMPLES = 20;
+/** 止められた回数がこれ以上の欄は赤 */
+export const UX_HOT_BLOCKS = 50;
+/** 前後比較で「遅くなった」とする差 */
+export const UX_SLOWER_SEC = 1;
+export const UX_SLOWER_DROP_PT = 0.2;
+
+/** 客の時間ではない面（滞在・離脱・前後比較に出さない） */
+const NON_CUSTOMER = new Set(['idle', 'unregistered', 'offline', 'cancelled']);
+
+/** 画面の順（受付の流れ）と名前。番号は声の頁と同じ */
+const PAGES: Array<[string, string]> = [
+  ['p03', '証明書を置く'],
+  ['p03_staff', '係員を待つ'],
+  ['p04', '読み取り中'],
+  ['p05', '読み取れない'],
+  ['p06', '係員を呼んだ'],
+  ['p07', 'カメラが使えない'],
+  ['p08', '係員が確認中'],
+  ['p09', '内容の確認'],
+  ['p10', '未入力あり'],
+  ['p11_name', '修正 お名前'],
+  ['p11_address', '修正 住所'],
+  ['p11_phone', '修正 電話'],
+  ['p11_age', '修正 年齢'],
+  ['p12', '車両の選択'],
+  ['p13', '読み直し'],
+  ['p14', '本人ではない'],
+  ['p15', '法人の担当者'],
+  ['quick', '法人の簡易確認'],
+  ['p16', '署名'],
+  ['p17', '明細の確認'],
+  ['p18', '完了'],
+  ['s0', '販売 明細待ち'],
+  ['s1', '販売 明細'],
+  ['s2', '販売 署名'],
+];
+const PAGE_LABEL = new Map(PAGES);
+const PAGE_ORDER = new Map(PAGES.map(([p], i) => [p, i]));
+
+export function uxPageLabel(page: string): string {
+  return PAGE_LABEL.get(page) ?? page;
+}
+
+/** 看板に出す頁の番号（P03・S1 のように大文字）。step_x 等の内部名はそのまま */
+export function uxPageCode(page: string): string {
+  return /^[ps][0-9]/.test(page) ? page.toUpperCase() : page;
+}
+
+function pageOrder(page: string): number {
+  return PAGE_ORDER.get(page) ?? 900;
+}
+
+function byFlow(a: string, b: string): number {
+  return pageOrder(a) - pageOrder(b) || a.localeCompare(b);
+}
+
+/** 控件（testid から `counter-` を外した名・直した欄の名）の日本語。知らない名は機械の名のまま */
+const CONTROL_LABEL: Record<string, string> = {
+  name: 'お名前',
+  address: '住所',
+  phone: '電話番号',
+  plate: '車両（車牌）',
+  age: '年齢',
+  company_phone: '会社の電話',
+  'scan-no-id': '「証明書がない」',
+  'sale-ask-staff': '販売 係員を呼ぶ',
+  'phone-back': '電話 戻る',
+  'phone-skip': '電話 とばす',
+  'plate-skip': '車両 とばす',
+  'plate-done': '車両 決定',
+  'plate-not-mine': '車両 自分のではない',
+  'sign-clear': '署名 消す',
+  'sign-undo': '署名 1 画戻す',
+  'edit-save': '修正を保存',
+  'edit-cancel': '修正をやめる',
+  'not-me-ask': '「私ではありません」',
+  'rescan-ask': '「もう一度読む」',
+  'address-choose-new': '住所 新しく選ぶ',
+  'address-remind-later': '住所 あとで',
+  'idexit-reuse': '前回の証明書を使う',
+  'profile-next-time': '次回にする',
+  'contact-save': '担当者を保存',
+  'contact-pick-new': '担当者 新しく',
+  'camera-no-api': 'カメラ失敗 使えないブラウザ',
+  'camera-denied': 'カメラ失敗 許可なし',
+  'camera-busy': 'カメラ失敗 他が使用中',
+  'camera-no-scanner': 'カメラ失敗 スキャナなし',
+  'camera-unplugged': 'カメラ失敗 抜かれた',
+  'camera-portrait': 'カメラ失敗 縦向き',
+  'camera-open-failed': 'カメラ失敗 その他',
+  'camera-no-picture': 'カメラ失敗 絵が来ない',
+  'camera-open-timeout': 'カメラ失敗 応答なし',
+};
+
+export function uxControlLabel(control: string): string {
+  return CONTROL_LABEL[control] ?? control;
+}
+
+const pct = (n: number, d: number): number => Math.round((n / d) * 1000) / 10;
+const sec = (ms: number): number => Math.round(ms / 100) / 10;
+
+export interface UxDwellRow {
+  page: string;
+  code: string;
+  label: string;
+  medianMs: number;
+  p90Ms: number;
+  samples: number;
+  few: boolean;
+  worst: boolean;
+  medPct: number;
+  p90Pct: number;
+}
+
+/** ① 頁ごとの滞在。尺は表の中の最大の P90 */
+export function uxDwellRows(pages: UxPageStat[], sort: 'flow' | 'slow'): UxDwellRow[] {
+  const src = pages.filter(p => !NON_CUSTOMER.has(p.page) && p.dwellSamples > 0 && p.medianMs != null);
+  const max = Math.max(1, ...src.map(p => p.p90Ms ?? p.medianMs ?? 0));
+  let worst: string | null = null;
+  let worstMs = -1;
+  for (const p of src) {
+    if (p.dwellSamples >= UX_FEW_SAMPLES && (p.medianMs ?? 0) > worstMs) { worstMs = p.medianMs ?? 0; worst = p.page; }
+  }
+  const rows = src.map<UxDwellRow>(p => {
+    const med = p.medianMs ?? 0;
+    const p90 = p.p90Ms ?? med;
+    return {
+      page: p.page, code: uxPageCode(p.page), label: uxPageLabel(p.page), medianMs: med, p90Ms: p90,
+      samples: p.dwellSamples, few: p.dwellSamples < UX_FEW_SAMPLES, worst: p.page === worst,
+      medPct: Math.round((med / max) * 1000) / 10, p90Pct: Math.round((p90 / max) * 1000) / 10,
+    };
+  });
+  if (sort === 'slow') {
+    return rows.sort((a, b) => (a.few === b.few ? b.medianMs - a.medianMs : a.few ? 1 : -1));
+  }
+  return rows.sort((a, b) => byFlow(a.page, b.page));
+}
+
+export interface UxDropRow {
+  page: string;
+  code: string;
+  label: string;
+  sessions: number;
+  timeouts: number;
+  cancels: number;
+  ratePct: number;
+  timeoutPct: number;
+  cancelPct: number;
+  few: boolean;
+}
+
+/** ② 頁ごとの離脱。その頁に入った受付のうち、そこで時間切れ／係員の取消になった割合 */
+export function uxDropRows(pages: UxPageStat[]): UxDropRow[] {
+  return pages
+    .filter(p => !NON_CUSTOMER.has(p.page) && p.page !== 'p18' && p.sessions > 0)
+    .sort((a, b) => byFlow(a.page, b.page))
+    .map(p => ({
+      page: p.page, code: uxPageCode(p.page), label: uxPageLabel(p.page), sessions: p.sessions,
+      timeouts: p.timeouts, cancels: p.cancels,
+      ratePct: pct(p.timeouts + p.cancels, p.sessions),
+      timeoutPct: pct(p.timeouts, p.sessions), cancelPct: pct(p.cancels, p.sessions),
+      few: p.sessions < UX_FEW_SAMPLES,
+    }));
+}
+
+export interface UxControlRow {
+  page: string;
+  pageCode: string;
+  pageLabel: string;
+  control: string;
+  label: string;
+  taps: number;
+  edits: number;
+  blocks: number;
+  perSession: number | null;
+  hot: boolean;
+}
+
+/** ③ 控件の順位。押した＝TAP＋戻る＋呼出（戻る・呼出は釦の名で別の行になる） */
+export function uxControlRows(controls: UxControlStat[], pageFilter: string, totalSessions: number): UxControlRow[] {
+  return controls
+    .filter(c => !pageFilter || c.page === pageFilter)
+    .map<UxControlRow>(c => {
+      const taps = c.taps + c.backs + c.calls;
+      return {
+        page: c.page, pageCode: uxPageCode(c.page), pageLabel: uxPageLabel(c.page), control: c.control,
+        label: uxControlLabel(c.control), taps, edits: c.edits, blocks: c.blocks,
+        perSession: totalSessions > 0 ? Math.round(((taps + c.edits + c.blocks) / totalSessions) * 100) / 100 : null,
+        hot: c.blocks >= UX_HOT_BLOCKS,
+      };
+    })
+    .sort((a, b) => (b.blocks * 10 + b.edits + b.taps / 10) - (a.blocks * 10 + a.edits + a.taps / 10)
+      || byFlow(a.page, b.page) || a.control.localeCompare(b.control));
+}
+
+export interface UxSummary {
+  completed: number;
+  completedDeltaPct: number | null;
+  prevCompleted: number | null;
+  medianSec: number | null;
+  medianDeltaSec: number | null;
+  prevMedianSec: number | null;
+  dropPct: number | null;
+  dropDeltaPt: number | null;
+  prevDropPct: number | null;
+  calls: number;
+  noId: number;
+  staffCalls: number;
+}
+
+function totalOf(s: UxStats | null | undefined): UxTrendPoint {
+  return s?.total ?? { sessions: 0, completed: 0, dropped: 0 };
+}
+
+/** 要約の 4 枚。前の期間（同じ長さ）と比べる。前が無ければ差は null */
+export function uxSummary(cur: UxStats, prev: UxStats | null): UxSummary {
+  const t = totalOf(cur);
+  const p = prev ? totalOf(prev) : null;
+  const medianSec = t.medianTotalMs != null ? sec(t.medianTotalMs) : null;
+  const prevMedianSec = p?.medianTotalMs != null ? sec(p.medianTotalMs) : null;
+  const dropPct = t.sessions > 0 ? pct(t.dropped, t.sessions) : null;
+  const prevDropPct = p && p.sessions > 0 ? pct(p.dropped, p.sessions) : null;
+  let noId = 0;
+  let staffCalls = 0;
+  for (const c of cur.controls) {
+    if (c.calls <= 0) continue;
+    if (/(^|-)no-id$/.test(c.control)) noId += c.calls;
+    else staffCalls += c.calls;
+  }
+  return {
+    completed: t.completed,
+    prevCompleted: p ? p.completed : null,
+    completedDeltaPct: p && p.completed > 0 ? Math.round(((t.completed - p.completed) / p.completed) * 100) : null,
+    medianSec,
+    prevMedianSec,
+    medianDeltaSec: medianSec != null && prevMedianSec != null ? Math.round((medianSec - prevMedianSec) * 10) / 10 : null,
+    dropPct,
+    prevDropPct,
+    dropDeltaPt: dropPct != null && prevDropPct != null ? Math.round((dropPct - prevDropPct) * 10) / 10 : null,
+    calls: noId + staffCalls,
+    noId,
+    staffCalls,
+  };
+}
+
+/** 'YYYY-MM-DD' に n 日足す（時区に依らない暦の計算） */
+export function uxAddDays(day: string, n: number): string {
+  const [y, m, d] = day.slice(0, 10).split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return t.toISOString().slice(0, 10);
+}
+
+/** 直近 N 日（今日を含む） */
+export function uxRangePreset(days: number, today: string): UxRange {
+  return { from: uxAddDays(today, -(days - 1)), to: today };
+}
+
+/** 同じ長さの直前の期間（要約の比較用） */
+export function uxPreviousRange(from: string, to: string): UxRange {
+  const len = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+  return { from: uxAddDays(from, -len), to: uxAddDays(from, -1) };
+}
+
+export interface UxDay { date: string; point: UxTrendPoint | null }
+
+/** 日別を期間の全日へ広げる。記録の無い日は point=null（空白で描く） */
+export function uxFillDays(from: string, to: string, daily: UxTrendPoint[]): UxDay[] {
+  const by = new Map(daily.filter(d => d.bucket).map(d => [String(d.bucket).slice(0, 10), d]));
+  const out: UxDay[] = [];
+  for (let d = from; d <= to && out.length < 400; d = uxAddDays(d, 1)) out.push({ date: d, point: by.get(d) ?? null });
+  return out;
+}
+
+export type UxTrendMetric = 'done' | 'med' | 'leave';
+
+export function uxTrendValue(p: UxTrendPoint | null | undefined, metric: UxTrendMetric): number | null {
+  if (!p || p.sessions <= 0) return null;
+  if (metric === 'done') return p.completed;
+  if (metric === 'med') return p.medianTotalMs != null ? sec(p.medianTotalMs) : null;
+  return pct(p.dropped, p.sessions);
+}
+
+/** 線を切る区間（null で途切れる連続した添字の並び） */
+export function uxTrendSegments(values: Array<number | null>): number[][] {
+  const segs: number[][] = [];
+  let cur: number[] = [];
+  values.forEach((v, i) => {
+    if (v == null) { if (cur.length) segs.push(cur); cur = []; } else cur.push(i);
+  });
+  if (cur.length) segs.push(cur);
+  return segs;
+}
+
+/** 版の名 `b<yyyy-mm-dd>.<HHMM>.g<sha>` を「10/18 02:35（c60b00b）」へ。形が違えばそのまま */
+export function uxVersionLabel(v: string): string {
+  const m = /^b(\d{4})-(\d{2})-(\d{2})\.(\d{2})(\d{2})\.g([0-9a-z.]+)$/.exec(v);
+  if (!m) return v;
+  return `${m[2]}/${m[3]} ${m[4]}:${m[5]}（${m[6].replace(/\./g, '')}）`;
+}
+
+function isReleaseVersion(v: string): boolean {
+  return v !== 'dev' && v !== 'unknown';
+}
+
+/** 推移の縦線（本番更新日）。期間内に初めて見えた版だけ・同じ日は 1 本 */
+export function uxReleaseMarks(versions: UxVersionSeen[], from: string, to: string): Array<{ date: string; label: string }> {
+  const seen = new Map<string, string>();
+  for (const v of [...versions].sort((a, b) => a.firstSeen.localeCompare(b.firstSeen))) {
+    const d = v.firstSeen.slice(0, 10);
+    if (!isReleaseVersion(v.appVersion) || d < from || d > to || seen.has(d)) continue;
+    seen.set(d, uxVersionLabel(v.appVersion));
+  }
+  return Array.from(seen, ([date, label]) => ({ date, label }));
+}
+
+/** 前後比較に選べる版（新しい順・dev／unknown を除く） */
+export function uxComparableVersions(versions: UxVersionSeen[]): UxVersionSeen[] {
+  return versions.filter(v => isReleaseVersion(v.appVersion))
+    .sort((a, b) => b.firstSeen.localeCompare(a.firstSeen));
+}
+
+/** 更新の前 N 日（更新日の前日まで）と後 N 日（更新日から） */
+export function uxCompareWindows(firstSeen: string, n: number): { before: UxRange; after: UxRange } {
+  const d = firstSeen.slice(0, 10);
+  return {
+    before: { from: uxAddDays(d, -n), to: uxAddDays(d, -1) },
+    after: { from: d, to: uxAddDays(d, n - 1) },
+  };
+}
+
+export interface UxCompareRow {
+  page: string;
+  code: string;
+  label: string;
+  beforeSec: number | null;
+  afterSec: number | null;
+  deltaSec: number | null;
+  beforeDropPct: number | null;
+  afterDropPct: number | null;
+  deltaPt: number | null;
+  few: boolean;
+  bad: boolean;
+}
+
+/** ⑤ 更新の前後。遅くなった（中央値 +1 秒）か離脱が増えた（+0.2pt）頁を赤。サンプル少は判定しない */
+export function uxCompareRows(before: UxStats, after: UxStats): UxCompareRow[] {
+  const b = new Map(before.pages.map(p => [p.page, p]));
+  const a = new Map(after.pages.map(p => [p.page, p]));
+  const names = Array.from(new Set([...b.keys(), ...a.keys()]))
+    .filter(p => !NON_CUSTOMER.has(p) && p !== 'p18')
+    .sort(byFlow);
+  return names.map<UxCompareRow>(page => {
+    const x = b.get(page);
+    const y = a.get(page);
+    const beforeSec = x?.medianMs != null ? sec(x.medianMs) : null;
+    const afterSec = y?.medianMs != null ? sec(y.medianMs) : null;
+    const beforeDropPct = x && x.sessions > 0 ? pct(x.timeouts + x.cancels, x.sessions) : null;
+    const afterDropPct = y && y.sessions > 0 ? pct(y.timeouts + y.cancels, y.sessions) : null;
+    const deltaSec = beforeSec != null && afterSec != null ? Math.round((afterSec - beforeSec) * 10) / 10 : null;
+    const deltaPt = beforeDropPct != null && afterDropPct != null ? Math.round((afterDropPct - beforeDropPct) * 10) / 10 : null;
+    const few = (x?.dwellSamples ?? 0) < UX_FEW_SAMPLES || (y?.dwellSamples ?? 0) < UX_FEW_SAMPLES;
+    const bad = !few && ((deltaSec ?? 0) >= UX_SLOWER_SEC || (deltaPt ?? 0) >= UX_SLOWER_DROP_PT);
+    return { page, code: uxPageCode(page), label: uxPageLabel(page), beforeSec, afterSec, deltaSec,
+      beforeDropPct, afterDropPct, deltaPt, few, bad };
+  });
+}
+
+/* ---------- D1「なぜやり直したか」（/evolve v1・大王 11-02 Q1） ---------- */
+
+/** 止まった頁の列。並びは受付の流れどおり（§7.2d-2：署名が明細より先）。どれにも当たらない値は「その他」の列へ */
+export const UX_RESTART_STEPS = ['IDENTITY', 'PROFILE', 'SIGNATURE', 'DETAILS'] as const;
+const STEP_LABEL: Record<string, string> = {
+  IDENTITY: '証明書', PROFILE: '確認', DETAILS: '明細', SIGNATURE: '署名',
+};
+/** 鍵は後端 CounterUxEventRepository.RESTART_SOURCE の THEN の語と同じ集合（CounterCancelSourceFrontEndParityTest が突き合わせる） */
+const SOURCE_LABEL: Record<string, string> = {
+  PC_CANCEL_STRIP: 'PC 受付帯の「キャンセル」',
+  PC_CANCEL_ZONE: 'PC 開単の「取消」',
+  RESEND: '同じ伝票で送り直し',
+  RESTART: '読み直し（やり直し）',
+  NOT_ME: 'お客様「私ではありません」',
+  FORCED_PRINT: 'iPad を待たずに印刷',
+  FORCE_RELEASE: '端末の強制解放',
+  REPLACED: '法人の簡易受付へ切替',
+  EXPIRED: '放置で期限切れ',
+  UNKNOWN: '記録なし（11 月以前）',
+  OTHER: 'その他',
+};
+
+export function uxRestartStepLabel(step: string): string {
+  return STEP_LABEL[step] ?? 'その他';
+}
+
+export function uxRestartSourceLabel(source: string): string {
+  return SOURCE_LABEL[source] ?? source;
+}
+
+export interface UxRestartRow {
+  source: string;
+  label: string;
+  /** UX_RESTART_STEPS の順。最後の 1 つは「その他の頁」 */
+  byStep: number[];
+  total: number;
+}
+
+export interface UxRestartTable {
+  rows: UxRestartRow[];
+  /** 列ごとの合計（byStep と同じ並び） */
+  stepTotals: number[];
+  total: number;
+  /** 来源がわかった割合（UNKNOWN 以外 ÷ 全体）。0 件なら null。目標 95% */
+  knownPct: number | null;
+}
+
+/** 来源ごとに 1 行。多い順、同数は来源の語順。0 件の来源は出さない */
+export function uxRestartTable(stats: UxRestartStat[] | null | undefined): UxRestartTable {
+  const width = UX_RESTART_STEPS.length + 1;
+  const bySource = new Map<string, number[]>();
+  for (const r of stats ?? []) {
+    if (!r || r.sessions <= 0) continue;
+    const row = bySource.get(r.source) ?? new Array<number>(width).fill(0);
+    const i = (UX_RESTART_STEPS as readonly string[]).indexOf(r.step);
+    row[i < 0 ? width - 1 : i] += r.sessions;
+    bySource.set(r.source, row);
+  }
+  const rows = [...bySource.entries()]
+    .map(([source, byStep]) => ({ source, label: uxRestartSourceLabel(source), byStep, total: byStep.reduce((a, b) => a + b, 0) }))
+    .sort((a, b) => b.total - a.total || a.source.localeCompare(b.source));
+  const stepTotals = new Array<number>(width).fill(0);
+  for (const r of rows) r.byStep.forEach((n, i) => { stepTotals[i] += n; });
+  const total = rows.reduce((a, r) => a + r.total, 0);
+  const unknown = bySource.get('UNKNOWN')?.reduce((a, b) => a + b, 0) ?? 0;
+  return { rows, stepTotals, total, knownPct: total ? Math.round(((total - unknown) / total) * 1000) / 10 : null };
+}

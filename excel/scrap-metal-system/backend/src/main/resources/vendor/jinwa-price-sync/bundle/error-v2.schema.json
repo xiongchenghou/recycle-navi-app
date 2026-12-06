@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.jinwa-recycle.com/schemas/catalog-integration-error-v2.json",
+  "title": "Jinwa catalog integration error v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "receiptType",
+    "accepted",
+    "errorId",
+    "requestId",
+    "eventId",
+    "candidateId",
+    "errorCode",
+    "httpStatus",
+    "retryable",
+    "reconciliationRequired",
+    "currentState",
+    "respondedAt"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "receiptType": { "const": "catalog_error" },
+    "accepted": { "const": false },
+    "errorId": { "type": "string", "format": "uuid" },
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "eventId": { "type": ["string", "null"], "format": "uuid" },
+    "candidateId": { "type": ["string", "null"], "format": "uuid" },
+    "errorCode": {
+      "type": "string",
+      "enum": [
+        "invalid_json",
+        "invalid_catalog_signature",
+        "forbidden",
+        "event_replay_conflict",
+        "source_mode_not_active",
+        "publisher_epoch_mismatch",
+        "catalog_bootstrap_required",
+        "base_revision_mismatch",
+        "base_checksum_mismatch",
+        "shadow_epoch_stale",
+        "source_version_stale",
+        "unsupported_wire_version",
+        "catalog_invalid_payload",
+        "catalog_incomplete",
+        "catalog_item_identity_mismatch",
+        "catalog_price_rule_invalid",
+        "catalog_date_invalid",
+        "catalog_future_effective_at",
+        "catalog_event_id_mismatch",
+        "catalog_checksum_mismatch",
+        "revision_not_greater_than_base",
+        "rollback_target_invalid",
+        "rate_limited",
+        "catalog_integration_not_configured",
+        "catalog_publication_failed",
+        "projection_enqueue_failed"
+      ]
+    },
+    "httpStatus": {
+      "type": "integer",
+      "enum": [400, 401, 403, 409, 422, 429, 503]
+    },
+    "retryable": { "type": "boolean" },
+    "reconciliationRequired": { "type": "boolean" },
+    "currentState": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/currentState" }
+      ]
+    },
+    "respondedAt": { "type": "string", "format": "date-time" }
+  },
+  "$defs": {
+    "currentState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceMode",
+        "publisherEpoch",
+        "publicationReady",
+        "currentActiveRevision",
+        "currentActiveChecksum",
+        "shadowAccepted",
+        "currentShadowEpoch",
+        "lastAcceptedSourceVersion"
+      ],
+      "properties": {
+        "sourceMode": {
+          "type": "string",
+          "enum": [
+            "legacy_excel_transition",
+            "web_order_shadow",
+            "web_order_active",
+            "maintenance"
+          ]
+        },
+        "publisherEpoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "publicationReady": { "type": "boolean" },
+        "currentActiveRevision": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "currentActiveChecksum": {
+          "type": ["string", "null"],
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "currentShadowEpoch": {
+          "type": ["string", "null"],
+          "format": "uuid"
+        },
+        "shadowAccepted": { "type": "boolean" },
+        "lastAcceptedSourceVersion": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "properties": {
+                "publicationReady": { "const": true },
+                "currentActiveRevision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "currentActiveChecksum": {
+                  "type": "string",
+                  "pattern": "^sha256:[a-f0-9]{64}$"
+                }
+              }
+            },
+            {
+              "properties": {
+                "publicationReady": { "const": false },
+                "currentActiveRevision": { "type": "null" },
+                "currentActiveChecksum": { "type": "null" }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "sourceMode": { "enum": ["web_order_shadow", "web_order_active"] }
+            },
+            "required": ["sourceMode"]
+          },
+          "then": {
+            "properties": {
+              "shadowAccepted": { "const": true },
+              "currentShadowEpoch": { "type": "string", "format": "uuid" },
+              "lastAcceptedSourceVersion": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "shadowAccepted": { "const": false },
+              "currentShadowEpoch": { "type": "null" },
+              "lastAcceptedSourceVersion": { "type": "null" }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

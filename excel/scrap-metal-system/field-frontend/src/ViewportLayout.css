@@ -1,0 +1,15 @@
+/* Base: the C screens set their own surfaces and type; this only resets the browser defaults. */
+:root{font-family:var(--f-body);color:var(--c-text);background:var(--c-card);font-synthesis:none}
+*{box-sizing:border-box}
+body{margin:0;min-width:320px}
+button,input{font:inherit}
+button{cursor:pointer}
+/* One viewport for every workflow. Only explicit data regions may scroll. */
+html:has(.compact-shell),body:has(.compact-shell){height:100%;overflow:hidden;overscroll-behavior:none}
+/* iPad Safari zooms on a quick double tap (e.g. 8,8 on a keypad) and the zoomed page then pans sideways.
+   touch-action is intersected with every ancestor, so this root value disables double-tap zoom for
+   every control while keeping scrolling and pinch zoom. Do not scope it with :has(); it must always apply. */
+html{touch-action:manipulation}
+body:has(.compact-shell){position:fixed;inset:0;width:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#root{height:100%}
+.app.compact-shell{height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}

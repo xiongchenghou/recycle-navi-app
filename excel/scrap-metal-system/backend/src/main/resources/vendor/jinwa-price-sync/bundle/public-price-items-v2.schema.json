@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.jinwa-recycle.com/schemas/public-price-items-v2.schema.json",
+  "title": "Jinwa fixed public price items v2",
+  "description": "Shared exact-18 item arrays for signed publications, shadow candidates and public projections.",
+  "$defs": {
+    "itemCore": {
+      "type": "object",
+      "required": [
+        "publicItemId",
+        "slug",
+        "displayMode",
+        "priceLow",
+        "priceHigh",
+        "unit",
+        "taxIncluded",
+        "effectiveDate",
+        "validUntil"
+      ],
+      "properties": {
+        "publicItemId": { "type": "string", "format": "uuid" },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "displayMode": {
+          "type": "string",
+          "enum": ["highest", "reference", "range", "quote"]
+        },
+        "priceLow": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "priceHigh": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "unit": { "type": "string", "enum": ["kg", "t", "item"] },
+        "taxIncluded": { "const": true },
+        "effectiveDate": { "type": "string", "format": "date" },
+        "validUntil": { "type": "string", "format": "date" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "displayMode": { "const": "quote" } },
+            "required": ["displayMode"]
+          },
+          "then": {
+            "properties": {
+              "priceLow": { "type": "null" },
+              "priceHigh": { "type": "null" }
+            }
+          },
+          "else": {
+            "properties": {
+              "priceLow": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "priceHigh": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ironScrapIdentity": { "type": "object", "properties": { "publicItemId": { "const": "8536d12a-7c89-5437-ae20-08d9eb4a9600" }, "slug": { "const": "iron-scrap" } } },
+    "copperScrapIdentity": { "type": "object", "properties": { "publicItemId": { "const": "311fdb55-e46a-588f-a887-709831be9bef" }, "slug": { "const": "copper-scrap" } } },
+    "copperPipeIdentity": { "type": "object", "properties": { "publicItemId": { "const": "8a5e56d9-f584-55f2-abc9-64d63abb7748" }, "slug": { "const": "copper-pipe" } } },
+    "singleCoreWireIdentity": { "type": "object", "properties": { "publicItemId": { "const": "73c82bce-0c21-55d2-8f73-52ea3676b6b3" }, "slug": { "const": "single-core-wire" } } },
+    "threeCoreWireIdentity": { "type": "object", "properties": { "publicItemId": { "const": "4ad036d5-23b5-5239-88db-45c63c04d387" }, "slug": { "const": "three-core-wire" } } },
+    "powerToolsIdentity": { "type": "object", "properties": { "publicItemId": { "const": "17fe65be-5777-508b-a4c8-042aa5860417" }, "slug": { "const": "power-tools" } } },
+    "gunmetalIdentity": { "type": "object", "properties": { "publicItemId": { "const": "f5969b08-9c7d-5ca4-a8ae-b37e583d4c15" }, "slug": { "const": "gunmetal" } } },
+    "brassIdentity": { "type": "object", "properties": { "publicItemId": { "const": "da758745-1cde-5bd1-9ff1-5e0cb57d37fb" }, "slug": { "const": "brass" } } },
+    "vaWireIdentity": { "type": "object", "properties": { "publicItemId": { "const": "24796a23-3b13-5ecb-8063-c6c75453d8d5" }, "slug": { "const": "va-wire" } } },
+    "mixedWireIdentity": { "type": "object", "properties": { "publicItemId": { "const": "2877f3a3-acb6-50a2-94a6-d3fd75d5d38c" }, "slug": { "const": "mixed-wire" } } },
+    "stainlessSteelIdentity": { "type": "object", "properties": { "publicItemId": { "const": "0fba1dc2-efd6-5f82-acb9-8781edd16cfa" }, "slug": { "const": "stainless-steel" } } },
+    "motorsIdentity": { "type": "object", "properties": { "publicItemId": { "const": "b8765df8-ab78-5628-a53a-7e6ede11ec7f" }, "slug": { "const": "motors" } } },
+    "aluminumSashIdentity": { "type": "object", "properties": { "publicItemId": { "const": "45ed4dfa-6f95-58bc-ba0d-3e0800f16f56" }, "slug": { "const": "aluminum-sash" } } },
+    "aluminumWheelsIdentity": { "type": "object", "properties": { "publicItemId": { "const": "9521a228-bb86-5251-a0dd-a49c97b64197" }, "slug": { "const": "aluminum-wheels" } } },
+    "industrialMixedScrapIdentity": { "type": "object", "properties": { "publicItemId": { "const": "3e9dc69d-c2fe-5203-b99c-7300e82c1a0e" }, "slug": { "const": "industrial-mixed-scrap" } } },
+    "premiumMixedScrapIdentity": { "type": "object", "properties": { "publicItemId": { "const": "767416e8-a216-5ad3-89bd-d26aee418e8d" }, "slug": { "const": "premium-mixed-scrap" } } },
+    "batteriesIdentity": { "type": "object", "properties": { "publicItemId": { "const": "d4fd87ad-8ec6-53be-a6fa-cd6ee2001699" }, "slug": { "const": "batteries" } } },
+    "waterHeatersIdentity": { "type": "object", "properties": { "publicItemId": { "const": "ba4317b0-4a17-5302-9ef8-b8dfdc5075a6" }, "slug": { "const": "water-heaters" } } },
+    "publicationItems": {
+      "type": "array",
+      "minItems": 18,
+      "maxItems": 18,
+      "prefixItems": [
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/ironScrapIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/copperScrapIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/copperPipeIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/singleCoreWireIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/threeCoreWireIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/powerToolsIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/gunmetalIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/brassIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/vaWireIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/mixedWireIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/stainlessSteelIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/motorsIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/aluminumSashIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/aluminumWheelsIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/industrialMixedScrapIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/premiumMixedScrapIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/batteriesIdentity" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/waterHeatersIdentity" }], "unevaluatedProperties": false }
+      ],
+      "items": false
+    },
+    "snapshotItems": {
+      "type": "array",
+      "minItems": 18,
+      "maxItems": 18,
+      "prefixItems": [
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/ironScrapIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/copperScrapIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/copperPipeIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/singleCoreWireIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/threeCoreWireIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/powerToolsIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/gunmetalIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/brassIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/vaWireIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/mixedWireIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/stainlessSteelIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/motorsIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/aluminumSashIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/aluminumWheelsIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/industrialMixedScrapIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/premiumMixedScrapIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/batteriesIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false },
+        { "type": "object", "allOf": [{ "$ref": "#/$defs/itemCore" }, { "$ref": "#/$defs/waterHeatersIdentity" }, { "$ref": "#/$defs/priceState" }], "unevaluatedProperties": false }
+      ],
+      "items": false
+    },
+    "priceState": {
+      "type": "object",
+      "required": ["priceState"],
+      "properties": {
+        "priceState": { "type": "string", "enum": ["active", "expired"] }
+      }
+    }
+  }
+}

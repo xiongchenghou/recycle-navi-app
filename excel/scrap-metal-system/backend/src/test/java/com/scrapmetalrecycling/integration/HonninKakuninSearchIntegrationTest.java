@@ -1,0 +1,461 @@
+package com.scrapmetalrecycling.integration;
+
+import com.itextpdf.kernel.pdf.PdfDocument;
+import com.itextpdf.kernel.pdf.PdfReader;
+import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor;
+import com.scrapmetalrecycling.dto.CurrentActor;
+import com.scrapmetalrecycling.service.CustomerIdDocumentAuditService;
+import com.scrapmetalrecycling.service.HonninKakuninBulkService;
+import com.scrapmetalrecycling.service.HonninKakuninBulkService.DayFile;
+import com.scrapmetalrecycling.service.HonninKakuninBulkService.Format;
+import com.scrapmetalrecycling.service.HonninKakuninBulkService.HistoryRow;
+import com.scrapmetalrecycling.service.HonninKakuninBulkService.SelectBatch;
+import com.scrapmetalrecycling.service.HonninKakuninPdfService;
+import com.scrapmetalrecycling.service.HonninKakuninSearchService;
+import com.scrapmetalrecycling.service.HonninKakuninSearchService.Criteria;
+import com.scrapmetalrecycling.service.HonninKakuninSearchService.Person;
+import com.scrapmetalrecycling.service.HonninKakuninSearchService.Printed;
+import com.scrapmetalrecycling.service.HonninKakuninSearchService.Reason;
+import com.scrapmetalrecycling.service.HonninKakuninSearchService.Result;
+import com.scrapmetalrecycling.service.HonninKakuninSearchService.Row;
+import com.scrapmetalrecycling.service.HonninSearchAuditService;
+import com.scrapmetalrecycling.service.SlipLegalLedgerService;
+import com.scrapmetalrecycling.support.SharedPostgresContainer;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.io.ByteArrayInputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.text.Normalizer;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.LongStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * 本人確認書を「探して選ぶ」（大王 2026-11-21 問答卡）。名前・番号・電話はぜんぶ架空。
+ *
+ * <p>守っているもの: ①台帳の写しで探す（電話・番号の範囲・氏名の空白・免許証の前 11 桁）②出せない行も理由つきで返す
+ * ③同じ人＝生年月日＋（番号 or 氏名）・証件の無い行は档案で寄せる（家族が居る档案では寄せない）
+ * ④選んだ伝票だけを時刻順で 1 ファイル・出せない伝票は断る ⑤探した監査に値を書かない。</p>
+ */
+@Testcontainers(disabledWithoutDocker = true)
+@DisplayName("本人確認書を探して選ぶ（実 DB）")
+class HonninKakuninSearchIntegrationTest {
+
+    @Container
+    @SuppressWarnings("resource")
+    static final PostgreSQLContainer<?> POSTGRES = SharedPostgresContainer.empty("postgres:15-alpine")
+            .withDatabaseName("honnin_search_test").withUsername("test").withPassword("test");
+
+    private static final LocalDate D1 = LocalDate.of(2026, 10, 1);
+    private static final LocalDate TARO_BIRTH = LocalDate.of(1970, 3, 2);
+    private static final String BATCH = "22222222-2222-3333-4444-555555555555";
+
+    private static JdbcTemplate jdbc;
+    private static DataSourceTransactionManager txManager;
+    private SlipLegalLedgerService ledger;
+    private HonninKakuninSearchService search;
+    private HonninKakuninBulkService bulk;
+    private final List<Path> made = new ArrayList<>();
+
+    private long taroCustomer, familyCustomer;
+    private long t1, t2, tVoid, tNoDoc, tTest, tSale, tUnprinted, jiro, mother, son, familyNoDoc;
+
+    @BeforeAll
+    static void migrate() {
+        SingleConnectionDataSource ds = new SingleConnectionDataSource(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword(), true);
+        Flyway.configure().dataSource(ds).locations("classpath:db/migration").load().migrate();
+        jdbc = new JdbcTemplate(ds);
+        txManager = new DataSourceTransactionManager(ds);
+    }
+
+    @BeforeEach
+    void setUp() {
+        for (String t : List.of("honnin_search_audit", "slip_legal_ledger_changes", "slip_legal_ledger", "slip_audit_log",
+                "customer_id_document_audit", "slip_items", "slips")) {
+            jdbc.update("DELETE FROM " + t);
+        }
+        jdbc.update("DELETE FROM customers WHERE name LIKE '架空%'");
+        ledger = new SlipLegalLedgerService(jdbc);
+        search = new HonninKakuninSearchService(jdbc);
+        bulk = new HonninKakuninBulkService(jdbc, new HonninKakuninPdfService(jdbc),
+                new CustomerIdDocumentAuditService(jdbc), txManager);
+        taroCustomer = customer("架空 太郎");
+        familyCustomer = customer("架空 家族");
+
+        // 太郎: 電話は 1 枚目にだけ。2 枚目は免許証を再交付（12 桁目だけ違う）。番号は時刻と逆順にしてある
+        t1 = slip(10002, D1.atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(t1, "架空 太郎", "090-1111-2222", TARO_BIRTH, "123456789012", taroCustomer, "INDIVIDUAL");
+        t2 = slip(10001, D1.plusDays(1).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(t2, "架空　太郎", null, TARO_BIRTH, "123456789013", taroCustomer, "INDIVIDUAL");
+        tVoid = slip(10003, D1.plusDays(2).atTime(9, 0), "PURCHASE", "VOID", false);
+        person(tVoid, "架空 太郎", "09011112222", TARO_BIRTH, "123456789012", taroCustomer, "INDIVIDUAL");
+        tNoDoc = slip(10004, D1.plusDays(3).atTime(9, 0), "PURCHASE", "LEDGER_CONFIRMED", false);
+        person(tNoDoc, "架空 太郎", null, null, null, taroCustomer, "INDIVIDUAL");
+        tTest = slip(10005, D1.plusDays(4).atTime(9, 0), "PURCHASE", "PRINTED", true);
+        person(tTest, "架空 太郎", "09011112222", TARO_BIRTH, "123456789012", taroCustomer, "INDIVIDUAL");
+        tSale = slip(10006, D1.plusDays(4).atTime(10, 0), "SALE", "PRINTED", false);
+        person(tSale, "架空 太郎", "09011112222", TARO_BIRTH, "123456789012", taroCustomer, "INDIVIDUAL");
+        tUnprinted = slip(10007, D1.plusDays(4).atTime(11, 0), "PURCHASE", "SAVED", false);
+        person(tUnprinted, "架空 太郎", "09011112222", TARO_BIRTH, "123456789012", taroCustomer, "INDIVIDUAL");
+        // 同じ生年月日の別人（番号も氏名も違う）
+        jiro = slip(10008, D1.plusDays(5).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(jiro, "架空 次郎", "08033334444", TARO_BIRTH, "999999999999", null, "INDIVIDUAL");
+        // 家族が 1 つの档案に居る: 母と息子は生年月日が違う。証件の無い 1 枚はどちらにも寄せない
+        mother = slip(10009, D1.plusDays(6).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(mother, "架空 花子", null, LocalDate.of(1950, 1, 1), "111111111111", familyCustomer, "INDIVIDUAL");
+        son = slip(10010, D1.plusDays(6).atTime(10, 0), "PURCHASE", "PRINTED", false);
+        person(son, "架空 一郎", null, LocalDate.of(1980, 1, 1), "222222222222", familyCustomer, "INDIVIDUAL");
+        familyNoDoc = slip(10011, D1.plusDays(6).atTime(11, 0), "PURCHASE", "PRINTED", false);
+        person(familyNoDoc, "架空 家族", null, null, null, familyCustomer, "INDIVIDUAL");
+    }
+
+    @AfterEach
+    void cleanUp() {
+        made.forEach(HonninKakuninBulkService::deleteQuietly);
+    }
+
+    // ───────── 探す ─────────
+
+    @Test
+    @DisplayName("🔴 電話で探すと台帳の電話が一致した行。人の札は同じ人の他の本人確認書まで数える（電話の無い行・証件の無い行も）")
+    void phoneFindsRowsAndThePersonCountsAllTheirSlips() {
+        Result r = search.search(criteria().phone("090-1111-2222").build());
+
+        assertThat(r.rows()).extracting(Row::slipNo).containsExactly(10002, 10003, 10005, 10006, 10007);
+        assertThat(r.eligible()).isEqualTo(1);
+        assertThat(r.rows()).extracting(Row::reason)
+                .containsExactly(null, Reason.VOID, Reason.TEST, Reason.SALE, Reason.UNPRINTED);
+        assertThat(r.excluded().voided()).isEqualTo(1);
+        assertThat(r.excluded().test()).isEqualTo(1);
+        assertThat(r.excluded().sale()).isEqualTo(1);
+        assertThat(r.excluded().unprinted()).isEqualTo(1);
+
+        assertThat(r.people()).hasSize(1);
+        Person taro = r.people().get(0);
+        assertThat(taro.name()).isEqualTo("架空 太郎");
+        assertThat(taro.birth()).isEqualTo(TARO_BIRTH);
+        assertThat(taro.slipIds()).as("出せる本人確認書だけ・電話の無い 10001・証件の無い 10004 も同じ人")
+                .containsExactlyInAnyOrder(t1, t2, tNoDoc);
+        assertThat(taro.count()).isEqualTo(3);
+        assertThat(r.rows()).extracting(Row::personKey).containsOnly(taro.key());
+    }
+
+    @Test
+    @DisplayName("🔴 車番・車牌詳情で探す（台帳に記録した当時の車牌・全角や先頭の 0・カタカナも同じ）")
+    void plateFindsRowsByTheRecordedPlate() {
+        jdbc.update("UPDATE slip_legal_ledger SET plate_region = '相模', plate_class = '502', plate_kana = 'さ',"
+                + " plate_no = '4753' WHERE slip_no = 10001");
+        jdbc.update("UPDATE slip_legal_ledger SET plate_region = '横浜', plate_class = '300', plate_kana = 'あ',"
+                + " plate_no = '4753' WHERE slip_no = 10002");
+
+        Result byNo = search.search(criteria().plateNo("4753").build());
+        assertThat(byNo.rows()).extracting(Row::slipNo).containsExactlyInAnyOrder(10001, 10002);
+        assertThat(byNo.fields()).containsExactly("PLATE");
+        assertThat(search.search(criteria().plateNo("４７５３").build()).rows()).hasSize(2);
+
+        Result full = search.search(criteria().plate("相模", "５０２", "サ", "4753").build());
+        assertThat(full.rows()).extracting(Row::slipNo).containsExactly(10001);
+        assertThat(full.rows().get(0).plate()).isEqualTo("相模 502 さ 4753");
+        assertThat(search.search(criteria().plate(null, "300", null, null).build()).rows())
+                .extracting(Row::slipNo).containsExactly(10002);
+        assertThatThrownBy(() -> search.search(criteria().plateNo("12345").build()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("🔴 袖ヶ浦は小さい「ヶ」でも大きい「ケ」でも同じ地名（台帳・検索のどちらがどちらでも当たる）")
+    void sodegauraMatchesEitherKe() {
+        jdbc.update("UPDATE slip_legal_ledger SET plate_region = '袖ケ浦', plate_class = '300', plate_kana = 'あ',"
+                + " plate_no = '12' WHERE slip_no = 10001");
+        jdbc.update("UPDATE slip_legal_ledger SET plate_region = '袖ヶ浦', plate_class = '300', plate_kana = 'あ',"
+                + " plate_no = '12' WHERE slip_no = 10002");
+
+        assertThat(search.search(criteria().plate("袖ヶ浦", null, null, null).build()).rows())
+                .extracting(Row::slipNo).containsExactlyInAnyOrder(10001, 10002);
+        assertThat(search.search(criteria().plate("袖ケ浦", null, null, null).build()).rows())
+                .extracting(Row::slipNo).containsExactlyInAnyOrder(10001, 10002);
+    }
+
+    @Test
+    @DisplayName("🔴 免許証は前 11 桁で比べる（再交付の 12 桁目を気にしない）・全角や空白も")
+    void licenceMatchesOnTheFirstElevenDigits() {
+        Result r = search.search(criteria().docNo("１２３４ ５６７８ ９０１３").build());
+        assertThat(r.rows()).extracting(Row::slipNo).contains(10001, 10002).doesNotContain(10008, 10009);
+        assertThat(search.search(criteria().docNo("999999999998").build()).rows())
+                .extracting(Row::slipNo).containsExactly(10008);
+    }
+
+    @Test
+    @DisplayName("氏名は空白・全角空白を気にしない")
+    void nameIgnoresSpaces() {
+        assertThat(search.search(criteria().name("架空太郎").build()).rows()).extracting(Row::slipNo)
+                .containsExactly(10002, 10001, 10003, 10004, 10005, 10006, 10007);
+    }
+
+    @Test
+    @DisplayName("🔴 同じ生年月日でも番号も氏名も違えば別人の札")
+    void sameBirthdayDifferentPeople() {
+        Result r = search.search(criteria().birth(TARO_BIRTH).build());
+        assertThat(r.people()).extracting(Person::name).containsExactlyInAnyOrder("架空 太郎", "架空 次郎");
+        Person jiroPerson = r.people().stream().filter(p -> p.name().equals("架空 次郎")).findFirst().orElseThrow();
+        assertThat(jiroPerson.slipIds()).containsExactly(jiro);
+        assertThat(jiroPerson.phone()).isEqualTo("08033334444");
+    }
+
+    @Test
+    @DisplayName("🔴 家族が同じ档案に居れば、証件の無い行はどちらの人にも寄せない")
+    void noDocRowIsNotGuessedIntoAFamilyMember() {
+        Result r = search.search(criteria().customerId(familyCustomer).build());
+        assertThat(r.people()).hasSize(3);
+        assertThat(r.people()).filteredOn(p -> p.slipIds().contains(familyNoDoc)).singleElement()
+                .satisfies(p -> assertThat(p.slipIds()).containsExactly(familyNoDoc));
+    }
+
+    @Test
+    @DisplayName("番号の範囲: 範囲の中ぜんぶ（出せない行は内訳で）")
+    void slipNumberRange() {
+        Result r = search.search(criteria().noRange(10001, 10007).build());
+        assertThat(r.total()).isEqualTo(7);
+        assertThat(r.eligible()).isEqualTo(3);
+        assertThat(r.truncated()).isFalse();
+        assertThat(r.fields()).containsExactly("SLIP_NO");
+    }
+
+    @Test
+    @DisplayName("絞り込みだけでは探さない（台帳ぜんぶを返さない）・変な電話は断る")
+    void rejectsFilterOnlyAndBadPhone() {
+        assertThatThrownBy(() -> search.search(criteria().printed(Printed.NEVER).build()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> search.search(criteria().phone("123").build()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    // ───────── 選んで落とす ─────────
+
+    @Test
+    @DisplayName("🔴 選んだ伝票だけを時刻順で 1 ファイルに。記録は SELECT の印で残り、まだ／済で探せる")
+    void selectedFileHasOnlyTheChosenSlipsInTimeOrder() throws Exception {
+        DayFile f = track(bulk.buildSelected(List.of(t2, t1), Format.PDF, new SelectBatch(BATCH, 1, 2), admin()));
+
+        assertThat(f.count()).isEqualTo(2);
+        assertThat(f.fileName()).isEqualTo("本人確認書_No.10001-10002_2件_1of2.pdf");
+        List<String> pages = pageTexts(Files.readAllBytes(f.file()));
+        assertThat(pages).hasSize(2);
+        assertThat(pages.get(0)).contains("10002");   // 10/1 09:00
+        assertThat(pages.get(1)).contains("10001");   // 10/2 09:00
+
+        List<Map<String, Object>> audit = jdbc.queryForList(
+                "SELECT slip_no, new_data FROM slip_audit_log WHERE action = 'HONNIN_PRINT' ORDER BY slip_no");
+        assertThat(audit).extracting(a -> a.get("slip_no")).containsExactly(10001, 10002);
+        assertThat((String) audit.get(0).get("new_data")).contains("\"kind\":\"SELECT\"").contains("\"part\":1")
+                .contains("\"files\":2");
+
+        HistoryRow h = bulk.history().get(0);
+        assertThat(h.kind()).isEqualTo("SELECT");
+        assertThat(h.from()).isNull();
+        assertThat(h.lastDay()).isNull();
+        assertThat(h.slips()).isEqualTo(2);
+        assertThat(h.filesDone()).isEqualTo(1);
+        assertThat(h.files()).isEqualTo(2);
+
+        Result done = search.search(criteria().name("架空太郎").printed(Printed.DONE).build());
+        assertThat(done.rows()).extracting(Row::slipNo).containsExactly(10002, 10001);
+        assertThat(done.rows().get(0).lastPrintedBy()).isEqualTo("架空 管理者");
+        assertThat(search.search(criteria().name("架空太郎").printed(Printed.NEVER).build()).rows())
+                .extracting(Row::slipNo).doesNotContain(10001, 10002);
+    }
+
+    @Test
+    @DisplayName("🔴 出せない伝票（作廃・テスト・売却・未印刷）が混ざれば断り、何も書かない")
+    void rejectsIneligibleSlips() {
+        for (long bad : new long[]{tVoid, tTest, tSale, tUnprinted}) {
+            assertThatThrownBy(() -> bulk.buildSelected(List.of(t1, bad), Format.ZIP, new SelectBatch(BATCH, 1, 1), admin()))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("出せない");
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM slip_audit_log", Integer.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("1 ファイル 60 件まで・番号の形が変なら断る")
+    void rejectsTooManyOrBadParts() {
+        List<Long> many = LongStream.rangeClosed(1, 61).boxed().toList();
+        assertThatThrownBy(() -> bulk.buildSelected(many, Format.PDF, new SelectBatch(BATCH, 1, 2), admin()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("60");
+        assertThatThrownBy(() -> bulk.buildSelected(List.of(t1), Format.PDF, new SelectBatch(BATCH, 3, 2), admin()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> bulk.buildSelected(List.of(t1), Format.PDF, new SelectBatch("x\",\"y", 1, 1), admin()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    // ───────── 探した監査 ─────────
+
+    @Test
+    @DisplayName("🔴 探した監査は 誰・いつ・条件の種類・件数 だけ（値の列が無い・値の形を通さない）")
+    void searchAuditHasNoValues() {
+        HonninSearchAuditService audit = new HonninSearchAuditService(jdbc);
+        audit.record(1L, List.of("PHONE", "BIRTH"), 3);
+        audit.record(1L, List.of("09011112222"), 1);   // 値が紛れ込んでも書かない（例外にもしない）
+
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM honnin_search_audit");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).keySet()).containsExactlyInAnyOrder(
+                "id", "operator_id", "operator_login_code", "fields", "hits", "searched_at");
+        assertThat(rows.get(0).get("fields")).isEqualTo("PHONE,BIRTH");
+        assertThat(rows.get(0).get("hits")).isEqualTo(3);
+    }
+
+    /* ───────── 下ごしらえ ───────── */
+
+    @Test
+    @DisplayName("🔴 伝票を完全に消した台帳の行（slip_id が NULL）も、落ちずに「削除済」の灰色で返す・人の札にも数えない")
+    void deletedSlipRowDoesNotBreakSearch() {
+        long gone = slip(10020, D1.plusDays(7).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(gone, "架空 太郎", "09011112222", TARO_BIRTH, "123456789012", taroCustomer, "INDIVIDUAL");
+        jdbc.update("DELETE FROM slips WHERE id = ?", gone);   // 台帳は ON DELETE SET NULL で残る
+
+        Result r = search.search(criteria().phone("09011112222").build());
+
+        Row deleted = r.rows().stream().filter(x -> x.slipNo() == 10020).findFirst().orElseThrow();
+        assertThat(deleted.slipId()).isNull();
+        assertThat(deleted.reason()).isEqualTo(Reason.DELETED);
+        assertThat(r.excluded().deleted()).isEqualTo(1);
+        Person taro = r.people().stream().filter(p -> p.slipIds().contains(t1)).findFirst().orElseThrow();
+        assertThat(taro.slipIds()).doesNotContainNull().containsExactlyInAnyOrder(t1, t2, tNoDoc);
+        assertThat(r.rows()).extracting(Row::rowId).doesNotHaveDuplicates();
+    }
+
+    @Test
+    @DisplayName("🔴 同じ人が档案 2 つ: 当たった行に生年月日が無くても、档案→証件→もう 1 つの档案まで広げて全部数える（入口で件数が変わらない）")
+    void personExpandsAcrossTwoCustomerFiles() {
+        long fileA = customer("架空 三郎");
+        long fileB = customer("架空 三郎（旧）");
+        LocalDate birth = LocalDate.of(1965, 6, 6);
+        long aNoDoc = slip(10030, D1.plusDays(8).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(aNoDoc, "架空 三郎", null, null, null, fileA, "INDIVIDUAL");
+        long aDoc = slip(10031, D1.plusDays(8).atTime(10, 0), "PURCHASE", "PRINTED", false);
+        person(aDoc, "架空 三郎", null, birth, "333333333333", fileA, "INDIVIDUAL");
+        long bDoc = slip(10032, D1.plusDays(8).atTime(11, 0), "PURCHASE", "PRINTED", false);
+        person(bDoc, "架空 三郎", null, birth, "333333333334", fileB, "INDIVIDUAL");
+        long bNoDoc = slip(10033, D1.plusDays(8).atTime(12, 0), "PURCHASE", "PRINTED", false);
+        person(bNoDoc, "架空 三郎", null, null, null, fileB, "INDIVIDUAL");
+
+        for (int no : List.of(10030, 10033)) {
+            Result r = search.search(criteria().noRange(no, no).build());
+            assertThat(r.people()).as("入口 No.%d", no).hasSize(1);
+            assertThat(r.people().get(0).slipIds()).as("入口 No.%d", no)
+                    .containsExactlyInAnyOrder(aNoDoc, aDoc, bDoc, bNoDoc);
+        }
+    }
+
+    @Test
+    @DisplayName("🔴 証明書が違っても（免許の再取得・別の証明書）、同じ生年月日＋同じ氏名なら同じ人に束ねる")
+    void birthAndNameJoinAcrossDifferentDocuments() {
+        long fileA = customer("架空 四郎");
+        long fileB = customer("架空 四郎（別）");
+        LocalDate birth = LocalDate.of(1972, 7, 7);
+        long license = slip(10040, D1.plusDays(9).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(license, "架空 四郎", "09044445555", birth, "444444444444", fileA, "INDIVIDUAL");
+        long myNumber = slip(10041, D1.plusDays(9).atTime(10, 0), "PURCHASE", "PRINTED", false);
+        person(myNumber, "架空 四郎", null, birth, "X98765", fileB, "INDIVIDUAL");
+        long stranger = slip(10042, D1.plusDays(9).atTime(11, 0), "PURCHASE", "PRINTED", false);
+        person(stranger, "架空 五郎", null, birth, "X55555", null, "INDIVIDUAL");
+
+        Result r = search.search(criteria().phone("09044445555").build());
+
+        assertThat(r.people()).hasSize(1);
+        assertThat(r.people().get(0).slipIds()).as("同じ生年月日でも氏名の違う人は入れない")
+                .containsExactlyInAnyOrder(license, myNumber);
+    }
+
+    private static CriteriaBuilder criteria() {
+        return new CriteriaBuilder();
+    }
+
+    /** テストで条件を組むだけの道具 */
+    private static final class CriteriaBuilder {
+        private Integer noFrom, noTo;
+        private String name, phone, docNo;
+        private LocalDate birth;
+        private Printed printed;
+        private Long customerId;
+        private String plateNo, plateRegion, plateClass, plateKana;
+
+        CriteriaBuilder plateNo(String v) { plateNo = v; return this; }
+        CriteriaBuilder plate(String region, String cls, String kana, String no) {
+            plateRegion = region; plateClass = cls; plateKana = kana; plateNo = no; return this;
+        }
+        CriteriaBuilder noRange(int from, int to) { noFrom = from; noTo = to; return this; }
+        CriteriaBuilder name(String v) { name = v; return this; }
+        CriteriaBuilder phone(String v) { phone = v; return this; }
+        CriteriaBuilder docNo(String v) { docNo = v; return this; }
+        CriteriaBuilder birth(LocalDate v) { birth = v; return this; }
+        CriteriaBuilder printed(Printed v) { printed = v; return this; }
+        CriteriaBuilder customerId(long v) { customerId = v; return this; }
+
+        Criteria build() {
+            return new Criteria(null, null, noFrom, noTo, name, phone, birth, docNo, null, null, printed, null,
+                    customerId, null, plateNo, plateRegion, plateClass, plateKana);
+        }
+    }
+
+    private DayFile track(DayFile f) {
+        made.add(f.file());
+        return f;
+    }
+
+    private static CurrentActor admin() {
+        return new CurrentActor(1L, "admin01", "架空 管理者", "ADMIN", Set.of());
+    }
+
+    private long customer(String name) {
+        return jdbc.queryForObject("INSERT INTO customers (plate_no, name, created_at, updated_at) "
+                + "VALUES ('8888', ?, now(), now()) RETURNING id", Long.class, name);
+    }
+
+    private long slip(int slipNo, LocalDateTime at, String type, String status, boolean test) {
+        long id = jdbc.queryForObject(
+                "INSERT INTO slips (slip_no, transaction_date, customer_name, plate_no, operator_name, "
+                        + " total_net_weight, total_amount, tax_amount, slip_type, status, payment_method, is_test, created_at) "
+                        + "VALUES (?, ?, '架空 太郎', '8888', '架空 操作員', 10, 1000, 91, ?, ?, 'CASH', ?, ?) RETURNING id",
+                Long.class, slipNo, at, type, status, test, at);
+        ledger.upsertFor(id, SlipLegalLedgerService.Origin.WEB, "架空 操作員");
+        return id;
+    }
+
+    /** 台帳の写しの相手方を決め打ちにする（探すのは台帳の値なので、ここを動かせば足りる） */
+    private void person(long slipId, String name, String phone, LocalDate birth, String docNo, Long customerId, String kind) {
+        jdbc.update("UPDATE slip_legal_ledger SET counterparty_name = ?, counterparty_phone = ?, frozen_birth_date = ?,"
+                        + " frozen_id_doc_no = ?, id_doc_type = ?, customer_id = ?, counterparty_kind = ? WHERE slip_id = ?",
+                name, phone, birth, docNo, docNo == null ? null : "運転免許証", customerId, kind, slipId);
+    }
+
+    private static List<String> pageTexts(byte[] bytes) throws Exception {
+        try (PdfDocument doc = new PdfDocument(new PdfReader(new ByteArrayInputStream(bytes)))) {
+            List<String> out = new ArrayList<>();
+            for (int i = 1; i <= doc.getNumberOfPages(); i++) {
+                out.add(Normalizer.normalize(PdfTextExtractor.getTextFromPage(doc.getPage(i)), Normalizer.Form.NFKC));
+            }
+            return out;
+        }
+    }
+}

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>受付が新しくなりました — 店頭掲示（仁和商事株式会社）</title>
+<!--
+  受付の変更をお客様へ知らせる A4（日 / 中 / 英）。店頭告知-A4 の隣に貼る。
+  ねらい: 一目で「もう書かなくていい」と分かること。法律の説明は隣の掲示に任せ、ここは変更点だけ。
+  大王 2026-09-15 の指示: iPad 化で「台帳に毎回書く」手間が無くなる。客が見て「太好了」となる紙を別に作る。
+  同日の裁定で判取帳も省ける対象になった（需求書 39-4「毎回必書・必指印」を撤回）。
+  v1.2 (2026-09-16): お客様が本当に怖がっていること（税を調べられる・警察に目を付けられる）へ答える一段を追加。
+    大王の指摘: 廃品を持ち込む方は「便利になった」より先に「証件を出して大丈夫か」を考える。
+  v1.1 (2026-09-15): 実機が 7 画面（最後が署名・電話は客が打つ）と判明したので、
+    「もう書かなくていい」→「書く手間がぐっと減った」へ。署名も電話も「書く／打つ」なので、
+    無くなったと言うと初回の来店で約束が破れる。対比も「ぜんぶ手書き」→「手書きはご署名だけ」に。
+    「約 10 秒」は削除（根拠なし・実機の読み取りはまだ偽物）。
+  🔴 **貼ってよい時期**: **便 4（署名別冊＝判取帳の代替）と便 6（本物のカメラ）の両方**が動いてから。
+    この紙は ①「かざすと自動で出る」（便 6 が要る）②「手書きはご署名だけ」（便 4 が要る）の
+    two つを同時に約束している。どちらが欠けても嘘になる。便 4 と便 6 のどちらが先に出るかは未定。
+  （旧記載）前提: 便 4 まで動いてから貼ること。
+    この紙は「金額・お手続き」も書かなくてよくなると言っている。証件の読み取り（便 2・3）だけが動いた段階で貼ると、
+    判取帳の手書きと指印が残っているので約束が先に破れる。
+    （カウンター閉環の窓 customer-info-completion-d1c759 の 2026-09-15 20:40 実測: 便 2 の後端のみ push 済み、前端は未着手。投入日未定）
+  版本: 受付変更 v1.2 2026-09-16（店頭告知-A4 v1.2 と同じ便）
+  印刷: A4 縦・余白なし（または既定）・背景のグラフィックを印刷。
+-->
+<style>
+  :root { --ink:#1a1a1a; --accent:#1e4e8c; --accent-soft:#e8eef7; --line:#c9ced6; --muted:#4a4f57;
+          --old:#8a8f96; --old-bg:#f2f3f5; --good:#1f6b3a; --good-bg:#e9f4ed; }
+  *{box-sizing:border-box} html,body{margin:0;padding:0}
+  body{background:#d9dce2;color:var(--ink);
+    font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Meiryo","Yu Gothic","YuGothic","Noto Sans JP","PingFang SC","Microsoft YaHei","Segoe UI",Arial,sans-serif;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact;line-height:1.4}
+  .screen-note{max-width:210mm;margin:14px auto 0;padding:8px 12px;background:#fff8e1;border:1px solid #e0c36a;border-radius:6px;font-size:12px;color:#5a4600}
+  .sheet{width:210mm;min-height:297mm;margin:12px auto 24px;padding:13mm 12mm 10mm;background:#fff;
+    box-shadow:0 2px 14px rgba(0,0,0,.18);display:flex;flex-direction:column}
+  .zh,.en{font-size:7.6pt;line-height:1.34;color:var(--muted);margin:0}
+  .zh{font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif}
+  .en{font-family:"Segoe UI","Helvetica Neue",Arial,"Hiragino Sans",sans-serif}
+  .tr{display:grid;grid-template-columns:1fr 1fr;gap:0 4mm;margin-top:1.2mm}
+  b{font-weight:800}
+
+  /* 見出し */
+  .head{text-align:center}
+  .ribbon{display:inline-block;background:var(--accent);color:#fff;font-size:14pt;font-weight:800;
+    padding:1.6mm 6mm;border-radius:99px;letter-spacing:.04em}
+  .head h1{margin:4mm 0 0;font-size:36pt;line-height:1.12;font-weight:800;letter-spacing:.01em}
+  .head h1 .em{color:var(--accent)}
+  .head .sub-tr{margin:3mm 0 0;display:grid;grid-template-columns:1fr 1fr;gap:0 6mm;text-align:left}
+  .head .sub-tr .zh,.head .sub-tr .en{font-size:8.4pt}
+
+  /* 比較 */
+  .compare{display:grid;grid-template-columns:1fr 15mm 1fr;gap:0;align-items:stretch;margin-top:6mm}
+  .col{border-radius:3mm;padding:5mm 5mm}
+  .col.old{background:var(--old-bg);border:0.4mm solid #d8dade}
+  .col.now{background:var(--good-bg);border:0.6mm solid var(--good)}
+  .col .tag{font-size:13pt;font-weight:800;text-align:center;margin:0 0 3mm}
+  .col.old .tag{color:var(--old)}
+  .col.now .tag{color:var(--good)}
+  .col .pic{height:20mm;display:flex;align-items:center;justify-content:center;margin-bottom:3mm}
+  .col.old .pic svg{height:20mm;width:auto;color:var(--old)}
+  .col.now .pic svg{height:20mm;width:auto;color:var(--good)}
+  .col .big{margin:0;font-size:20pt;font-weight:800;text-align:center;line-height:1.3}
+  .col.old .big{color:var(--old)}
+  .col .list{margin:3.5mm 0 0;padding:0;list-style:none;font-size:12pt}
+  .col .list li{margin:.8mm 0;padding-left:4.5mm;position:relative}
+  .col.old .list li::before{content:"・";position:absolute;left:1mm;color:var(--old)}
+  .col.now .list li::before{content:"✓";position:absolute;left:0;color:var(--good);font-weight:800}
+  .col .time{margin:4mm 0 0;text-align:center;font-size:16.5pt;font-weight:800}
+  .col.old .time{color:var(--old)}
+  .col.now .time{color:var(--good)}
+  .arrow{display:flex;align-items:center;justify-content:center;color:var(--accent)}
+  .arrow svg{width:15mm;height:15mm}
+
+  /* 手順 */
+  .how{margin-top:6mm;border:0.5mm solid var(--accent);border-radius:3mm;padding:4.5mm 5mm;background:var(--accent-soft)}
+  .how h2{margin:0 0 2.8mm;font-size:15.5pt;font-weight:800;color:var(--accent);text-align:center}
+  .how .steps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4mm}
+  .how .s{text-align:center}
+  .how .s .n{display:inline-flex;align-items:center;justify-content:center;width:10mm;height:10mm;border-radius:50%;
+    background:var(--accent);color:#fff;font-weight:800;font-size:14pt;margin-bottom:2.5mm}
+  .how .s p.ja{margin:0;font-size:13.5pt;font-weight:700}
+  .how .s .tr{margin-top:1.2mm;grid-template-columns:1fr;gap:.4mm}
+
+  /* 補足 */
+  .note{margin-top:5mm;font-size:12pt;text-align:center}
+  .note .ja{margin:0;font-weight:700}
+  .note .tr{margin-top:1.5mm;text-align:left}
+  .how .how-lead{margin:0 0 3.4mm;font-size:11.6pt;text-align:center;color:#123a63}
+  .note p.assure{color:#14532d;background:#eef6f1;border-left:1mm solid #1f6b3a;
+    padding:3mm 3.5mm;border-radius:0 2mm 2mm 0;text-align:left;margin:0 0 1mm;font-size:11.5pt}
+  .note .assure-tr{margin-top:0}
+  .note .tail{margin-top:5mm !important}
+
+  /* 脚 */
+  .foot{margin-top:auto;padding-top:4mm;border-top:0.5mm solid var(--accent);display:flex;justify-content:space-between;align-items:flex-end;gap:6mm}
+  .foot .co{margin:0;font-size:15pt;font-weight:800}
+  .foot .reg{margin:1.4mm 0 0;font-size:10pt}
+  .foot .ver{margin:1.2mm 0 0;font-size:6.6pt;color:var(--muted)}
+  .foot .side{text-align:right;font-size:10.5pt;color:var(--muted);line-height:1.5}
+  .foot .side b{color:var(--ink);display:block;font-size:11.5pt}
+
+  @page{size:A4 portrait;margin:0}
+  @media print{
+    body{background:#fff}
+    .screen-note{display:none}
+    .sheet{margin:0;box-shadow:none;width:210mm;height:297mm;min-height:0;overflow:hidden}
+  }
+</style>
+</head>
+<body>
+
+<div class="screen-note">
+  🔴 <b>便 4（判取帳の代替）と便 6（本物のカメラ）の両方が動いてから貼ること</b> —— 片方だけでは約束が守れません。<br>
+  <b>印刷のしかた</b>：A4・縦・余白「なし（または既定）」・「背景のグラフィックを印刷」。店頭告知-A4 の<b>隣に貼る</b>。
+  🔴 <b>判取帳の代替（電子署名）まで動いてから貼ること</b> —— この紙は金額も書かなくてよくなると言っているので、証明書の読み取りだけ動いた段階で貼ると約束が先に破れます。
+  お客様が慣れたら（2〜3 か月）外してよい。法律の説明は隣の掲示が持つので、この紙は変更点だけ。
+</div>
+
+<section class="sheet" id="page">
+
+  <header class="head">
+    <span class="ribbon">お客様へ　受付が新しくなりました</span>
+    <h1>書く手間が、<br><span class="em">ぐっと減りました</span></h1>
+  </header>
+
+  <div class="compare">
+    <div class="col old">
+      <p class="tag">これまで</p>
+      <div class="pic" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 7h21l9 9v25H9z"/><path d="M29 7v10h10"/>
+          <path d="M15 24h14M15 30h16M15 36h9"/>
+          <path d="M33 30l7-7 4 4-7 7-5 1z" fill="none"/>
+        </svg>
+      </div>
+      <p class="big">毎回、台帳に<br>手書き</p>
+      <ul class="list">
+        <li>お名前・ご住所</li>
+        <li>お車の番号</li>
+        <li>金額</li>
+      </ul>
+      <p class="time">ぜんぶ手書き</p>
+    </div>
+
+    <div class="arrow" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12h16M13 6l6 6-6 6"/>
+      </svg>
+    </div>
+
+    <div class="col now">
+      <p class="tag">これから</p>
+      <div class="pic" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 41h9M10 41V7h12"/>
+          <rect x="22" y="5" width="13" height="9" rx="2"/>
+          <circle cx="28.5" cy="9.5" r="2.4"/>
+          <path d="M24 18l-2 6M28.5 18v7M33 18l2 6" stroke-dasharray="2 3"/>
+          <rect x="17" y="31" width="23" height="10" rx="1.5"/>
+        </svg>
+      </div>
+      <p class="big">証明書をかざすと<br>自動で出ます</p>
+      <ul class="list">
+        <li>お名前・ご住所が自動で</li>
+        <li>ご入力はお電話番号のみ</li>
+        <li>最後にご署名</li>
+      </ul>
+      <p class="time">手書きはご署名だけ</p>
+    </div>
+  </div>
+
+  <div class="how">
+    <h2>ご来店からお買取りまで</h2>
+    <p class="how-lead"><b>毎回、証明書をかざしていただく</b>ことで、この 3 つで済みます。</p>
+    <div class="steps">
+      <div class="s">
+        <div class="n">1</div>
+        <p class="ja">証明書をカメラの下へ</p>
+      </div>
+      <div class="s">
+        <div class="n">2</div>
+        <p class="ja">画面でご確認ください</p>
+      </div>
+      <div class="s">
+        <div class="n">3</div>
+        <p class="ja">金額を確認してご署名</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <p class="ja assure">この記録は<b>盗まれた金属の売却を止めるため</b>のもので、<b>お客様を調べるためのものではありません</b>。こちらから<b>税務署や警察へお知らせすることもありません</b>。</p>
+    <p class="ja tail">証明書はその場ですぐにお返しします。お支払い額は<b>お手元の伝票にも印字</b>されます。</p>
+  </div>
+
+  <footer class="foot">
+    <div>
+      <p class="co">仁和商事株式会社</p>
+      <p class="reg">特定金属くず買受業 届出：<b>神奈川県公安委員会 第45260017号</b></p>
+      <p class="ver">受付変更 v1.2（2026-09-16）／本人確認の詳しいご案内は隣の掲示をご覧ください</p>
+    </div>
+    <div class="side">
+      <b>ご不明な点は</b>係員までお気軽にお声がけください
+    </div>
+  </footer>
+
+</section>
+</body>
+</html>

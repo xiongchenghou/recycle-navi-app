@@ -1,0 +1,16 @@
+{
+  "fixture": "catalog-shadow-candidate-v2.json",
+  "purpose": "Wire v2 cross-language test vector only; values are not production credentials or an approved production request.",
+  "canonicalization": "canonicalization.md wire v2",
+  "rawBodyUtf8Bytes": 4370,
+  "rawBodySha256": "b216ca6c3971658133454607a3536f3946ce277ea8cc7a9a3f617a6bc2002e1a",
+  "headers": {
+    "x-jinwa-event-id": "77777777-7777-4777-8777-777777777777",
+    "x-jinwa-timestamp": "1893538800",
+    "x-jinwa-key-id": "web-order-primary",
+    "x-jinwa-signature": "v1=e552d713f982911e1ec61202f629fa5d99870aed8153c5733c126aa9274e2324"
+  },
+  "testSecret": "test-internal-catalog-secret-at-least-32-characters",
+  "warning": "This is an intentionally public non-production test key. Never replace it with a real secret in Git.",
+  "catalogChecksum": "sha256:683246c6a3516efc5dc89aad0974d3dbd4b67a00c3aeffbff901061be35d11d4"
+}

@@ -1,0 +1,152 @@
+/* ── 開単頁左側の見た目（皮肤）4 種（大王 2026-11-19 問答卡・D 稿 6MzmZJM4JkRZdM8RV3d43w の 1/6/7/9 番・〔仮番〕） ──
+   切替・保存は utils/entrySkin.ts ＋ stores/useEntrySkinStore.ts（☰ の「見た目」行・快捷键 skinCycle）。
+   🔴 約束:
+   ① 元のまま（classic）は根に data-entry-skin を<b>付けない</b>ので、ここのどの規則も当たらない（既定の画面は 1px も変わらない）。
+   ② 全部の規則は `.entry-form.entry-form--compact[data-entry-skin='…']` の下（守り: entrySkins.css.guard.test.ts）。
+   ③ 替えるのは色・線・角・影・字の大きさだけ。幅・高さ・余白・並び・display は替えない（手機 <768px には何も当てない）。
+      枠の太さを替えるときは box-shadow か、元の枠と同じ太さの border で替える（中身が 1px も動かない）。
+   ④ 4 種とも「旧表の去噪」を持つ: まだ入れられない行（tr[data-row-idle]）は番号と細い線だけ ——
+      単位・⌄・---・✕ は visibility:hidden（場所は残す＝次に入れる行になった時に何も動かない・裁定 111）。
+   ⑤ 利用者が自分で選んだ画面の地色（slipBgColor・style 直書き）は従来どおり勝つ。 */
+
+@media (min-width: 768px) {
+
+/* ════════ 共通: 旧表の去噪（4 種とも） ════════ */
+.entry-form.entry-form--compact[data-entry-skin] .entry-form__table tr[data-row-idle] :is(span[title='kg'], span[title='¥/kg'], .entry-product-open) { visibility: hidden; }
+.entry-form.entry-form--compact[data-entry-skin] .entry-form__table tr[data-row-idle] > td:nth-child(7) .slip-cell-box > span { visibility: hidden; }
+.entry-form.entry-form--compact[data-entry-skin] .entry-form__table tr[data-row-idle] > td:last-child button { visibility: hidden; }
+.entry-form.entry-form--compact[data-entry-skin] .entry-form__table tr[data-row-idle] input::placeholder { color: transparent; }
+.entry-form.entry-form--compact[data-entry-skin] .entry-form__table tr[data-row-idle] :is(input, .slip-cell-box:not(td:nth-child(7) *)) { border-color: transparent; background-color: transparent; box-shadow: none; }
+/* 杂质% と 扣 kg は 1 つの格を「｜」で割った見た目（枠は消し、間に 1 本だけ線） */
+.entry-form.entry-form--compact[data-entry-skin] .entry-form__table td:nth-child(5) .entry-form__dust-rate + div input:not(:focus) { box-shadow: inset 1px 0 0 var(--entry-border); }
+
+/* ════════ ① 票頭（v1）: 取引の条・車・客を 1 枚の札に。メモの条は明細の札の下の縁 ════════ */
+.entry-form.entry-form--compact[data-entry-skin='v1'] { --skin-line: #e8e8ed; --skin-card: #fff; }
+.dark .entry-form.entry-form--compact[data-entry-skin='v1'] { --skin-line: #34404c; --skin-card: #1f2933; }
+.entry-form.entry-form--compact[data-entry-skin='v1'] .entry-form__trade-strip {
+  background: var(--skin-card); border-color: var(--skin-line); border-left-color: var(--skin-line);
+  border-radius: 14px 14px 14px 0;
+  box-shadow: inset 3px 0 0 var(--skin-card);   /* 左 4px の枠は太さを残して地の色に（中身を動かさない） */
+}
+.entry-form.entry-form--compact[data-entry-skin='v1']:not(.entry-form--rail) .entry-form__trade-strip { border-radius: 14px 14px 0 0; }
+.entry-form.entry-form--compact[data-entry-skin='v1'] .entry-form__customer {
+  border-color: var(--skin-line); border-top-color: transparent; border-radius: 0 0 14px 14px; background-color: var(--skin-card);
+}
+/* 条と札の間の 4px の隙間を札の地で埋める（位置は動かさない・札の外へ描く） */
+.entry-form.entry-form--compact[data-entry-skin='v1'] .entry-form__customer::before {
+  content: ''; position: absolute; left: -1px; right: -1px; top: -5px; height: 5px; pointer-events: none;
+  background: var(--skin-card); border-left: 1px solid var(--skin-line); border-right: 1px solid var(--skin-line);
+}
+.entry-form.entry-form--compact[data-entry-skin='v1'] .entry-form__name { border-left-color: var(--skin-line); }
+.entry-form.entry-form--compact[data-entry-skin='v1'] .slip-section-items { border-color: var(--skin-line); border-radius: 14px; }
+/* メモの条は札にせず、上に 1 本の線だけ（明細の札の下の縁として読む）。位置・中の部品は動かさない */
+.entry-form.entry-form--compact[data-entry-skin='v1'] .entry-form__settlement { border-color: var(--skin-line); border-radius: 14px; }
+.entry-form.entry-form--rail[data-entry-skin='v1'] .entry-form__settlement {
+  border-color: transparent; border-top-color: var(--skin-line); border-radius: 0; background-color: transparent;
+}
+/* ↑ 右の欄がある画面だけ。右の欄の無い画面（1280 など）はメモの条に支払いの区が同居するので札のまま */
+.entry-form.entry-form--compact[data-entry-skin='v1'] .entry-form__table thead tr,
+.entry-form.entry-form--compact[data-entry-skin='v1'] .entry-form__table thead th[data-pin] { background-color: var(--skin-card); }
+.entry-form.entry-form--compact[data-entry-skin='v1'] .entry-form__table td { border-color: var(--skin-line); }
+
+/* ════════ ② 複写伝票（v6）: 区分の色で線を刷った紙 ════════ */
+.entry-form.entry-form--compact[data-entry-skin='v6'] {
+  --skin-ink: var(--entry-type-solid); --skin-line: color-mix(in srgb, var(--entry-type-solid) 42%, transparent);
+  --skin-paper: #fff; --skin-canvas: #ececf0;
+}
+.dark .entry-form.entry-form--compact[data-entry-skin='v6'] {
+  --skin-ink: var(--entry-type-ink); --skin-line: color-mix(in srgb, var(--entry-type-ink) 38%, transparent);
+  --skin-paper: #1e252d; --skin-canvas: #14191e;
+}
+.entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__surface { background-color: var(--skin-canvas); }
+.entry-form.entry-form--compact[data-entry-skin='v6'] :is(.entry-form__trade-strip, .entry-form__customer, .slip-section-items, .entry-form__settlement) {
+  border-color: var(--skin-ink); border-radius: 6px;
+  box-shadow: 0 0 0 .5px var(--skin-ink), 0 1px 2px rgba(0,0,0,.08), 0 8px 24px rgba(0,0,0,.06);
+}
+.entry-form.entry-form--compact[data-entry-skin='v6'] :is(.entry-form__trade-strip, .entry-form__customer, .entry-form__settlement) { background-color: var(--skin-paper); }
+.entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__trade-strip { border-left-color: var(--skin-ink); }
+.entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__name { border-left-color: var(--skin-line); }
+.entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__items-heading { border-bottom-color: var(--skin-line); }
+.entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__table thead tr,
+.entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__table thead th { background-color: var(--entry-type-tint); color: var(--entry-type-ink); border-color: var(--skin-line); }
+.entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__table td { border-bottom-color: var(--skin-line); }
+.entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__table td + td { border-left-color: rgba(0,0,0,.06); }
+.dark .entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__table td + td { border-left-color: rgba(255,255,255,.07); }
+.entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__table .slip-row-number { color: color-mix(in srgb, var(--skin-ink) 80%, transparent); }
+.entry-form.entry-form--rail[data-entry-skin='v6'] .entry-form__total-row td {
+  background: var(--skin-paper); border-top-color: var(--skin-ink); border-bottom-color: var(--skin-line);
+  box-shadow: inset 0 2px 0 var(--skin-paper), inset 0 3px 0 var(--skin-ink);   /* 二重線は影で（枠を 3px にすると行が 0.5px 縮む・実測） */
+}
+.entry-form.entry-form--compact[data-entry-skin='v6'] :is(.entry-form__group-title, .slip-section-title, .entry-form__section-label) { color: var(--skin-ink); font-weight: 700; }
+.entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__group-title { font-size: 11px; }
+.entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__remarks span.uppercase { color: var(--skin-ink); }
+.entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__remarks .slip-cell-box:not(:focus-within) {
+  border-color: transparent; border-bottom-color: var(--skin-line); border-radius: 0; background: transparent;
+}
+.entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__remarks .slip-cell-box button { background: transparent; border-left-color: var(--skin-line); }
+.entry-form.entry-form--compact[data-entry-skin='v6'] .entry-form__remarks { border-right-color: var(--skin-line); }
+
+/* ════════ ③ 表計算（v7）: 灰色の格子・今の行の番号を青 ════════ */
+.entry-form.entry-form--compact[data-entry-skin='v7'] {
+  --skin-canvas: #f0f0f3; --skin-frame: #c8c8ce; --skin-grid: #d8d8de; --skin-cell: #e6e6ea;
+  --skin-head: #eeeef1; --skin-band: #f7f7f9; --skin-now: #d9e8fb; --skin-now-ink: #0a5bc4; --skin-ring: #0071e3;
+}
+.dark .entry-form.entry-form--compact[data-entry-skin='v7'] {
+  --skin-canvas: #161b21; --skin-frame: #3a434d; --skin-grid: #343c46; --skin-cell: #2b333c;
+  --skin-head: #232b34; --skin-band: #1d242c; --skin-now: #1e3a5f; --skin-now-ink: #9cc7ff; --skin-ring: #4d9bff;
+}
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__surface { background-color: var(--skin-canvas); }
+.entry-form.entry-form--compact[data-entry-skin='v7'] :is(.entry-form__trade-strip, .entry-form__customer, .slip-section-items, .entry-form__settlement) { border-color: var(--skin-frame); border-radius: 8px; box-shadow: none; }
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__trade-strip { background: var(--skin-band); border-color: var(--skin-grid); border-left-color: var(--entry-type-solid); }
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__name { border-left-color: var(--skin-grid); }
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__items-heading { border-bottom-color: var(--skin-frame); }
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__table thead tr,
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__table thead th { background-color: var(--skin-head); }
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__table thead th { box-shadow: inset -1px 0 0 var(--skin-grid), inset 0 -1px 0 var(--skin-frame); }
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__table td { border-bottom-color: var(--skin-cell); }
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__table td + td { border-left-color: var(--skin-cell); }
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__table tbody td:first-child { background-color: var(--skin-head); }
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__table tbody tr:focus-within > td:first-child { background-color: var(--skin-now); }
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__table tbody tr:focus-within > td:first-child .slip-row-number { color: var(--skin-now-ink); font-weight: 700; }
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__table tbody td:focus-within:not(:first-child) { box-shadow: inset 0 0 0 2px var(--skin-ring); }
+.entry-form.entry-form--rail[data-entry-skin='v7'] .entry-form__total-row td { background: var(--skin-band); border-top-color: var(--skin-frame); border-bottom-color: var(--skin-cell); }
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__settlement { background-color: var(--skin-band); border-top-color: var(--skin-grid); }
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__remarks { border-right-color: var(--skin-grid); }
+.entry-form.entry-form--compact[data-entry-skin='v7'] .entry-form__toolbar button { font-size: 13px; }
+
+/* ════════ ④ 枠なし（v9）: 表だけが白い札。区分と支払は下線の札 ════════ */
+.entry-form.entry-form--compact[data-entry-skin='v9'] {
+  --skin-canvas: #fff; --skin-card-line: #e8e8ed; --skin-under: #d2d2d7; --skin-quiet: #6e6e73; --skin-focus: #0071e3;
+}
+.dark .entry-form.entry-form--compact[data-entry-skin='v9'] {
+  --skin-canvas: #12171c; --skin-card-line: #2c343d; --skin-under: #4a5560; --skin-quiet: #9aa4ae; --skin-focus: #4d9bff;
+}
+.entry-form.entry-form--compact[data-entry-skin='v9'] .entry-form__surface { background-color: var(--skin-canvas); }
+.entry-form.entry-form--compact[data-entry-skin='v9'] :is(.entry-form__trade-strip, .entry-form__customer, .entry-form__settlement) {
+  border-color: transparent; background: transparent; box-shadow: none;
+}
+.entry-form.entry-form--compact[data-entry-skin='v9'] .entry-form__name { border-left-color: transparent; }
+.entry-form.entry-form--compact[data-entry-skin='v9'] :is(.entry-type-switch, .entry-form__payment-choice) { border-color: transparent; background: transparent; }
+.entry-form.entry-form--compact[data-entry-skin='v9'] :is(.entry-type-switch, .entry-form__payment-choice) button[aria-pressed] {
+  background: transparent; border-color: transparent; border-radius: 0; color: var(--skin-quiet);
+  box-shadow: inset 0 -2.5px 0 transparent;
+}
+.entry-form.entry-form--compact[data-entry-skin='v9'] .entry-type-switch button[data-slip-type][aria-pressed='true'] { color: var(--entry-type-ink); box-shadow: inset 0 -2.5px 0 var(--entry-type-solid); }
+.entry-form.entry-form--compact[data-entry-skin='v9'] .entry-form__payment-choice button[data-payment-method][aria-pressed='true'] { color: var(--skin-focus); box-shadow: inset 0 -2.5px 0 var(--skin-focus); }
+.entry-form.entry-form--compact[data-entry-skin='v9'] :is(input.entry-customer-plate, .entry-form__name-input input[type='text']) {
+  border-color: transparent; border-bottom-color: var(--skin-under); border-radius: 0; background: transparent; box-shadow: none;
+}
+.entry-form.entry-form--compact[data-entry-skin='v9'] :is(input.entry-customer-plate, .entry-form__name-input input[type='text']):focus { border-bottom-color: var(--skin-focus); }
+.entry-form.entry-form--compact[data-entry-skin='v9'] input.entry-customer-plate { font-size: 38px; }
+.entry-form.entry-form--compact[data-entry-skin='v9'] .slip-section-items {
+  border-color: var(--skin-card-line); border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 20px rgba(0,0,0,.04);
+}
+.entry-form.entry-form--compact[data-entry-skin='v9'] .entry-form__toolbar { border-color: transparent; background: transparent; }
+.entry-form.entry-form--compact[data-entry-skin='v9'] .entry-form__remarks { border-right-color: transparent; }
+.entry-form.entry-form--compact[data-entry-skin='v9'] .entry-form__remarks .slip-cell-box:not(:focus-within) {
+  border-color: transparent; border-bottom-color: var(--skin-under); border-radius: 0; background: transparent;
+}
+.entry-form.entry-form--compact[data-entry-skin='v9'] .entry-form__remarks .slip-cell-box button { background: transparent; border-left-color: transparent; }
+
+}

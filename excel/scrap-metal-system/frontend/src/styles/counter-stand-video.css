@@ -1,0 +1,26 @@
+/* P03 開場動画の重ね字幕と「読み取る」の脈（D 開場動画 v3・大王 2026-10-26）。
+ * 寸法は動かさない（裁定 111）—— 脈は box-shadow だけ。 */
+.counter-stand-video__corner { background: rgba(0, 0, 0, .55); }
+.counter-stand-video__caption { background: rgba(0, 0, 0, .66); font-size: 22px; line-height: 1.4; }
+.counter-stand-video__chip { background: rgba(0, 0, 0, .45); opacity: .55; transition: opacity .2s, background-color .2s; }
+.counter-stand-video__chip.is-on { background: #0071e3; opacity: 1; }
+
+.counter-stand-video-pulse { animation: counterStandPulse 1.4s ease-out infinite; }
+@keyframes counterStandPulse {
+  0% { box-shadow: 0 0 0 0 rgba(0, 113, 227, .55); }
+  70% { box-shadow: 0 0 0 18px rgba(0, 113, 227, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 113, 227, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .counter-stand-video-pulse { animation: none; box-shadow: 0 0 0 4px rgba(0, 113, 227, .45); }
+  .counter-stand-video__chip { transition: none; }
+}
+
+/* 出口 ③（10-26 ⑤）: 証明書を検知した札と、取景へ戻る前の 0.25 秒の淡出し */
+.counter-stand-video__detected { background: rgba(36, 138, 61, .92); font-size: 22px; line-height: 1.3; }
+.counter-stand-video { transition: opacity .25s ease-out; }
+.counter-stand-video.is-fading { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .counter-stand-video { transition: none; }
+}

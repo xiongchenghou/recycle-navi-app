@@ -1,0 +1,507 @@
+/* The order-entry shell has its own visual treatment. Navigation data, permissions,
+   user ordering, overflow and saved placement remain owned by the shared layout. */
+.entry-shell {
+  --entry-shell-surface: #ffffff;
+  --entry-shell-hover: #f3f5f7;
+  --entry-shell-finished: #f5f6f7;
+  --entry-shell-border: #cdd3da;
+  --entry-shell-ink: #1d2935;
+  --entry-shell-muted: #566575;
+  --entry-shell-blue: #235ac6;
+  /* 標籤欄は浅灰、未選択の標籤はそれより一段明るい（大王 2026-10-13 草稿）。 */
+  --entry-shell-bar: #e9eaee;
+  --entry-shell-tab: #f7f7f9;
+  --entry-tab-radius: 10px;
+  --entry-tab-top-gap: 4px;
+}
+.dark .entry-shell {
+  --entry-shell-surface: #202b37;
+  --entry-shell-hover: #2a3948;
+  --entry-shell-finished: #1b2631;
+  --entry-shell-border: #43515f;
+  --entry-shell-ink: #edf2f6;
+  --entry-shell-muted: #b5c1cd;
+  --entry-shell-blue: #8eb6ff;
+  --entry-shell-bar: #161e27;
+  --entry-shell-tab: #202b37;
+}
+
+/* A modal owns the touch screen until it closes. Hide the fixed navigation instead
+   of raising every custom modal above its z-50 sibling. The navigation's own menu
+   stays visible; inactive order forms and explicitly hidden layers do not count.
+   data-owns-touch-screen: full-screen layers that are not dialogs (the table's full-screen
+   mode, the product selector). Without it the navigation covers their last 64px for good. */
+body:has(:is([aria-modal='true'], [data-owns-touch-screen]):not(.system-mobile-nav *, [hidden], [hidden] *, [aria-hidden='true'], [aria-hidden='true'] *, .hidden, .hidden *)) .system-mobile-nav {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Navigation and its popovers follow the page theme. Keep a light work surface
+   in daylight; the dark palette is applied only when dark mode is active. */
+.system-shell .entry-nav.nav-sidebar,
+.system-shell .entry-nav.nav-sidebar-h,
+.system-shell .system-mobile-nav {
+  --card-bg: 255 255 255;
+  --card-alt: 246 248 250;
+  --text-primary: 29 41 53;
+  --text-secondary: 76 91 105;
+  --text-tertiary: 92 105 118;
+  --hover-bg: 237 242 246;
+  --border-color: 205 211 218;
+  --border-strong: 168 182 196;
+  --nav-accent: #194d94;
+  --nav-accent-bg: #e8f1ff;
+  --nav-accent-hover: #dce8f7;
+  --nav-accent-border: #86ace9;
+  --nav-focus: #235ac6;
+  background: #ffffff;
+  color: #1d2935;
+  border-color: #cdd3da;
+  box-shadow: none;
+}
+.dark .system-shell .entry-nav.nav-sidebar,
+.dark .system-shell .entry-nav.nav-sidebar-h,
+.dark .system-shell .system-mobile-nav {
+  --card-bg: 28 39 52;
+  --card-alt: 36 49 64;
+  --text-primary: 234 240 246;
+  --text-secondary: 191 203 216;
+  --text-tertiary: 173 188 203;
+  --hover-bg: 43 58 76;
+  --border-color: 66 83 101;
+  --border-strong: 85 104 125;
+  --nav-accent: #b9d5f5;
+  --nav-accent-bg: #2b4158;
+  --nav-accent-hover: #334d66;
+  --nav-accent-border: #557393;
+  --nav-focus: #a4c4ff;
+  background: #1c2734;
+  color: #eaf0f6;
+  border-color: #425365;
+}
+.system-shell .entry-nav__expanded {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px 16px;
+}
+.system-shell .entry-nav__row { width: 100%; gap: 12px; }
+.system-shell .entry-nav__compact { min-height: 56px; }
+.system-shell .entry-nav__brand img {
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  box-shadow: none;
+}
+.system-shell .entry-nav__brand > div { max-width: 11rem; }
+.system-shell .entry-nav__brand span { font-size: 15px; letter-spacing: -.015em; }
+.system-shell .entry-nav__avatar {
+  background: var(--nav-accent-bg);
+  color: var(--nav-accent);
+  box-shadow: none;
+}
+.system-shell .entry-nav__cta,
+.system-shell .entry-nav .nav-cta-btn {
+  flex-shrink: 0;
+  background: var(--nav-accent-bg);
+  border: 1px solid var(--nav-accent-border);
+  border-radius: 5px;
+  color: var(--nav-accent);
+  box-shadow: none;
+  font-weight: 650;
+}
+.system-shell .entry-nav__cta:hover,
+.system-shell .entry-nav .nav-cta-btn:hover { background: var(--nav-accent-hover); }
+.system-shell .entry-nav__track [data-nav-item] {
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 9px 10px;
+}
+.system-shell .entry-nav__track [data-nav-group-start] {
+  border-left: 1px solid rgb(var(--border-color));
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  margin-left: 8px;
+  padding-left: 16px;
+}
+.system-shell .entry-nav [data-nav-overflow] { font-size: 14px; border-radius: 4px; }
+.system-shell .entry-nav [data-nav-overflow][aria-expanded='true'] {
+  background: #edf2f6;
+  color: #1d2935;
+}
+.dark .system-shell .entry-nav [data-nav-overflow][aria-expanded='true'] {
+  background: #2b3a4c;
+  color: #eaf0f6;
+}
+.system-shell :is(.entry-nav, .system-mobile-nav) [aria-current='page'],
+.system-shell .entry-nav__position[aria-pressed='true'],
+.system-shell .system-mobile-nav nav > button[aria-expanded='true'] {
+  background: var(--nav-accent-bg);
+  color: var(--nav-accent);
+  font-weight: 650;
+}
+.system-shell .entry-nav :is(.entry-nav__cta, .nav-cta-btn)[aria-current='page'] {
+  background: var(--nav-accent-hover);
+  border-color: var(--nav-accent);
+}
+.system-shell :is(.entry-nav, .system-mobile-nav) [aria-current='page'] {
+  box-shadow: inset 0 0 0 1px var(--nav-accent-border);
+}
+.system-shell :is(.entry-nav, .system-mobile-nav) [aria-current='page']:hover {
+  background: var(--nav-accent-bg);
+  color: var(--nav-accent);
+}
+.system-shell .entry-nav .nav-item-active::before {
+  background: var(--nav-accent);
+  box-shadow: none;
+}
+.system-shell .entry-nav .nav-item-active > svg { color: currentColor; }
+.system-shell .entry-nav .nav-cta-btn::after { box-shadow: none; }
+.system-shell .entry-nav [role='menu'] {
+  min-width: 224px;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.system-shell .entry-nav [role='menu'] > div > div { font-size: 12px; }
+.system-shell .entry-nav [role='menu'] a { font-size: 14px; }
+.system-shell .entry-nav .nav-item > span.text-xs { font-size: 14px; }
+.system-shell .entry-nav nav button > span:first-child { font-size: 12px; }
+.system-shell .entry-nav__controls button { border-radius: 4px; }
+.system-shell :is(.entry-nav, .system-mobile-nav) :is(a, button):focus-visible {
+  outline: 2px solid var(--nav-focus);
+  outline-offset: -2px;
+}
+.system-shell .entry-nav :is(a, button) { transition-property: background-color, color, border-color; }
+
+.system-shell .nav-logout:hover,
+.system-shell .system-mobile-nav .nav-logout { color: #b42332; }
+.dark .system-shell .nav-logout:hover,
+.dark .system-shell .system-mobile-nav .nav-logout { color: #fda4af; }
+
+/* The customer tabs are a continuation of the worksheet. Each tab is a rounded-top card; selection is a solid fill (see 订单标签・纯色方案 below);
+   existing business state colours stay in the second-line label. */
+.entry-shell .entry-tabbar {
+  background: var(--entry-shell-bar) !important;
+  border-bottom: 1px solid var(--entry-shell-border);
+  padding-top: 0;
+  padding-inline: 14px;
+  gap: 12px;
+  --tabbar-bg: var(--entry-shell-bar);
+  /* 48px（TOUCH_MIN）+ 最後のタブとの間合い 6px。余白もこの値から引く */
+  --new-tab-slot: 54px;
+}
+.entry-shell .entry-tabbar__tabs { column-gap: 5px; }
+.entry-shell .entry-tab {
+  /* 一画面の契約: 帯の高さは変えない。上に出す浅灰の分は標籤の高さから引く */
+  height: calc(var(--entry-tab-height, 56px) - var(--entry-tab-top-gap));
+  margin-bottom: 0;
+  border-radius: var(--entry-tab-radius) var(--entry-tab-radius) 0 0;
+  background: var(--entry-shell-tab) !important;
+  color: var(--entry-shell-ink);
+  box-shadow: none;
+  transition-property: background-color, color;
+}
+.entry-shell .entry-tab[data-tab-done] {
+  background: var(--entry-shell-finished) !important;
+  color: var(--entry-shell-muted);
+}
+.entry-shell .entry-tab:hover { background: var(--entry-shell-hover) !important; }
+.entry-shell .entry-tab.accent-red {
+  background: #fff0f0 !important;
+  color: #a51d2d;
+}
+.dark .entry-shell .entry-tab.accent-red { background: #412b35 !important; color: #ffbcc5; }
+/* 订单标签・纯色方案（大王 2026-10-02 批准・10-03 定为订单系统的视觉基准・10-06 确认「白字加粗加大」）。
+   选中的标签整块实底：买取 #0071e3／销售 #FF7900、白字、无渐变、无透明叠色、无呼吸动画、无下线。深浅色同值。
+   对比度（白字）: 买取 3.98:1・销售 2.63:1 —— 都不到普通文字的 4.5:1。大王已知情并接受，用加粗＋加大补；
+   要改色值只改下面两个变量，先问大王。交易条（取引区分・支払方法）的色不在此处，保持 #555 的原样。
+   状态色（TabBar.tsx STATE_COLORS）一个值都不改；选中时底色已被取引区分占用，状态只能用「白」来表达。 */
+.entry-shell {
+  --tab-solid-purchase: #0071e3;
+  --tab-solid-sale: #FF7900;
+  --tab-solid-ink: #ffffff;
+  /* 未选中标签里「買取／販売」札的描边色（白底上 ≥3.98／4.98:1）。深色底用亮色 */
+  --tab-badge-purchase: #0071e3;
+  --tab-badge-sale: #B35500;
+  /* 选中时札是白底，字用深橙（白底上 4.98:1；#FF7900 本色在白底上只有 2.63:1），两种主题都一样 */
+  --tab-badge-sale-on-white: #B35500;
+  --tab-solid: var(--tab-solid-purchase);
+  --tab-badge: var(--tab-badge-purchase);
+}
+.dark .entry-shell {
+  --tab-badge-purchase: #2997ff;
+  --tab-badge-sale: #fb923c;
+}
+.entry-shell .entry-tab[data-tab-slip-type='SALE'] { --tab-solid: var(--tab-solid-sale); --tab-badge: var(--tab-badge-sale); }
+/* 选中＝整块实底（含「記入済・印刷済」的已完成标签：它就是当前这张）。错误红底的标签保持红（错误优先）。hover 不改变选中实底 */
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red),
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red):hover {
+  background: var(--tab-solid) !important;
+  color: var(--tab-solid-ink);
+}
+/* index.css 的 .chrome-tab-active::after（白色 2px 线）与旧的 3px 下线都不要 */
+.entry-shell .entry-tab.chrome-tab-active::after,
+.entry-shell .entry-tab.chrome-tab-active::before { content: none; display: none; }
+/* 选中标签里的文字：白、加粗、加大（补白字在实底上的低对比度） */
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red) .entry-tab__select { color: var(--tab-solid-ink); font-weight: 700; }
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red) .entry-tab__plate { color: var(--tab-solid-ink); font-size: 18px; font-weight: 800; }
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red) .entry-tab__customer { color: var(--tab-solid-ink); font-size: 16px; font-weight: 700; }
+/* 選んだ販売タブ（実底の橙）の「計上済」: 緑字のままだと 1.9:1。order-tabs.css の .order-current と同じく白へ（同形の CSS 掃除・10-10） */
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red) .sale-accounting-badge { color: var(--tab-solid-ink) !important; }
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red) .entry-tab__status { color: var(--tab-solid-ink) !important; font-size: 13px; font-weight: 700; }
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red) .entry-tab__close,
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red) .entry-tab__counter-device { color: var(--tab-solid-ink) !important; }
+/* 🔴 選んだ実底のタブの「×」: 白字なのに hover の地（surface-hover＝白に近い灰）が乗り、×が消えて白い四角だけになっていた（大王 10-11 截图）。
+   実底の上では白を薄く重ねた地にして、×は白のまま見せる。押下は一段濃く。焦点の輪も実底の上では白 */
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red) .entry-tab__close:hover { background-color: rgb(255 255 255 / 22%) !important; }
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red) .entry-tab__close:active { background-color: rgb(255 255 255 / 34%) !important; }
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red) .entry-tab__close:focus-visible { outline-color: #ffffff; }
+/* 要动作的状态（未保存＝橙・作废＝红）: 选中时白底小胶囊＋状态色字（橙字落在橙底上会看不见）。胶囊内用浅色版的状态色，深色主题也一样 */
+.entry-shell .entry-tab[data-tab-state='modified'].chrome-tab-active:not(.accent-red) .entry-tab__status,
+.entry-shell .entry-tab[data-tab-state='void'].chrome-tab-active:not(.accent-red) .entry-tab__status {
+  background: #ffffff !important; border-radius: 5px; padding: 1px 7px;
+}
+.entry-shell .entry-tab[data-tab-state='modified'].chrome-tab-active:not(.accent-red) .entry-tab__status { color: #c2410c !important; }
+.entry-shell .entry-tab[data-tab-state='void'].chrome-tab-active:not(.accent-red) .entry-tab__status { color: #b91c1c !important; }
+/* iPad 署名到着の印: 选中时白底绿字 */
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red) .entry-tab__counter-signed {
+  background: #ffffff; color: #047857 !important; border-radius: 5px; padding: 1px 6px;
+}
+/* 标签里的「買取／販売」札: 选中＝白底本色字；未选中＝透明底本色描边（札の見た目の本体は order-tabs.css） */
+.entry-shell .entry-tab .slip-type-badge[data-slip-type] {
+  background: transparent !important; color: var(--tab-badge) !important; border: 1.5px solid var(--tab-badge) !important;
+  font-weight: 700;
+}
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red) .slip-type-badge[data-slip-type] {
+  background: #ffffff !important; border-color: #ffffff !important; color: var(--tab-solid-purchase) !important;
+}
+.entry-shell .entry-tab[data-tab-slip-type='SALE'].chrome-tab-active:not(.accent-red) .slip-type-badge[data-slip-type] {
+  color: var(--tab-badge-sale-on-white) !important;
+}
+/* つまみは行の**外**（境界線に跨る）に置く。行の中に置くとタブの押下面の下 10px を
+   横取りし、タブを押したつもりが掴みになる（2026-09-16 実測で確認）。 */
+.entry-shell .entry-tabbar { z-index: 1; }
+/* 🔴 帯の中から下へ開く面板（現金補充・本日出納帳・空タブの一覧）は、帯の z-index:1 の重ね順に閉じ込められ、
+   下の開単区の顧客名ふりがな（z-20）が面板の上に透けて出た（大王 2026-10-12 截图）。開いている間だけ帯ごと上へ上げる */
+.entry-shell .entry-tabbar:has([role="dialog"], [role="menu"], [role="listbox"]) { z-index: 45; }
+.entry-shell .entry-tab__state-line { display: none; }
+.entry-shell .entry-tab__select {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px 4px 5px 14px;
+  border-radius: var(--entry-tab-radius) 0 0 0;
+}
+.entry-shell .entry-tab__title {
+  width: 100%;
+  flex: 0 1 auto;
+  gap: 9px;
+  line-height: 19px;
+  letter-spacing: -.015em;
+}
+.entry-shell .entry-tab__plate {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font-family: inherit;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.entry-shell .entry-tab__plate svg { display: none; }
+.entry-shell .entry-tab__customer { font-size: 15px; }
+/*
+ * 名前が無いときの車牌の詳細（大王 2026-10-24）。名前の位置に、名前より一段淡く出す。
+ * 狭いときは地名から省く: DOM は［分類・かな］［地名］の順、row-reverse で右から詰めるので見た目は「湘南 432 せ」。
+ * 1 行の高さで切ってあるので、入らない地名は 2 行目へ折り返して見えなくなる（幅を測る JS を持たない）。
+ * 分類・かなだけでも入らなければ … で切る。
+ */
+.entry-shell .entry-tab__plate-detail {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: .3em;
+  min-width: 0;
+  height: 19px;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 19px;
+  color: rgb(var(--text-secondary));
+}
+.entry-shell .entry-tab__plate-detail > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 選択中の実底: 橙（販売）は白 100%（2.63:1 がこの地色で取れる上限）、青（買取）は白 80% */
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red) .entry-tab__plate-detail { color: rgb(255 255 255 / 80%); font-size: 16px; }
+.entry-shell .entry-tab[data-tab-slip-type='SALE'].chrome-tab-active:not(.accent-red) .entry-tab__plate-detail { color: #ffffff; }
+.entry-shell .entry-tab__sale { color: #9a3412; }
+.dark .entry-shell .entry-tab__sale { color: #fdba74; }
+.entry-shell .entry-tab__status {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none !important;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 500;
+}
+.entry-shell .entry-tab__status .animate-pulse { animation: none; }
+.entry-shell .entry-tab__close { margin-right: 5px; color: var(--entry-shell-muted); }
+.entry-shell .entry-tab__divider { display: none; }
+.entry-shell .entry-tabbar__actions { align-self: center; padding-bottom: 0; gap: 2px; }
+.entry-shell .entry-tabbar__action {
+  height: 36px;
+  padding-inline: 9px;
+  font-size: 14px;
+  border-radius: 4px;
+  white-space: nowrap;
+  color: var(--entry-shell-ink);
+}
+/* 「＋」は細い線の #0071e3、hover で rgba(0,0,0,.07) の角丸 8（大王 2026-10-24 屏 A） */
+.entry-shell .entry-tabbar__new-tab {
+  height: calc(var(--entry-tab-height, 56px) - var(--entry-tab-top-gap));
+  color: #0071e3;
+}
+.entry-shell .entry-tabbar__new-tab:hover { color: #0071e3; }
+.entry-shell .entry-tabbar__new-tab:hover .entry-tabbar__new-tab__dot { background: rgba(0, 0, 0, .07); }
+.dark .entry-shell .entry-tabbar__new-tab, .dark .entry-shell .entry-tabbar__new-tab:hover { color: var(--entry-shell-blue); }
+.dark .entry-shell .entry-tabbar__new-tab:hover .entry-tabbar__new-tab__dot { background: rgba(255, 255, 255, .1); }
+/* 畳んだ空白の札（大王 2026-10-25「太丑」: 黒い太い破線をやめ、薄い灰の地の丸札に） */
+.entry-tabbar__blank-pill { border: 1px solid rgba(0, 0, 0, .08); background: rgba(0, 0, 0, .045); color: #424245; }
+.entry-tabbar__blank-pill:hover, .entry-tabbar__blank-pill[aria-expanded='true'] { background: rgba(0, 0, 0, .08); }
+.dark .entry-tabbar__blank-pill { border-color: rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .06); color: rgb(var(--text-secondary)); }
+.dark .entry-tabbar__blank-pill:hover, .dark .entry-tabbar__blank-pill[aria-expanded='true'] { background: rgba(255, 255, 255, .12); }
+.entry-shell .entry-tabbar__page { color: var(--entry-shell-muted); border-color: var(--entry-shell-border); }
+.entry-shell .entry-tabbar__page:hover { color: var(--entry-shell-ink); }
+.entry-shell .entry-tabbar__page:active { background: var(--entry-shell-hover); }
+.entry-shell .entry-tabbar--mobile { padding-block: 6px; gap: 4px; }
+@media (min-width: 768px) and (max-width: 1100px) {
+  .system-shell .entry-nav__row { gap: 8px; }
+  .entry-shell .entry-tabbar { padding-inline: 8px; gap: 8px; }
+  .entry-shell .entry-tabbar__action { padding-inline: 7px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-shell,
+  .system-shell .entry-nav, .system-shell .entry-nav *,
+  .entry-shell .entry-tabbar, .entry-shell .entry-tabbar * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 外場から来たタブの印（大王 2026-10-12・D 草稿 field-tab-marker-v1）。
+   左端に 7px の満高の黄色い縦帯＋右に 1px の暗い縁。底色（買取青／販売橙）・状態下線・幅は変えない。
+   外場色 #FFD60A は外場の印にしか使わない。 */
+.entry-shell .entry-tab[data-field-tab]::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 7px;
+  background: #ffd60a;
+  box-shadow: inset -1px 0 0 rgba(0, 0, 0, .18);
+  pointer-events: none;
+}
+.entry-shell .entry-tab[data-field-tab] .entry-tab__select { padding-left: 18px; }
+.field-tab-chip { background: #ffd60a; color: #1d1d1f; }
+/* PC から外場へ回した伝票の「⇢外場」札（D 草稿 Q9BCWm 案 1）: 「買取」札と同じ席・同じ框・同じ字の大きさ。
+   未選択＝透明底に本色の框、選択中＝白底本色字（「買取」札と同じ規則・唯一の蓝 #0071e3）。 */
+.field-handover-chip {
+  display: inline-flex; align-items: center; flex-shrink: 0; gap: 1px; white-space: nowrap;
+  border: 1.5px solid var(--tab-badge, #0071e3); border-radius: 4px; background: transparent;
+  color: var(--tab-badge, #0071e3); padding: 2px 6px 2px 3px; font-size: 14px; font-weight: 700; line-height: 1.25;
+}
+.field-handover-chip__icon { width: 13px; height: 13px; flex-shrink: 0; }
+.entry-shell .entry-tab.chrome-tab-active:not(.accent-red) .field-handover-chip {
+  background: #ffffff; border-color: #ffffff; color: var(--tab-solid-purchase, #0071e3);
+}
+.entry-shell .entry-tab[aria-selected="true"] .field-tab-chip,
+.entry-shell .entry-tab.chrome-tab-active .field-tab-chip { box-shadow: 0 0 0 1.5px #fff; }
+/* 外場の呼び番号の赤丸（D 草稿 UF5xw3・components/FieldCallNo.tsx）。2〜3 桁は min-width + padding で錠剤形に伸びる */
+.field-call-no {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  height: 18px; min-width: 18px; padding: 0 4px; border-radius: 9px;
+  background: #d70015; color: #fff; font-size: 11.5px; font-weight: 800; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.field-tab-chip--numbered { padding-right: 2px; gap: 3px; }
+.field-tab-chip .field-call-no { height: 15px; min-width: 15px; padding: 0 3px; border-radius: 8px; font-size: 10.5px; }
+.field-band-chip { padding-right: 2px; }
+.field-band-chip .field-call-no { height: 16px; min-width: 16px; border-radius: 8px; font-size: 11px; }
+.field-call-no--lg { height: 20px; min-width: 20px; padding: 0 5px; border-radius: 10px; font-size: 12.5px; }
+/* タブが 240px 未満: 「外場」の字と絵を畳んで赤丸だけ残す（番号の無い札は畳まない） */
+.entry-shell .entry-tab[data-field-tab] { container-type: inline-size; }
+@container (max-width: 239px) {
+  .field-tab-chip--numbered .field-tab-chip__word,
+  .field-tab-chip--numbered .field-tab-chip__icon { display: none; }
+  .field-tab-chip--numbered { padding: 0 2px; }
+}
+
+/* 外場と同時に触る明細（D 草稿 v5 ⑧・判断は utils/fieldLiveRows.ts）
+   入力中＝その行だけ灰色＋紫の札「● 外場が入力中」。変更＝その欄を 2.4 秒黄色く光らせて「外場が変更」を添える。 */
+/* 格子の入力欄は自前の地色を持つので、行の灰色・黄色が欄に隠れて見えない（1920 幅の実画面で確認）→ 欄の地を透かす */
+tr[data-field-busy] > td { background: #e5e5ea; }
+/* 札・行頭の線は灰（10-08「全系統で青は #0071e3 だけ」—— 紫は使わない。D 10-18 大王点頭） */
+tr[data-field-busy] > td:first-child { box-shadow: inset 4px 0 0 #636366; }
+tr[data-field-busy] input { color: #8e8e93 !important; background: transparent !important; }
+.dark tr[data-field-busy] > td { background: #3a3a3c; }
+.dark tr[data-field-busy] input { color: #a1a1a6 !important; }
+.field-busy-badge { background: #d1d1d6; color: #1d1d1f; border: 1px solid #8e8e93; cursor: pointer; }
+.dark .field-busy-badge { background: #48484a; color: #f5f5f7; border-color: #8e8e93; }
+.dark tr[data-field-busy] > td:first-child { box-shadow: inset 4px 0 0 #aeaeb2; }
+.field-busy-dot { width: 8px; height: 8px; border-radius: 50%; display: block; background: currentColor; animation: field-busy-blink 1s steps(1) infinite; }
+@keyframes field-busy-blink { 50% { opacity: 0; } }
+td[data-field-changed] { position: relative; animation: field-cell-changed 2.4s ease-out 1 both; }
+td[data-field-changed] input { background: transparent !important; }
+td[data-field-changed]::after { content: attr(data-field-changed); position: absolute; left: 6px; bottom: 1px; font-size: 13px; font-weight: 800; line-height: 1; color: #b25000; pointer-events: none; }
+.dark td[data-field-changed]::after { color: #ffb340; }
+@keyframes field-cell-changed { 0%, 70% { background: #fff6c2; } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { td[data-field-changed] { animation: none; background: #fff6c2; } .field-busy-dot { animation: none; } }
+@media (prefers-reduced-motion: no-preference) { .dark td[data-field-changed] { animation-name: field-cell-changed-dark; } }
+@keyframes field-cell-changed-dark { 0%, 70% { background: rgba(255, 214, 10, .22); } 100% { background: transparent; } }
+/* 外場で削除された標签（管理者の強制削除・外場の削除）: 底色を灰にして「もう生きていない」と分かる。入力した内容は残る */
+.entry-shell .entry-tab[data-field-discarded] { background: var(--entry-shell-finished) !important; color: var(--entry-shell-muted); }
+
+/* 「⏸ 第2回待ち」（V179・大王 2026-10-24・D 草稿 v1）: 状態札と同じ場所・同じ高さで黄色の札。
+   選ばれていない待ちの標签は黄色の斜線（遠目に「まだ終わっていない客」と分かる）。幅も位置も動かさない（裁定 111） */
+.entry-tab__wait { background: #fff4c2; color: #6b4e00; border: 1px solid #d9a400; }
+.dark .entry-tab__wait { background: #4a3b00; color: #ffe08a; border-color: #b38600; }
+.entry-shell .entry-tab[data-tab-waiting]:not(.chrome-tab-active) {
+  background-color: #fff8dc !important;
+}
+.dark .entry-shell .entry-tab[data-tab-waiting]:not(.chrome-tab-active) {
+  background-color: #3a3000 !important;
+}
+/* 前の回に入れた行: 左に黄色の線と「1回目」の札（行の高さ・列の幅は変えない＝浮かせる） */
+.entry-row--earlier-round > td:first-child { box-shadow: inset 3px 0 0 #e0a800; }
+.entry-row__round-tag {
+  position: absolute; left: 2px; top: 1px; z-index: 1; pointer-events: none;
+  font-size: 10px; line-height: 1; font-weight: 700; padding: 1px 3px; border-radius: 3px; white-space: nowrap; text-align: center;
+  background: #fff4c2; color: #6b4e00; border: 1px solid #d9a400;
+}
+/* 2 段目: 前の回は待ちにした時刻、今の回は「この回」（大王 2026-12-05 草稿 v1）。空なら高さを取らない */
+.entry-row__round-tag > small { display: block; font-size: 9px; font-weight: 500; margin-top: 1px; }
+.entry-row__round-tag > small:empty { display: none; }
+.dark .entry-row__round-tag { background: #4a3b00; color: #ffe08a; border-color: #b38600; }
+/* 今の回の行: 蓝框（唯一の蓝 #0071e3・地は塗らない） */
+.entry-row__round-tag--now { background: #ffffff; color: #0071e3; border-color: #0071e3; }
+.dark .entry-row__round-tag--now { background: transparent; color: #6cb4ff; border-color: #6cb4ff; }
+
+/* 🔴 iPad の客の様子の角標（OCR iPad 流程改版 第②便）: iPad の印の右上へ 8px で重ねる＝タブの幅は変えない（裁定 111）。
+   赤＝四角（出たとき 2 秒だけ点滅）・橙＝丸・緑＝チェック。白の縁で選んだ実底（青）の上でも見分けられる */
+.entry-shell .entry-tab__counter-badge {
+  position: absolute; top: -3px; right: -4px; width: 8px; height: 8px;
+  box-shadow: 0 0 0 1.5px #ffffff; pointer-events: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 7px; line-height: 1; font-weight: 800; color: #ffffff;
+}
+.entry-shell .entry-tab__counter-badge--red { background: #d70015; border-radius: 1px; animation: entry-tab-badge-blink 0.5s steps(2, jump-none) 4; }
+.entry-shell .entry-tab__counter-badge--orange { background: #c93400; border-radius: 9999px; }
+.entry-shell .entry-tab__counter-badge--green { background: #248a3d; border-radius: 9999px; }
+@keyframes entry-tab-badge-blink { from { opacity: 1; } to { opacity: 0.15; } }
+@media (prefers-reduced-motion: reduce) { .entry-shell .entry-tab__counter-badge--red { animation: none; } }

@@ -1,0 +1,265 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   新しい配置の右栏・結算区（D 稿 9iSXHsUDSgJD2oqnoauFCe・大王 11-19「方案一」＋「甲」）。部品は components/slip/RailCheckout.tsx・RailSlipWeighing.tsx。
+   🔴 111: 5 段は高さを決めて置く（状態行 36・金額卡 262 以上・提示 24・主の釦 68・道具 54・間 10・内 14 ＝ 514）。器が高いぶんは金額卡の大きい数の帯が吸う。状態で高さを変えない（字と色だけ）。
+   柱の器が低い画面だけ、末尾の data-rail-tier の段で詰める（器の高さで決まる・状態では変わらない）。
+   書体は index.css の --font-sans（<html lang> で中文/日本語/英文に切り替わる）。和文書体を直書きすると中文画面が日本の字形になり、
+   Yu Gothic UI は太字が無く Windows で擬似太字になって数字が滲んだ（大王 2026-12-05「先把日文字体那个问题修了」）。
+   色は苹果式（唯一の青 #0071e3）。状態は字でも言う（色だけに頼らない）。旧い配置（底部条）はこの文件が届かないので変わらない。
+   ─────────────────────────────────────────────────────────────────────────── */
+.rail-co {
+  --rc-card: #fff; --rc-line: #d2d2d7; --rc-fg: #1d1d1f; --rc-fg2: #48484a; --rc-mut: #6e6e73; --rc-dim: #707075; --rc-faint: #76767b;
+  --rc-blue: #0071e3; --rc-blue-ink: #0058b0; --rc-ok: #1a7f37; --rc-orange: #c2410c; --rc-red-ink: #b3261e;
+  position: relative; display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; gap: 10px; padding: 14px;
+  border: 1px solid var(--rc-line); border-radius: 16px; background: var(--rc-card); color: var(--rc-fg);
+  font-family: var(--font-sans);
+}
+.dark .rail-co {
+  --rc-card: #1c1c1e; --rc-line: #3a3a3c; --rc-fg: #f5f5f7; --rc-fg2: #d1d1d6; --rc-mut: #a1a1a6; --rc-dim: #8e8e93; --rc-faint: #85858a;
+  --rc-blue: #0a84ff; --rc-blue-ink: #64b0ff; --rc-ok: #30d158; --rc-orange: #ff9f5a; --rc-red-ink: #ff6961;
+}
+
+/* ① 状態行: 区分・支払方法・状態・右端の席（客名と車番は左の名片に在るので書かない）。縮むのは状態の札だけ */
+.rail-co__status { display: flex; flex: 0 0 36px; height: 36px; align-items: center; gap: 6px; min-width: 0; }
+.rail-co__kind { flex: 0 0 auto; padding: 3px 9px; border-radius: 7px; background: #1a7f37; color: #fff; font-size: 13px; font-weight: 800; }
+.rail-co__kind[data-kind='sale'] { background: #c75c00; }
+.rail-co__state { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 9px; border-radius: 99px; font-size: 14px; font-weight: 800; background: #f2f2f5; color: #48484a; }
+:lang(en) .rail-co__state { font-size: 13px; }
+.rail-co__state:is([data-tone='ready'], [data-tone='saved']) { background: #e8f1fc; color: #0058b0; }
+.rail-co__state[data-tone='todo'] { background: #fbf1e1; color: #8a4d00; }
+.rail-co__state[data-tone='done'] { background: #e9f6ed; color: #1a7f37; }
+.rail-co__state[data-tone='void'] { background: #ececf0; color: #6e6e73; text-decoration: line-through; }
+.dark .rail-co__state { background: #2c2c2e; color: #d1d1d6; }
+.dark .rail-co__state:is([data-tone='ready'], [data-tone='saved']) { background: #0f2540; color: #64b0ff; }
+.dark .rail-co__state[data-tone='todo'] { background: #3a2a10; color: #ffb340; }
+.dark .rail-co__state[data-tone='done'] { background: #12301b; color: #30d158; }
+.dark .rail-co__state[data-tone='void'] { background: #2c2c2e; color: #8e8e93; }
+.rail-co__pay { flex: 0 0 auto; white-space: nowrap; font-size: 13.5px; font-weight: 700; color: var(--rc-fg2); }
+/* 右端の席（大王 2026-11-25「放状态行最右边」）: 編集に戻す／署名なしで強制印刷。無い状態でも席の箱は在る（111） */
+.rail-co__action { position: relative; display: flex; flex: 0 0 auto; height: 32px; margin-left: auto; align-items: stretch; }
+.rail-co__action > [data-force-print] { height: 100%; }
+.rail-co__action-edit, .rail-co__force {
+  height: 100%; padding: 0 11px; border: 1px solid #c7c7cc; border-radius: 9px; background: var(--rc-card); color: var(--rc-fg);
+  font: inherit; font-size: 14px; line-height: 1; font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.rail-co__action-edit:hover { background: #f5f5f7; }
+.dark .rail-co__action-edit { border-color: #48484a; }
+.dark .rail-co__action-edit:hover { background: #2c2c2e; }
+.rail-co__force { padding: 0 9px; border: 2px solid #d70015; color: #d70015; font-weight: 800; }
+.rail-co__force:hover { background: #fff1f0; }
+.dark .rail-co__force { border-color: #ff6961; color: #ff6961; }
+.dark .rail-co__force:hover { background: #3a1515; }
+.rail-co__force:disabled { border-color: #c7ccd1; background: var(--rc-card); color: #a3aab2; cursor: not-allowed; }
+.dark .rail-co__force:disabled { border-color: #48484a; background: var(--rc-card); color: #8e8e93; }
+:lang(en) .rail-co__force { padding: 0 7px; font-size: 13px; }
+.rail-co__action-edit:focus-visible, .rail-co__force:focus-visible { outline: 2px solid #0071e3; outline-offset: 1px; }
+
+/* ② 金額卡: 大きい数は 1 つだけ（買取＝お渡しする現金 182・販売＝伝票合計 152）。下は常に 4 行の表 */
+.rail-co__money {
+  --m-bg: #f7f7f9; --m-border: #d2d2d7; --m-ink: var(--rc-fg); --m-label: var(--rc-fg);
+  display: flex; flex-direction: column; flex: 1 0 262px; padding: 12px 16px 10px; overflow: hidden;
+  border: 2px solid var(--m-border); border-radius: 14px; background: var(--m-bg);
+}
+.rail-co__money[data-tone='pay'] { --m-bg: #eef8f1; --m-border: #1a7f37; --m-ink: #0b5a24; --m-label: #0b5a24; }
+.rail-co__money:is([data-tone='collect'], [data-tone='over']) { --m-bg: #fdf0ef; --m-border: #c8343a; --m-ink: #b3261e; --m-label: #b3261e; }
+.rail-co__money[data-tone='sale'] { --m-bg: #fff8f0; --m-border: #e0a060; --m-label: #8a4d00; }
+.rail-co__money[data-tone='done'] { --m-bg: #fff; --m-ink: #48484a; --m-label: #48484a; }
+.rail-co__money[data-tone='void'] { --m-bg: #f2f2f5; --m-ink: #aeaeb2; }
+.rail-co__money[data-tone='empty'] { --m-ink: #c7c7cc; }
+.dark .rail-co__money { --m-bg: #232326; --m-border: #3a3a3c; }
+.dark .rail-co__money[data-tone='pay'] { --m-bg: #12301b; --m-border: #30d158; --m-ink: #7ee2a0; --m-label: #7ee2a0; }
+.dark .rail-co__money:is([data-tone='collect'], [data-tone='over']) { --m-bg: #3a1515; --m-border: #ff6961; --m-ink: #ff8a84; --m-label: #ff8a84; }
+.dark .rail-co__money[data-tone='sale'] { --m-bg: #33240f; --m-border: #b8782f; --m-label: #ffc98f; }
+.dark .rail-co__money[data-tone='done'] { --m-bg: #1c1c1e; --m-ink: #d1d1d6; --m-label: #d1d1d6; }
+.dark .rail-co__money[data-tone='void'] { --m-bg: #2c2c2e; --m-ink: #636366; }
+.dark .rail-co__money[data-tone='empty'] { --m-ink: #48484a; }
+
+.rail-co__money-label {
+  display: flex; flex: 0 0 24px; height: 24px; align-items: center; justify-content: space-between; gap: 8px; min-width: 0;
+  white-space: nowrap; font-size: 16px; font-weight: 800; color: var(--m-label);
+}
+.rail-co__money-label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rail-co__money-label em { flex: 0 0 auto; font-style: normal; font-size: 12.5px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: rgba(0, 0, 0, .06); color: #48484a; }
+.rail-co__money[data-tone='done'] .rail-co__money-label em { background: #e9f6ed; color: #1a7f37; }
+.dark .rail-co__money-label em { background: rgba(255, 255, 255, .1); color: #d1d1d6; }
+.dark .rail-co__money[data-tone='done'] .rail-co__money-label em { background: #12301b; color: #30d158; }
+
+/* 大きい数: 字数で 84／84／76／54px（≤6／7／8／≥9 字・data-tier の値は字数の段の名で px ではない）。Inter Tight は細身なので
+   旧書体の 72／62／56／50 より一回り大きく置ける（大王 2026-12-05「小气」・幅 352px に ¥99,999,999 まで収まる）。帯は器の余りを吸うが字の大きさは変えない・金額は切らない */
+.rail-co__big {
+  display: flex; flex: 1 0 84px; align-items: center; justify-content: flex-end; white-space: nowrap;
+  font-family: "Amount Digits", var(--font-sans);  /* 書体の定義は styles/index.css（底部条と共用） */
+  font-size: 84px; line-height: 1; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--m-ink);
+}
+.rail-co__big[data-tier='62'] { font-size: 84px; }
+.rail-co__big[data-tier='56'] { font-size: 76px; }
+.rail-co__big[data-tier='50'] { font-size: 54px; }
+.rail-co__money[data-tone='void'] .rail-co__big { text-decoration: line-through; text-decoration-thickness: 4px; }
+.rail-co__big--text { font-family: var(--font-sans); font-size: 34px; font-weight: 800; letter-spacing: 0; color: var(--rc-dim); }
+.rail-co__big--text[data-over] { flex-direction: column; align-items: flex-end; justify-content: center; gap: 4px; font-size: 22px; color: var(--m-ink); white-space: normal; text-align: right; }
+.rail-co__big--text small { font-size: 13px; font-weight: 600; }
+
+.rail-co__rows { width: 100%; margin-top: auto; border-collapse: collapse; border-top: 1px solid rgba(0, 0, 0, .1); font-size: 14px; font-variant-numeric: tabular-nums; table-layout: fixed; }
+.dark .rail-co__rows { border-top-color: rgba(255, 255, 255, .12); }
+.rail-co__rows td { height: 30px; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid rgba(0, 0, 0, .06); }
+.dark .rail-co__rows td { border-bottom-color: rgba(255, 255, 255, .06); }
+.rail-co__rows tr:last-child td { border-bottom: 0; }
+.rail-co__rows td:first-child { width: 46%; font-weight: 600; color: var(--rc-fg2); }
+.rail-co__rows td:last-child { text-align: right; font-weight: 800; color: var(--rc-fg); }
+.rail-co__rows td[data-minus] { color: var(--rc-red-ink); }
+.rail-co__money[data-tone='void'] .rail-co__rows td:last-child { color: var(--rc-dim); }
+.rail-co__rows s { margin-right: 6px; font-weight: 600; color: var(--rc-dim); }
+.rail-co__same { margin-right: 6px; font-size: 12px; font-weight: 700; color: var(--rc-mut); }
+.rail-co__rate {
+  margin-right: 6px; padding: 0 6px; border: 1px solid #9cc3ee; border-radius: 6px; background: transparent;
+  font: inherit; font-size: 12px; font-weight: 700; color: var(--rc-blue-ink); cursor: pointer;
+}
+.rail-co__rate:disabled { border-color: var(--rc-line); color: var(--rc-mut); cursor: default; }
+
+/* ③ 提示: 1 行の席を常に取る（字だけ替わる） */
+.rail-co__hint {
+  display: block; flex: 0 0 24px; height: 24px; line-height: 24px; min-width: 0;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; font-weight: 700; color: var(--rc-fg2);
+}
+.rail-co__hint[data-tone='blue'] { color: var(--rc-blue-ink); }
+.rail-co__hint[data-tone='ok'] { color: var(--rc-ok); }
+.rail-co__hint[data-tone='orange'] { color: var(--rc-orange); }
+.rail-co__hint[data-tone='mut'] { color: var(--rc-dim); font-weight: 600; }
+
+/* ④ 主の釦: 通栏 68px・唯一の青。編集中は今の「保存して印刷 ▾」の塊を差し込み、ここで大きさだけ合わせる */
+.rail-co__main { position: relative; display: flex; flex: 0 0 68px; height: 68px; min-width: 0; }
+.rail-co__main-btn {
+  flex: 1 1 auto; min-width: 0; border: 0; border-radius: 14px; background: var(--rc-blue); color: #fff;
+  font: inherit; font-size: 22px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.rail-co__main-btn:hover { background: #0077ed; }
+.rail-co__main-btn[data-ghost] { background: var(--rc-card); color: var(--rc-blue); box-shadow: inset 0 0 0 2px var(--rc-blue); }
+.rail-co__main-btn:disabled { opacity: .55; cursor: progress; }
+.rail-co__main .entry-form__execute { display: flex; flex: 1 1 auto; min-width: 0; height: 68px; }
+.rail-co__main .entry-form__execute.hidden { display: none; }
+.rail-co__main .entry-form__execute > button:first-child {
+  flex: 1 1 auto; justify-content: center; min-width: 0; height: 68px; padding: 0 12px; border-radius: 14px 0 0 14px;
+  font-size: 22px; font-weight: 800; white-space: nowrap;
+}
+.rail-co__main .entry-form__execute > button:first-child > svg { width: 22px; height: 22px; }
+.rail-co__main .entry-form__execute > button:nth-child(2) { flex: 0 0 58px; height: 68px; padding: 0; border-radius: 0 14px 14px 0; }
+.rail-co__main .entry-form__execute > button:nth-child(2) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.rail-co__main .entry-form__execute > button:nth-child(2) > svg { width: 18px; height: 18px; }
+/* 外場の戻し中に印刷の席へ出る赤い「署名なしで強制印刷 F8」も同じ 68px の席に収める */
+.rail-co__main > :not(.entry-form__execute):not(.rail-co__main-btn) { flex: 1 1 auto; min-width: 0; }
+.rail-co__main > :not(.entry-form__execute):not(.rail-co__main-btn) button { width: 100%; height: 68px; font-size: 18px; }
+
+/* ⑤ 道具: 等幅の 1 列。出ない部品（null）は数に入らない */
+.rail-co__tools { display: grid; flex: 0 0 54px; height: 54px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.rail-co__tools > *, .rail-co__tools > * > button:only-child { min-width: 0; }
+.rail-co__tools > :is(button, a), .rail-co__tools > * > button:first-of-type,
+.rail-co__tool {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 100%; height: 54px; min-width: 0;
+  padding: 0 4px; border: 1px solid var(--rc-line); border-radius: 11px; background: var(--rc-card); color: var(--rc-fg);
+  font: inherit; font-size: 14px; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: none;
+}
+.rail-co__tools > :is(button, a) > svg, .rail-co__tools > * > button:first-of-type > svg { display: none; }
+.rail-co__tools > :is(button, a):not(:disabled):hover, .rail-co__tools > * > button:first-of-type:not(:disabled):hover, .rail-co__tool:hover { background: #f5f5f7; }
+.dark .rail-co__tools > :is(button, a):not(:disabled):hover, .dark .rail-co__tools > * > button:first-of-type:not(:disabled):hover, .dark .rail-co__tool:hover { background: #2c2c2e; }
+.rail-co__tools > :is(button, a):disabled, .rail-co__tools > * > button:first-of-type:disabled { background: #f7f7f9; color: #c7c7cc; border-style: dashed; opacity: 1; }
+.dark .rail-co__tools > :is(button, a):disabled, .dark .rail-co__tools > * > button:first-of-type:disabled { background: #232326; color: #636366; }
+.rail-co__tool > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* 外場へ回す の席は今の底部条では 150px 固定（w-[150px]）。右栏では等幅の 1 列に収める（はみ出して右端が切れていた・11-19 実測） */
+.rail-co__tools > .entry-form__field-handover { width: auto; }
+.rail-co__tools > * > button:first-of-type > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.rail-co__tool > small { font-size: 11.5px; font-weight: 700; color: var(--rc-ok); }
+.rail-co__tool > small[data-zero] { font-weight: 600; color: var(--rc-faint); }
+.rail-co__tools-note {
+  display: flex; grid-column: 1 / -1; align-items: center; justify-content: center; height: 54px;
+  border: 1px dashed var(--rc-line); border-radius: 11px; background: #f7f7f9; color: var(--rc-dim); font-size: 13px; font-weight: 600;
+}
+.dark .rail-co__tools-note { background: #232326; }
+
+/* ── 鎖定した伝票の大秤の格（甲）: 白地の「この伝票の計量」。実時の読み値は出さない ── */
+.rail-weigh {
+  display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 14px 16px; overflow: hidden;
+  border: 1px solid #d2d2d7; border-radius: 16px; background: #fff; color: #1d1d1f;
+  font-family: var(--font-sans);
+}
+.dark .rail-weigh { border-color: #3a3a3c; background: #1c1c1e; color: #f5f5f7; }
+.rail-weigh__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rail-weigh__head b { font-size: 15px; }
+.rail-weigh__head span { padding: 2px 10px; border-radius: 99px; background: #f2f2f5; color: #48484a; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.dark .rail-weigh__head span { background: #2c2c2e; color: #d1d1d6; }
+.rail-weigh__rows { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.rail-weigh__rows td { padding: 3px 0; border-bottom: 1px solid #f0f0f3; }
+.dark .rail-weigh__rows td { border-bottom-color: #2c2c2e; }
+.rail-weigh__rows td:last-child { text-align: right; font-weight: 700; }
+.rail-weigh__net { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 2px solid currentColor; }
+.rail-weigh__net > span { font-size: 14px; font-weight: 700; }
+.rail-weigh__net > b { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 40px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rail-weigh__net i { margin-left: 4px; font-style: normal; font-size: 16px; color: #6e6e73; }
+.rail-weigh__net i.rail-weigh__sep { margin: 0 8px; }
+.dark .rail-weigh__net i { color: #a1a1a6; }
+.rail-weigh__src { margin-top: auto; font-size: 12.5px; line-height: 1.5; color: #6e6e73; }
+.dark .rail-weigh__src { color: #a1a1a6; }
+
+/* 取数が終わった編集中の伝票（11-19「取数结束后退场」）: 同じ表を薄い灰の地で。実時の読み値は出さず、灰の点だけ */
+.rail-weigh[data-mode="rest"] { background: #f5f5f7; border-color: #e5e5ea; }
+.dark .rail-weigh[data-mode="rest"] { background: #232325; border-color: #3a3a3c; }
+.rail-weigh[data-mode="rest"] .rail-weigh__head span { background: #e8e8ed; }
+.dark .rail-weigh[data-mode="rest"] .rail-weigh__head span { background: #2c2c2e; }
+.rail-weigh__foot { display: flex; align-items: center; gap: 8px; margin-top: auto; min-width: 0; font-size: 12.5px; color: #6e6e73; }
+.dark .rail-weigh__foot { color: #a1a1a6; }
+.rail-weigh__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #aeaeb2; }
+.rail-weigh__foot-src { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rail-weigh__wake {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 9px;
+  border: 1px solid #d2d2d7; background: #fff; color: #0071e3; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.rail-weigh__wake:hover { background: #f0f6ff; }
+.dark .rail-weigh__wake { border-color: #48484a; background: #1c1c1e; color: #2997ff; }
+.dark .rail-weigh__wake:hover { background: #10243a; }
+.rail-weigh__wake kbd { font-family: inherit; font-size: 11.5px; font-weight: 600; color: #6e6e73; }
+.dark .rail-weigh__wake kbd { color: #a1a1a6; }
+
+/* 鎖定した伝票: 大秤の格は「この伝票の計量」に替える（Q2「甲」）。大秤の宿主は DOM に残して隠すだけ（編集に戻したら同じ物が出る） */
+.entry-form__rail-scale[data-slip-weighing] > .entry-form__scale-band-host { display: none; }
+
+/* ── 柱の器が低いときの結算区（大王 2026-11-25「允许上下滚动的只有明细部分啊」・段は utils/entryRail.ts の entryRailTier）──
+   5 段・並び・字の中身は同じ。高さだけ詰める: 状態 30・金額 222 以上・提示 22・主 60・道具 48・間 8・内 10 ＝ 436 */
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co { gap: 8px; padding: 10px 14px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__status { flex-basis: 30px; height: 30px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__action { height: 30px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__money { flex-basis: 222px; padding: 7px 16px 6px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__big { flex-basis: 68px; font-size: 68px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__big[data-tier='62'] { font-size: 68px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__big[data-tier='56'] { font-size: 66px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__big[data-tier='50'] { font-size: 52px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__big--text { font-size: 30px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__big--text[data-over] { font-size: 20px; gap: 2px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__rows td { height: 27px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__hint { flex-basis: 22px; height: 22px; line-height: 22px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__main { flex-basis: 60px; height: 60px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__main :is(.entry-form__execute, .entry-form__execute > button:first-child, .entry-form__execute > button:nth-child(2)) { height: 60px; min-height: 0; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__main > :not(.entry-form__execute):not(.rail-co__main-btn) button { height: 60px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__tools { flex-basis: 48px; height: 48px; }
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__tools :is(.rail-co__tool, .rail-co__tools-note),
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__tools > :is(button, a),
+.entry-form__rail:is([data-rail-tier='low'], [data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-co__tools > * > button:first-of-type { height: 48px; }
+.entry-form__rail[data-rail-tier='scroll'] .rail-co { flex: 0 0 auto; }
+/* 一番低い段の「この伝票の計量」（格 200px） */
+.entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-weigh { gap: 4px; padding: 9px 16px; }
+.entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-weigh__rows { font-size: 13px; }
+.entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-weigh__rows td { padding: 0; }
+.entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-weigh__net { padding-top: 3px; }
+.entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-weigh__net > b { font-size: 32px; }
+.entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-weigh__src { line-height: 1.3; }
+
+/* 称った時に秤の上に居た車（V231・大王 11-24「三处一起做」）: 表の中段。幅は残りだけ・はみ出しは省略（行の高さを変えない・裁定 111） */
+.rail-weigh__rows td:first-child, .rail-weigh__rows td:last-child { white-space: nowrap; }
+.rail-weigh__rows td.rail-weigh__cam { width: 100%; max-width: 0; padding: 3px 4px 3px 8px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; }
+.entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) .rail-weigh__rows td.rail-weigh__cam { padding: 0 4px 0 8px; }
+.slip-cam { color: #1d1d1f; }
+.slip-cam[data-tone='weak'], .slip-cam[data-tone='muted'] { color: #8e8e93; font-weight: 500; }
+.slip-cam[data-tone='warn'] { padding: 0 4px; border-radius: 6px; background: #fff3dc; color: #8a4b00; }
+.slip-cam--chip { padding: 0 4px; border: 1px solid #c7c7cc; border-radius: 4px; font-size: 11.5px; }
+.slip-cam--chip[data-tone='warn'] { border-color: #e8b04a; }
+.dark .slip-cam { color: #f5f5f7; }
+.dark .slip-cam--chip { border-color: #48484a; }
+.dark .slip-cam[data-tone='weak'], .dark .slip-cam[data-tone='muted'] { color: #8e8e93; }
+.dark .slip-cam[data-tone='warn'] { background: #3a2a0c; color: #ffc46b; }

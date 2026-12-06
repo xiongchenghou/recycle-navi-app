@@ -1,0 +1,605 @@
+/* Order workbench: identity, worksheet, then settlement. All dimensions are stable
+   across hover/focus. Only the focused field owns the focus indicator. */
+.entry-form .entry-customer-plate {
+  color: var(--entry-ink); background: var(--entry-paper, transparent);
+  border: 1px solid var(--entry-border); font-variant-numeric: tabular-nums;
+  letter-spacing: .04em; outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.entry-form .entry-customer-plate:not(:disabled):hover { border-color: rgb(var(--text-tertiary)); }
+.entry-form .entry-customer-plate:not(:disabled):focus {
+  border-color: var(--entry-focus); outline: 2px solid var(--entry-focus);
+  outline-offset: -1px; box-shadow: none;
+}
+/* 来場カメラの預填（裁定 256〔仮番〕）: 欄に読みを青の淡字で見せる（書いてはいない）。枠の太さは変えず box-shadow の輪だけ（裁定 111） */
+.entry-form .entry-customer-plate--yard { box-shadow: 0 0 0 2px #0071e3; }
+.entry-form .entry-customer-plate--yard::placeholder { color: #0071e3; opacity: .55; }
+.dark .entry-form .entry-customer-plate--yard { box-shadow: 0 0 0 2px #8eb6ff; }
+.dark .entry-form .entry-customer-plate--yard::placeholder { color: #8eb6ff; opacity: .65; }
+.entry-customer-clear { width: 36px; height: 36px; border-radius: 6px; background: transparent; }
+/* 手動で引き直す釦。クリア釦と同じ寸法・同じ当たり判定で、色だけ一段淡い（目立たせない） */
+.entry-customer-search { width: 36px; height: 36px; border-radius: 6px; background: transparent; opacity: .45; transition: opacity .15s, background-color .15s; }
+.entry-customer-search:hover, .entry-customer-search:focus-visible { opacity: 1; background: rgb(var(--text-primary) / .07); }
+.entry-customer-search:focus-visible { outline: 2px solid var(--entry-focus); outline-offset: -2px; }
+.entry-customer-clear:hover { background: rgb(var(--text-primary) / .07); }
+.entry-customer-clear:focus-visible { outline: 2px solid var(--entry-focus); outline-offset: -2px; }
+.customer-search-panel {
+  --accent: 37 99 235;
+  color: rgb(var(--text-primary)); background: rgb(var(--card-bg));
+  border: 1px solid rgb(var(--border-strong)); border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / .16);
+}
+.dark .customer-search-panel { --accent: 130 179 255; }
+.entry-plate-detail-trigger {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; overflow: hidden;
+  height: var(--slip-cust-input-h); padding: 8px 14px;
+  color: var(--entry-ink); border: 1px solid var(--entry-border); border-radius: 8px;
+  background: transparent; text-align: start;
+}
+.entry-plate-detail-trigger:hover { background: rgb(var(--hover-bg)); }
+.entry-plate-detail-trigger:focus-visible { outline: 2px solid var(--entry-focus); outline-offset: 1px; }
+.entry-plate-detail-trigger:disabled { opacity: .6; }
+/* 右端の ✕（36px・right 4px）の下へ文字を潜らせない */
+.entry-plate-detail-trigger--clearable { padding-inline-end: 44px; }
+@media (max-width: 767px) {
+  .entry-form__plate-detail { width: 100%; }
+  .entry-form__plate-detail > label { display: none; }
+  .entry-plate-detail-trigger { min-height: 48px; height: auto; }
+  .entry-plate-detail-trigger--clearable { padding-inline-end: 52px; }
+}
+/* 「外場新建」橙標（D 稿 QRctRcYn）: 縮まない・折り返さない・高さ 20px（見出しの行 26px に収まる） */
+.field-new-plate-chip {
+  flex: none; display: inline-flex; align-items: center; white-space: nowrap;
+  font-size: 11px; font-weight: 700; line-height: 18px; padding: 0 6px; border-radius: 6px;
+  color: #c2410c; background: #fff1e6; border: 1px solid #f5c9a8;
+}
+.dark .field-new-plate-chip { color: #fdba74; background: rgb(124 45 18 / 0.4); border-color: #9a3412; }
+.customer-search-status__message { padding: 16px; display: grid; gap: 8px; }
+.customer-search-status__query { color: rgb(var(--text-secondary)); font-size: 13px; overflow-wrap: anywhere; }
+.customer-search-status__message strong { display: flex; align-items: center; gap: 10px; font-size: 16px; line-height: 1.5; }
+.customer-search-status__message p { margin: 0; font-size: 14px; line-height: 1.6; color: rgb(var(--text-secondary)); }
+.customer-search-status__actions { padding: 0 16px 16px; }
+.customer-search-action {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 8px 16px; border: 1px solid rgb(var(--accent));
+  border-radius: 6px; background: rgb(var(--accent) / .08); color: rgb(var(--text-primary));
+  font-size: 15px; font-weight: 600; transition: background-color 140ms ease;
+}
+.customer-search-action:hover { background: rgb(var(--accent) / .16); }
+.customer-search-action:focus-visible, .customer-search-create-row:focus-visible {
+  outline: 2px solid rgb(var(--accent)); outline-offset: -2px;
+}
+.customer-search-create-row {
+  display: flex; width: 100%; align-items: center; gap: 8px; padding: 10px 14px;
+  min-height: 44px; border-bottom: 1px solid rgb(var(--border-strong));
+  color: rgb(var(--text-primary)); background: rgb(var(--accent) / .05);
+  font-size: 14px; font-weight: 600; text-align: start; transition: background-color 140ms ease;
+}
+.customer-search-create-row:hover { background: rgb(var(--accent) / .12); }
+.customer-search-status__spinner {
+  display: inline-block; width: 18px; height: 18px; border: 2px solid rgb(var(--border-strong));
+  border-top-color: rgb(var(--accent)); border-radius: 50%; animation: spin 800ms linear infinite;
+}
+@media (max-width: 767px) {
+  .entry-customer-clear { width: 44px; height: 44px; }
+  .entry-customer-search { width: 44px; height: 44px; opacity: .6; }
+  .entry-form .entry-customer-plate { padding-inline: 44px; }
+  .customer-search-action { width: 100%; min-height: 48px; }
+  .customer-search-create-row { min-height: 48px; font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .customer-search-status__spinner { animation: none; }
+}
+.entry-form .entry-form__customer-heading {
+  position: static; width: auto; height: auto; margin: 0 0 8px; padding: 0;
+  overflow: visible; clip-path: none; white-space: normal;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.entry-form__section-label { font-size: 14px; font-weight: 650; color: var(--entry-muted); }
+.entry-type-switch { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--entry-border); border-radius: 7px; background: rgb(100 116 139 / .06); }
+.entry-type-switch button { min-height: 32px; min-width: 72px; border: 1px solid transparent; border-radius: 4px; font-size: 15px; font-weight: 650; color: var(--entry-muted); transition: background-color 140ms ease; }
+.entry-type-switch button[aria-pressed="true"] { background: rgb(var(--card-bg)); border-color: var(--entry-border); color: var(--entry-ink); box-shadow: 0 1px 2px rgb(0 0 0 / .04); }
+.entry-type-switch button[data-slip-type="PURCHASE"][aria-pressed="true"] { color: #24695e; }
+.entry-type-switch button[data-slip-type="SALE"][aria-pressed="true"] { color: #945329; }
+.dark .entry-type-switch button[data-slip-type="PURCHASE"][aria-pressed="true"] { color: #8ac5b9; }
+.dark .entry-type-switch button[data-slip-type="SALE"][aria-pressed="true"] { color: #e3b188; }
+.entry-type-switch button:not(:disabled):hover { background: rgb(var(--hover-bg)); }
+.entry-type-switch button:focus-visible { outline: 2px solid var(--entry-focus); outline-offset: 2px; }
+.entry-form__execution-identity { display: flex; align-items: center; gap: 8px; flex: 0 0 100%; min-width: 0; font-size: 13px; color: var(--entry-muted); }
+.entry-form__execution-identity strong { color: var(--entry-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entry-form__execution-identity > span:last-child { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   明細の枡を「行の高さいっぱい」に使う（大王の指摘 2026-09-16）
+
+   何が起きていたか: 表は容器の高さを 7 行で山分けするので 1 行は 61px 在るのに、
+   枡は中身ぶんの 34px しか無く、上下 27px（行の 44%）が誰にも使われていなかった。
+   打ちたい所を狙っても行の上下では当たらない、という当たり判定の問題でもある。
+
+   ⚠️ <b>高さは元から在るので、伸ばしても一屏の約束（PC で頁を 1 画面に収める）は
+   1px も動かない</b> — 1440×900 で測ると行 60px 前後・表 468px が変更の前後で同一。
+   逆に言うと、ここで行そのものを高くしてはいけない。
+
+   td の height:1px は CSS 表の定石。表の行は内容で伸びるので 1px は下限として
+   無視され、子の height:100% が「行の実高」を指すようになる（auto のままだと
+   百分率の基準が無く、子は伸びない）。
+   ───────────────────────────────────────────────────────────────────────── */
+.entry-form .entry-form__table tbody td { height: 1px; }
+/* ⚠️ 2 段目まで通すこと。ダスト欄だけ枡が入れ子（外が flex、中に「率」と「引き kg」の
+   2 枡）になっていて、1 段目しか伸ばさないと中の枡は<b>高さの基準を失って
+   文字の高さ（25px）まで潰れる</b> — 元の 34px より小さくなり、そこだけ半人前に見える
+   （大王の指摘 2026-09-16、実測 25.5px）。height:100% は「親に確かな高さがある」ことが
+   前提なので、伸ばすなら途中を飛ばさない。 */
+.entry-form .entry-form__table tbody td > div,
+.entry-form .entry-form__table tbody td > div > div { height: 100%; }
+.entry-form .entry-form__table tbody .entry-product-field,
+.entry-form .entry-form__table tbody .entry-form__dust-rate,
+.entry-form .entry-form__table tbody .slip-cell-box,
+.entry-form .entry-form__table tbody .slip-amount-field,
+.entry-form .entry-form__table tbody input { height: 100%; }
+
+/* 販売単価の枠: 入力と、税込の伝票で単価が空のときだけ出る「前回の税抜単価の税込換算」ヒントを縦に収める。
+   （行ごとの抜/込札は 2026-10-05 の整単化で撤去済み） */
+.entry-form .entry-form__table tbody .entry-price-cell { display: flex; flex-direction: column; gap: 2px; }
+.entry-form .entry-form__table tbody .entry-price-cell > .entry-price-input { flex: 1 1 0; min-height: 28px; height: auto; }
+
+/* ─── 枡は「線」ではなく「地の明暗」で見せる ───────────────────────────
+   7 行 × 8 列の枡すべてに枠線を引くと 56 本の線が並び、一日中見る画面としては
+   うるさい（大王の但し書き「眼部疲労・審美過度」）。代わりに行の地を一段沈め、
+   <b>打てる枡にだけ紙の白を残す</b>。線を 1 本も引かずに枡の形が出て、
+   同時に「ここは打てる／ここは答え」という構造の情報にもなる。
+   明→暗ではなく暗→明で見せるので、暗い配色でも同じ規則がそのまま成り立つ。 */
+/* ⚠️ :not(:hover):not(:focus-within) を外さないこと。
+   「いま打っている行／指している行を青くする」既存の 2 つの規則
+   （index.css の tbody tr:focus-within と、Tailwind の hover:bg-blue-50）は
+   この規則と詳細度が並ぶので、素直に書くと**後から読まれるこちらが勝って
+   行の強調が消える**（この便で一度実際に消していた）。互いに排他な条件にして
+   譲る形にしてあるので、詳細度の勝ち負けに依存しない。 */
+.entry-form .entry-form__table tbody tr:not(:hover):not(:focus-within),
+.entry-form .entry-form__table tbody tr:has(input:disabled) { background-color: rgb(100 116 139 / .07); }
+/* ⚠️ 2 行目（:has(input:disabled)）を外さないこと。譲る書き方は「指されたら地色を返す」
+   ものだが、<b>まだ打てない行は自前の hover 規則を持っていない</b>ので、地色を返した結果
+   死んだ行のほうが明るくなる（実測: 死 1.070 / 活 1.039。画面で一番強い反応が
+   一番押しても無駄な行に出ていた）。打てない行は譲らない。 */
+/* ⚠️ 地色は `--card-bg` ではなく `--input-bg`（＝入力欄の地という意味を持つトークン）。
+   card-bg は暗色で rgb(31,41,55)、行の地（合成後 ≈ rgb(36,46,61)）より<b>暗い</b>ので、
+   card-bg を使うと暗色だけ「打てる枡が沈む」と極性が裏返る。input-bg なら
+   明色 255,255,255 / 暗色 55,65,81 でどちらも行より明るく、規則が両配色で同じ形になる。
+   ⚠️ `:not(:disabled)` を外さないこと。まだ打てない行の枡は `disabled` であって
+   `readonly` ではないので、readonly だけ見ると<b>無効な行まで白く塗る</b>。
+   新規伝票は 2〜7 行目が全部 disabled なので、毎回その状態から始まることになる。 */
+.entry-form .entry-form__table tbody input:not([readonly]):not(:disabled) {
+  background: rgb(var(--input-bg)); border-color: transparent; border-radius: 5px;
+}
+.entry-form .entry-form__table .entry-product-field {
+  border: 1px solid transparent; border-radius: 5px; box-shadow: none;
+  background: rgb(var(--input-bg));
+}
+.entry-form .entry-form__table tbody tr:has(input:disabled) .entry-product-field,
+.entry-form .entry-form__table tbody input:disabled {
+  background-color: transparent;
+}
+/* ⚠️ 上の 1 行（input:disabled）を外さないこと。Tailwind の `bg-surface-alt` が
+   打てない枡を塗ったままだと、<b>暗色では --input-bg と同じ値</b>なので
+   「白＝打てる」という今回作った言語が暗色で一言も成立しない（明色でも差は 11 階調→5.5 階調）。
+   地へ沈めて初めて「地のまま＝まだ打てない／浮いている＝打てる」が両配色で揃う。 */
+/* 答えの枡（正味重量・ダスト引）は地のまま沈ませる。
+   ⚠️ 金額欄は白のままにする — 金額を打つと単価を逆算する入口なので「打てる枡」。
+   値が無いときの正味欄は bg-surface-alt を着ているので、そこも地へ落とす
+   （でないと空の伝票で正味欄だけが打てる枡の顔をする）。 */
+.entry-form .entry-form__table tbody .slip-calc-field,
+/* 皮重＞総重量の正味欄（border-red-500/40）は沈めない —— index.css が戻す赤い地を消していた（同形の CSS 掃除・10-10） */
+.entry-form .entry-form__table tbody .slip-cell-box:not(.entry-product-field):not(.border-red-500\/40) { background-color: transparent; }
+/* 正味欄の数字だけ Tailwind の text-base（16px）で据え置かれるので、隣の入力欄と同じ段に載せる。
+   ⚠️ 値を直書きしないこと。20px と書いた版では、広い画面の容器クエリ（18px）と噛み合わず
+   <b>同じ行で正味だけ 20px・左右が 18px</b> という不揃いが出ていた。字の段は 1 本の
+   トークンから配る。中の単位は text-xs のまま小さく残す。 */
+.entry-form .entry-form__table tbody .slip-cell-box > .text-base { font-size: var(--entry-cell-font); }
+
+/* 完了した伝票の「紙」表示では地色を戻す。
+   ⚠️ index.css の .slip-paper は input と殻の地色しか消さない。行に色を持たせた
+   のはこの便が初めてなので、ここで消さないと確定済みの伝票が灰色の縞のままになり、
+   紙に見えなくなる（実測で確認した）。 */
+/* ⚠️ 着色規則と<b>同じ形</b>（同じ :not() 2 つ）にすること。`:not()` の中の擬似クラスは
+   詳細度に数えられるので、素直に `.slip-paper … tr` と書くと (0,3,2) にしかならず、
+   着色側の (0,4,2) に負けて<b>灰色の縞が残ったまま</b>になる（2026-09-16 に実際そうなっていた。
+   「実測で確認した」と書いてあったが、測っていたのは input の地色だけだった）。
+   さらに `.entry-form` を足して (0,5,2) にし、規則の並び順に依存しないようにする。 */
+.entry-form .slip-paper .entry-form__table tbody tr:not(:hover):not(:focus-within),
+.entry-form .slip-paper .entry-form__table tbody tr:has(input:disabled),
+.entry-form .slip-paper .entry-form__table tbody tr { background-color: transparent; }
+/* ⚠️ 2 行目（:has(input:disabled)）は<b>後から足した</b>。確定済み伝票は全欄 disabled なので
+   着色側の `tr:has(input:disabled)`(0,3,3) が効き、紙モード側の裸の `tr`(0,3,2) では
+   <b>マウスを乗せた行だけ灰帯が戻っていた</b>。前の版の注釈は「実測で確認した」と
+   書いてあったが、確かめたのは<b>ホバーしていない状態だけ</b>だった —
+   状態を持つ規則は、その状態に入れて測らないと確認したことにならない。 */
+
+.entry-form .entry-form__table .entry-product-field:not(:has(input:disabled)):hover { border-color: var(--entry-border); }
+.entry-form .entry-form__table .entry-product-field:focus-within { border-color: transparent; outline: 2px solid var(--entry-focus); outline-offset: -1px; box-shadow: none; background: rgb(var(--card-bg)); }
+.entry-form .entry-form__table .entry-product-field input,
+.entry-form .entry-form__table .entry-product-field input:hover,
+.entry-form .entry-form__table .entry-product-field input:focus { border: 0; outline: none; box-shadow: none; background: transparent; }
+.entry-form .entry-form__table input:not([data-col="0"]):focus { outline: 2px solid var(--entry-focus); outline-offset: -1px; box-shadow: none; border-color: transparent; }
+/* hover は「浮く」方向へ。地より沈める書き方（以前の background: …/.045）は、
+   打てる枡が紙の白を持つようになった今では枡を地に溶かしてしまい、
+   狙っている枡ほど見えなくなるという逆の動きになる。 */
+.entry-form .entry-form__table tbody input:not([data-col="0"]):not(:focus):not(:disabled):hover {
+  border-color: transparent; background: rgb(var(--input-bg));
+  box-shadow: 0 0 0 1px var(--entry-border) inset;
+}
+.entry-form .entry-form__table .entry-product-clear { position: static; transform: none; margin-inline: 3px; width: 24px; height: 28px; }
+.entry-form .entry-form__table .entry-product-clear:focus-visible { outline: 2px solid var(--entry-focus); outline-offset: -1px; }
+.entry-form__payment-options button { min-height: 34px; }
+.entry-form__remarks .slip-cell-box button[aria-pressed="true"] { background: #344956; color: #fff; }
+.entry-form__remarks .slip-cell-box { border-color: var(--entry-border); border-radius: 6px; }
+.entry-form__payment-options > div { gap: 10px; }
+.entry-form__payment-options > div > span { font-size: 13px; font-weight: 550; letter-spacing: 0; }
+
+.mobile-entry-summary { display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 4px 8px; width: 100%; min-height: 84px; padding: 12px; text-align: left; border: 1px solid var(--entry-border); border-radius: 7px; background: rgb(var(--card-bg)); color: var(--entry-ink); }
+.mobile-entry-summary__number { grid-row: 1 / 3; font-size: 14px; color: var(--entry-muted); font-variant-numeric: tabular-nums; padding-top: 2px; }
+.mobile-entry-summary__body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mobile-entry-summary__body strong { font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.mobile-entry-summary__body > span { font-size: 14px; color: var(--entry-muted); font-variant-numeric: tabular-nums; }
+.mobile-entry-summary__amount { grid-column: 2; font-size: 18px; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+.mobile-entry-summary__deductions { overflow-wrap: anywhere; }
+.mobile-entry-summary:focus-visible { outline: 2px solid var(--entry-focus); outline-offset: 2px; }
+.mobile-entry-overview { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 48px; font-size: 14px; color: var(--entry-muted); }
+.mobile-entry-overview button { min-height: 48px; padding: 8px; color: var(--entry-ink); font-weight: 650; }
+.mobile-entry-item { border-color: #8299a6; border-radius: 8px; overflow: visible; }
+.mobile-entry-item__header { display: grid; grid-template-columns: 24px minmax(0,1fr) auto 56px; gap: 6px; border-radius: 7px 7px 0 0; }
+.mobile-entry-item__header > span:first-child { grid-column: 1; grid-row: 1; }
+.mobile-entry-item__header > span:nth-child(2) { grid-column: 2; grid-row: 1; font-size: 14px; }
+.mobile-entry-item__header > div { grid-column: 1 / 4; grid-row: 2; min-width: 0; }
+.mobile-entry-item__header > span:nth-of-type(3) { grid-column: 3; grid-row: 1; font-size: 14px; }
+.mobile-entry-item__header > button:first-of-type { grid-column: 4; grid-row: 2; padding-inline: 4px; font-size: 14px; background: #344956; }
+.mobile-entry-item__header > button:last-of-type { grid-column: 4; grid-row: 1; justify-self: end; color: var(--entry-muted); }
+/* 字色だけ上書きすると Tailwind の hover:bg-red-50 が残り、暗色で淡い字×淡い桃色（1.75:1）になる。地も揃える（同形の CSS 掃除・10-10） */
+.mobile-entry-item__header > button:last-of-type:hover { background: rgb(var(--hover-bg)); }
+.mobile-entry-item label { font-size: 14px; line-height: 20px; margin-bottom: 4px; }
+.mobile-entry-item input { min-width: 0; min-height: 48px; padding: 8px 10px; font-size: 18px; border-radius: 5px; border: 1px solid var(--entry-border); transition: border-color 140ms ease; }
+.mobile-entry-item input:not(:disabled):focus { outline: 2px solid var(--entry-focus); outline-offset: -1px; box-shadow: none; border-color: transparent; }
+.mobile-entry-item input[inputmode] { text-align: right; font-variant-numeric: tabular-nums; }
+.mobile-entry-item > .grid { gap: 12px; padding: 12px; }
+.mobile-entry-item > button { font-size: 14px; min-height: 48px; }
+.mobile-entry-item__result { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; border-radius: 0 0 7px 7px; }
+.mobile-entry-item__result > div:first-child { font-size: 14px; }
+.mobile-entry-item__result > div:last-child { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 12px; }
+.mobile-entry-item__result input { width: 100%; min-width: 0; color: var(--entry-ink); font-size: 22px; }
+.mobile-entry-item__result > div > span { font-size: 14px; }
+.entry-keyboard-toolbar { position: fixed; height: 56px; padding: 4px 8px; display: flex; align-items: center; gap: 8px; z-index: 80; color: rgb(var(--text-primary)); background: rgb(var(--card-bg)); border-top: 1px solid rgb(var(--border-strong)); box-shadow: 0 -2px 8px rgb(0 0 0 / .08); }
+.entry-keyboard-toolbar button { min-width: 48px; min-height: 48px; padding: 8px; font-size: 16px; border-radius: 5px; }
+.entry-keyboard-toolbar button:last-child { margin-left: auto; font-weight: 700; }
+.entry-keyboard-toolbar button:disabled { color: rgb(var(--text-tertiary)); opacity: .6; }
+.entry-keyboard-toolbar > span { color: rgb(var(--text-secondary)); font-size: 13px; }
+@media (max-width: 767px) {
+  .entry-form__mobile-lines { padding: 8px 0; overflow: visible; }
+  .entry-form .entry-form__customer { padding: 12px; }
+  .entry-form .entry-form__customer-heading { margin-bottom: 12px; }
+  .entry-type-switch button { min-height: 48px; min-width: 72px; font-size: 16px; }
+  .entry-form .entry-form__preferences { display: flex; flex-direction: column; padding: 12px; gap: 12px; }
+  .entry-form .entry-form__remarks { gap: 12px; }
+  .entry-form .entry-form__remarks > div:first-child { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; }
+  .entry-form .entry-form__remarks > div:first-child > span { font-size: 14px; }
+  .entry-form .entry-form__payment-options > div { width: 100%; display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; }
+  .entry-form .entry-form__payment-options .slip-cell-box { display: flex; width: 100%; }
+  .entry-form .entry-form__payment-options button { flex: 1; min-height: 48px; font-size: 16px; padding: 8px 6px; }
+  .entry-form .entry-form__remarks > div:last-child { font-size: 13px; white-space: normal; line-height: 1.55; min-height: 20px; }
+  .entry-form .entry-form__weight { display: flex; flex-direction: row; justify-content: space-between; align-items: baseline; padding: 0; }
+  .entry-form .entry-form__weight > div:first-child { font-size: 14px; }
+  .entry-form .entry-form__actions { gap: 8px; padding: 12px; display: flex; }
+  .entry-form .entry-form__actions button { min-height: 48px; font-size: 16px; }
+  .entry-form .entry-form__execute { flex: 1; min-width: 0; }
+  .entry-form .entry-form__execute > button:first-child { flex: 1; white-space: normal; }
+  .entry-form .entry-form__execution-identity { font-size: 14px; }
+  .entry-form .entry-form__amounts { min-height: 108px; }
+  .entry-form .entry-form__body { padding-bottom: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-form *, .entry-keyboard-toolbar * { transition-duration: 0s; animation-duration: 0s; scroll-behavior: auto; }
+}
+/* On a wide workbench the transaction choice joins the identity row, instead
+   of consuming an otherwise empty full-width heading. */
+@container entry-body (min-width: 1000px) {
+  .entry-form .entry-form__customer { display: grid; grid-template-columns: 156px minmax(0,1fr); column-gap: 16px; align-items: end; }
+  .entry-form .entry-form__customer-heading { flex-direction: column; align-items: flex-start; gap: 6px; margin: 0; padding-block: 4px; }
+  .entry-form .entry-form__identity { min-width: 0; }
+}
+@container entry-settlement (min-width: 900px) {
+  .entry-form .entry-form__preferences { display: grid; grid-template-columns: minmax(200px,1fr) auto var(--entry-weight-col, 180px); padding: 10px 12px 4px; gap: 6px 20px; align-items: center; }
+  .entry-form .entry-form__remarks { display: contents; }
+  .entry-form .entry-form__remarks > div:first-child { grid-column: 1; grid-row: 1; width: 100%; max-width: none; }
+  .entry-form .entry-form__payment-options { grid-column: 2; grid-row: 1; }
+  .entry-form .entry-form__remarks > div:last-child { grid-column: 1 / -1; grid-row: 2; min-height: 16px; line-height: 16px; }
+  .entry-form .entry-form__weight { grid-column: 3; grid-row: 1; padding: 0; width: auto; }
+}
+/* 備考欄を一行に（D 草稿 10-19・大王点頭）: [備考｜定型文の欄＝約 40 字・固定][注記][開票規則の徽章・扣税（右寄せ）][重量計]。
+   欄の幅は固定なので徽章が出ても左右に跳ねない。行の高さも 1 行のまま（一屏契約）。
+   🔴 赤い注記（店員が従う指示）は切らない。足りないときは先に徽章・灰色の注記が「…」になる。
+   1400px 未満は上の 2 段のまま（閾値は最長の赤い注記＝英語の経過措置 約 470px で一行が 1,327px 要ることを実測して決めた。金額の桁が増えても溢れない余裕つき・欄が 1 行・注記が下の行）。判断（何を赤とするか）は utils/slipNoteRow.ts の isUrgentSlipNote */
+@container entry-settlement (min-width: 1400px) {
+  .entry-form .entry-form__preferences { grid-template-columns: max-content minmax(10em, 1fr) minmax(0, max-content) var(--entry-weight-col, 180px); padding-bottom: 10px; }
+  .entry-form .entry-form__remarks > div:first-child { grid-column: 1; grid-row: 1; width: auto; }
+  .entry-form .entry-form__remarks > div:first-child > div { flex: 0 0 auto; width: 40em; font-size: 14px; }
+  .entry-form .entry-form__remarks > div.entry-form__note { grid-column: 2; grid-row: 1; min-width: 0; font-size: 12px; }
+  /* 赤い注記のときだけ、注記の列を中身の幅にして徽章の列のほうを縮める */
+  .entry-form .entry-form__preferences:has(.entry-form__note[data-note-urgent]) { grid-template-columns: max-content max-content minmax(0, 1fr) var(--entry-weight-col, 180px); }
+  .entry-form .entry-form__payment-options { grid-column: 3; grid-row: 1; min-width: 0; flex-wrap: nowrap; }
+  .entry-form .entry-form__payment-options > div { min-width: 0; flex-wrap: nowrap; }
+  .entry-form .entry-form__payment-options > div > span { min-width: 0; flex-shrink: 1; }
+  /* 扣税の小札も徽章と同じく縮む（赤い注記と同時に出る＝扣税の注記そのものが赤で出るため）。
+     札の根は既定 shrink-0・釦は nowrap なので、ここで根と釦と文言を縮められるようにし文言だけ「…」にする。
+     額は赤い注記と金額欄に全文で出ている。開く面板は absolute なので切れない */
+  .entry-form .entry-form__payment-options .slip-deduction-chip { min-width: 0; flex-shrink: 1; }
+  .entry-form .entry-form__payment-options .slip-deduction-chip > button { max-width: 100%; min-width: 0; }
+  .entry-form .entry-form__payment-options .slip-deduction-chip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .entry-form .entry-form__weight { grid-column: 4; }
+  /* 保存前の対比行（大秤データ活用 第 4 条〔仮番〕）: 大秤の開関が入の間だけ、重量計の左に自分の列を持つ。
+     注記の列に同居させると赤い注記（max-content の列）と一緒に左へ滑る（11-10 実測 1920px: 右寄せ 1333px → 1017px）。
+     列は minmax(0, max-content)＝足りなければ対比から「…」。赤い注記・徽章の列の決め方は上と同じ。開関が切なら DOM に無い＝今と同じ */
+  .entry-form .entry-form__preferences:has([data-scale-compare]) { grid-template-columns: max-content minmax(10em, 1fr) minmax(0, max-content) minmax(0, max-content) var(--entry-weight-col, 180px); }
+  .entry-form .entry-form__preferences:has([data-scale-compare]):has(.entry-form__note[data-note-urgent]) { grid-template-columns: max-content max-content minmax(0, 1fr) minmax(0, max-content) var(--entry-weight-col, 180px); }
+  .entry-form .entry-form__remarks > div.entry-form__note:has([data-scale-compare]) { display: contents; }
+  .entry-form .entry-form__note > .entry-form__note-text { grid-column: 2; grid-row: 1; min-width: 0; }
+  .entry-form .entry-form__note > [data-scale-compare] { grid-column: 4; grid-row: 1; min-width: 0; max-width: 100%; margin-left: 0; justify-self: stretch; text-align: right; }
+  .entry-form .entry-form__preferences:has([data-scale-compare]) .entry-form__weight { grid-column: 5; }
+}
+@container entry-body (min-width: 1000px) {
+  .entry-form .entry-form__customer > :not(.entry-form__customer-heading):not(.entry-form__identity) { grid-column: 1 / -1; }
+  /* 🔴 受付の帯は DOM 上は identity の<b>後ろ</b>に置いてある（手機で右上に絶対配置された
+     取引区分と喧嘩しないため）。幅が在る所でだけ、ここで最上段へ引き上げる
+     —— 大王の裁定 2026-09-17「伝票カードの一番上に全幅で」。
+     ⚠️ `display:flex` + `order` でこれをやろうとして一度壊した（同日実測）:
+     手機のカードを flex にすると `.entry-form__name` が縦の流れから外れ、
+     車号の上に重なった（top 444px → 87px）。並べ替えは grid の側でだけやること。 */
+  .entry-form .entry-form__counter-strip { grid-row: 1; grid-column: 1 / -1; margin: 0 0 8px; }
+  .entry-form .entry-form__customer-heading { grid-row: 2; grid-column: 1; }
+  .entry-form .entry-form__identity { grid-row: 2; grid-column: 2; }
+}
+@media (max-width: 767px) {
+  .entry-form .entry-form__customer { position: relative; }
+  .entry-form .entry-form__customer-heading { position: absolute; right: 12px; top: 12px; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0; }
+  /* 🔴 174px は右上に絶対配置した取引区分（.entry-form__customer-heading）のための予算。
+     絶対配置は場所を取らないので、中身が太るとそのまま車号欄の上へ覆いかぶさる
+     ——2026-09-17 に「收购（買取）」へ訳したら 193px になり、車号の × を隠した（本番で発覚）。
+     実測 375px: 当時の中国語の全称 193px（19px 超過）／短い呼び名 153px／日本語 153px。
+     ⚠️ その後（同日）大王の裁定「中文就是中文、日本語を混ぜるな」で中国語を「收购」「销售」へ直したので、
+     <b>いまは全称＝短い呼び名で、どの言語でも 153px 以内</b>（中国語 2 字 ≦ 日本語 2 字）。
+     19px 超過の状態はもう存在しないが、手機／PC の出し分けは残してある（言語が増えたとき再発させないため）。
+     ⚠️ ここの数字か、取引区分の文言のどちらかを触るときは、必ず両方を測り直すこと。 */
+  .entry-form .entry-form__identity .entry-form__plate { width: calc(100% - 174px); min-width: 120px; }
+  .entry-form .entry-form__identity-actions { margin-top: 6px; }
+}
+.mobile-entry-add { display: block; width: 100%; min-height: 52px; padding: 12px; border: 1px dashed var(--entry-border); border-radius: 7px; font-size: 16px; color: var(--entry-ink); text-align: center; }
+.mobile-entry-add:focus-visible { outline: 2px solid var(--entry-focus); outline-offset: 2px; }
+.entry-form input:focus, .entry-form textarea:focus, .entry-form select:focus { outline: 2px solid var(--field-focus-color, var(--entry-focus)); outline-offset: 1px; box-shadow: none; }
+.entry-form .entry-payment--locked { opacity: 1; }
+.entry-form .entry-form__payment-options button:disabled { opacity: .72; }
+@media (max-width: 767px) {
+  .entry-form .entry-form__amounts button:not(:disabled) { min-height: 48px; margin: 0; }
+  .entry-form .entry-form__amounts > div > div:first-child { height: auto; min-height: 20px; line-height: 20px; }
+}
+
+.entry-form__actions .entry-form__action-summary { font-size: 13px; line-height: 18px; white-space: normal; flex-wrap: wrap; }
+.mobile-entry-item__validation { min-height: 22px; margin: 0; padding: 2px 12px; font-size: 13px; line-height: 18px; color: #a42632; }
+.mobile-entry-summary__error { grid-column: 2; color: #a42632; font-size: 13px; }
+.entry-form input[aria-invalid="true"] { border-color: #b4313d; --field-focus-color: #b4313d; }
+/* 明細の入力欄は上の「枠を透明に」（0,4,2）に負けて赤枠が出ていなかった（同形の CSS 掃除・10-10） */
+.entry-form .entry-form__table tbody input[aria-invalid="true"]:not([readonly]):not(:disabled),
+.entry-form .entry-form__table tbody input[aria-invalid="true"]:not([readonly]):not(:disabled):hover { border-color: #b4313d; }
+.entry-form .entry-form__table input[aria-invalid="true"]:focus, .mobile-entry-item input[aria-invalid="true"]:focus { outline-color: var(--field-focus-color); }
+.dark .mobile-entry-item__validation, .dark .mobile-entry-summary__error { color: #fca5a5; }
+@media (max-width: 767px) {
+  .entry-form .entry-form__remarks { display: contents; }
+  .entry-form .entry-form__remarks > div:first-child,
+  .entry-form .entry-form__payment-options { width: 100%; align-self: stretch; max-width: none; }
+  .entry-form .entry-form__preferences { align-items: stretch; }
+  .entry-form .entry-form__weight { min-height: 28px; justify-content: space-between; }
+  .entry-form .entry-form__actions .entry-form__save { flex: 1; justify-content: center; }
+  .entry-form .entry-form__execute { flex: 1 0 100%; width: 100%; }
+  .entry-form .entry-form__execute > button:first-child { justify-content: center; min-height: 52px; }
+  .entry-form .entry-form__execute > button:first-child > svg { flex: 0 0 16px; }
+  .entry-form .entry-form__execute > button:nth-child(2) { flex: 0 0 auto; min-width: 80px; }
+  .entry-form .entry-form__amounts { grid-template-rows: auto auto; }
+}
+
+/* 打てない行の占位文字（0.0 / 0 / ¥0 / ---）を伏せる。
+   ⚠️ 枠を外したこの便より前は「枠の中の薄い数字＝これから打つ所」と読めたが、
+   枠が無くなった今は<b>印字済みの値</b>に見える（新規伝票で約 40 個並ぶ）。
+   品名の案内文を 1 本に絞ったのと同じ理由 — 読む必要のない字は出さない。 */
+.entry-form .entry-form__table tbody input:disabled::placeholder { color: transparent; }
+/* 正味欄の「---」は placeholder ではなく本文の span なので、上の 1 行では消えない。
+   ⚠️ 消し忘れると、<b>消した 40 個より目立つ 6 個</b>が残る（実測の対比度は
+   placeholder の 2.4 に対し 4.06）。しかもよりによって、この便で
+   「答えの枡＝地に沈める」と決めた列に。
+   ⚠️ `:not(.slip-calc-field)` を外さないこと。`slip-calc-field` は<b>値が出ている</b>ときだけ
+   付くクラスなので、これが無いと「行はまだ有効化されていないが正味だけ計算済み」という
+   状態（前の行を消すと起きる）で<b>実在する数字ごと伏せてしまう</b>。伏せてよいのは
+   読む必要のない占位（---）だけで、値は伏せない。 */
+.entry-form .entry-form__table tbody tr:has(input:disabled)
+  .slip-cell-box:not(.entry-product-field):not(.slip-calc-field):not(.border-red-500\/40) { color: transparent; }
+/* ↑ 皮重＞総重量の赤い知らせ（L-05「行の中で言う」）は伏せない（同形の CSS 掃除・10-10） */
+
+/* Approved customer list: historical document, identity, visit vehicle, next step. */
+.customer-search-panel { container-type: inline-size; }
+.customer-candidate-header { flex-wrap: wrap; }
+.customer-candidate-header input { flex: 1; min-width: 80px; }
+.customer-candidate-create { width: auto; min-height: 36px; padding: 6px 12px; border: 1px solid rgb(var(--accent) / .4); border-radius: 6px; background: transparent; color: rgb(var(--accent)); }
+.customer-candidate-create span { display: none; }
+.customer-candidate-row { display: grid; grid-template-columns: 120px minmax(150px, 1fr) 168px 166px 184px; gap: 16px; align-items: center; padding: 16px; min-height: 112px; cursor: pointer; }
+.customer-candidate-row:hover, .customer-candidate-row--highlighted { background: rgb(var(--accent) / .045); }
+.customer-candidate-thumb { width: 120px; height: 78px; border: 1px solid rgb(var(--border-strong)); border-radius: 6px; background: rgb(var(--card-bg)); overflow: hidden; }
+.customer-candidate-thumb-image { position: relative; display: block; width: 100%; height: 100%; }
+.customer-candidate-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.customer-candidate-placeholder { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 5px; color: rgb(var(--text-tertiary)); font-size: 10px; line-height: 1.35; text-align: center; }
+.customer-candidate-identity, .customer-candidate-plate, .customer-candidate-status, .customer-candidate-actions { min-width: 0; }
+.customer-candidate-name { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.customer-candidate-name > span:first-child { font-size: 18px; font-weight: 700; line-height: 1.5; }
+.customer-candidate-phone { margin-top: 3px; font-size: 13px; color: rgb(var(--text-secondary)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.customer-candidate-phone span { font-size: 11px; }
+.customer-candidate-photo { display: inline-flex; gap: 5px; align-items: center; color: rgb(var(--text-tertiary)); font-size: 10px; margin-top: 4px; }
+.customer-candidate-plate > span { display: block; }
+.customer-candidate-status { display: flex; flex-direction: column; gap: 9px; align-items: flex-start; }
+.customer-candidate-state { display: inline-flex; align-items: center; padding: 5px 9px; font-size: 12px; font-weight: 600; line-height: 1.45; border-radius: 5px; color: rgb(var(--text-secondary)); background: rgb(var(--text-tertiary) / .08); }
+.customer-candidate-state--confirm { color: #18763b; background: #eaf6ed; }
+.customer-candidate-state--phone { color: #2463ac; background: #edf5ff; }
+.customer-candidate-state--scan { color: #986706; background: #fff6d9; }
+.customer-candidate-state--failed { color: #986706; background: #fff6d9; }
+.dark .customer-candidate-state--confirm { color: #91dba8; background: #173b27; }
+.dark .customer-candidate-state--phone { color: #a1c8ff; background: #1d3555; }
+.dark .customer-candidate-state--scan, .dark .customer-candidate-state--failed { color: #ecd08c; background: #493a19; }
+.customer-candidate-actions { display: flex; flex-direction: column; gap: 5px; align-items: center; }
+.customer-candidate-select { width: 100%; min-height: 36px; padding: 6px 8px; border: 1px solid rgb(var(--accent)); border-radius: 6px; color: white; background: rgb(var(--accent)); font-size: 13px; font-weight: 600; }
+.customer-candidate-select--scan { color: rgb(var(--accent)); background: transparent; }
+/* 暗色の候補一覧は --accent が淡い青になる —— 白字だと 2.1:1。濃い字へ（--scan は透明地なので除く）（同形の CSS 掃除・10-10） */
+.dark .customer-candidate-select:not(.customer-candidate-select--scan) { color: #0b2a57; }
+.customer-candidate-row button:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
+.customer-candidate-note { margin: 0; padding: 10px 16px; border-top: 1px solid rgb(var(--border-strong)); color: rgb(var(--text-tertiary)); font-size: 11px; line-height: 1.5; }
+@container (max-width: 930px) and (min-width: 600px) {
+  .customer-candidate-row { grid-template-columns: 104px minmax(140px, 1fr) 168px 128px; gap: 12px; }
+  .customer-candidate-thumb { width: 104px; }
+  .customer-candidate-status { grid-column: 2 / 4; grid-row: 2; flex-direction: row; align-items: center; }
+  .customer-candidate-actions { grid-column: 4; grid-row: 1 / 3; }
+}
+@container (max-width: 599px) {
+  .customer-candidate-row { grid-template-columns: 88px minmax(0, 1fr); gap: 9px 12px; padding: 12px; }
+  .customer-candidate-thumb { width: 88px; height: 68px; grid-row: 1 / 3; }
+  .customer-candidate-name > span:first-child { font-size: 17px; }
+  .customer-candidate-identity { grid-column: 2; }
+  .customer-candidate-plate { grid-column: 2; }
+  .customer-candidate-status { grid-column: 1 / 3; }
+  .customer-candidate-actions { grid-column: 1 / 3; }
+  .customer-candidate-select { min-height: 44px; }
+  .customer-candidate-header { gap: 8px; padding: 10px 12px; }
+  .customer-candidate-create { font-size: 12px; }
+}
+
+/* 候補の車牌（大王 10-11「车牌设计的不好看」）: 記入済み客区 A 版の車牌の縮小版。台（淡い灰緑）＋白地・緑の縁・ネジ 2 つ */
+.cand-plate { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; max-width: 14rem; }
+.cand-plate__mount { display: inline-flex; padding: 3px; border-radius: 8px; background: #e9eee9; }
+.cand-plate__plate { position: relative; display: inline-flex; min-width: 104px; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 4px 14px 5px; border: 2px solid #17663d; border-radius: 6px; background: #fff; color: #17663d; font-variant-numeric: tabular-nums; line-height: 1; }
+.cand-plate__plate::before, .cand-plate__plate::after { content: ""; position: absolute; top: 4px; width: 4px; height: 4px; border-radius: 50%; background: #c7ccc7; }
+.cand-plate__plate::before { left: 4px; }
+.cand-plate__plate::after { right: 4px; }
+.cand-plate__top { display: inline-flex; gap: 5px; font-size: 11px; font-weight: 700; letter-spacing: .1em; white-space: nowrap; }
+/* 欠けた項目は空き枠（薄い字・点線の下線）。警告色にしない —— 足りないことは下の札が言う */
+.cand-plate__hole { color: #aeb5ae; font-size: 9.5px; font-weight: 600; letter-spacing: 0; border-bottom: 1px dashed #c7ccc7; }
+.cand-plate__bottom { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.cand-plate__kana { font-size: 12px; font-weight: 800; }
+.cand-plate__no { font-size: 20px; font-weight: 900; letter-spacing: .02em; }
+.cand-plate__state { display: inline-flex; align-items: center; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.cand-plate__state--ok { background: #e8f5ec; color: #135c28; }
+.cand-plate__state--todo { background: #fff4e0; color: #8a4b00; }
+/* 客が開いた車（大王 2026-11-04・D 草稿 PU3HRmBHbqbGJeFVXvphbA）: 1 台 24px・3 段で 80px に収まるので行の高さは変わらない（裁定 111） */
+.cand-cars { display: flex; flex-direction: column; justify-content: center; gap: 4px; width: 168px; height: 80px; }
+.cand-car { box-sizing: border-box; flex: none; width: 168px; height: 24px; display: flex; align-items: center; gap: 4px; padding: 0 6px; border: 1px solid #17663d; border-radius: 5px; background: #fff; color: #17663d; font-size: 11px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; overflow: hidden; cursor: pointer; }
+.cand-car:hover { outline: 2px solid rgb(var(--accent)); }
+.cand-car__head { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cand-car__none { color: rgb(var(--text-tertiary)); font-size: 10px; font-weight: 600; }
+.cand-car__no { flex: none; margin-left: auto; font-size: 13px; font-weight: 900; }
+.cand-car--on { border: 2px solid rgb(var(--accent)); padding: 0 5px; background: rgb(var(--accent) / .1); color: rgb(var(--accent)); }
+.cand-car--on .cand-car__none { color: rgb(var(--accent)); }
+.cand-cars__all { box-sizing: border-box; flex: none; width: 168px; height: 24px; border: 1px solid rgb(var(--border-strong)); border-radius: 5px; background: rgb(var(--card-bg)); color: rgb(var(--accent)); font-size: 12px; font-weight: 700; cursor: pointer; }
+.cand-cars__all[aria-expanded="true"] { border-color: rgb(var(--accent)); background: rgb(var(--accent) / .1); }
+.cand-cars-none { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 168px; height: 80px; font-size: 12px; color: rgb(var(--text-secondary)); }
+.cand-plate--foot { width: 168px; gap: 3px; }
+/* 最後の段（24px 固定）: 札や「全部」が左、釦が右。大王 2026-11-06 問答卡「同一行・行高不変」（裁定 111） */
+.cand-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 168px; height: 24px; }
+.cand-foot .cand-car { flex: 1; width: auto; min-width: 0; }
+.cand-foot .cand-cars__all { flex: 1; width: auto; min-width: 0; padding: 0 4px; white-space: nowrap; overflow: hidden; }
+.cand-add { flex: none; box-sizing: border-box; height: 24px; display: inline-flex; align-items: center; justify-content: center; margin-left: auto; padding: 0 6px; border: 1px solid rgb(var(--accent) / .45); border-radius: 5px; background: rgb(var(--card-bg)); color: rgb(var(--accent)); font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; }
+.cand-add:hover, .cand-add[aria-expanded="true"] { border-color: rgb(var(--accent)); background: rgb(var(--accent) / .1); }
+.cand-add--square { width: 24px; padding: 0; font-size: 15px; }
+.cand-cars-none em { flex: 1; display: flex; align-items: center; font-style: normal; }
+.cand-car-panel { position: fixed; z-index: 75; display: flex; flex-direction: column; box-sizing: border-box; padding: 12px; border: 1px solid rgb(var(--border-strong)); border-radius: 12px; background: rgb(var(--card-bg)); box-shadow: 0 10px 30px rgb(0 0 0 / .2); cursor: default; }
+.cand-car-panel__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; font-size: 14px; font-weight: 700; color: rgb(var(--text-primary)); }
+.cand-car-panel__head span { font-size: 12px; font-weight: 500; color: rgb(var(--text-secondary)); white-space: nowrap; }
+.cand-car-panel__search { flex: none; height: 32px; margin-bottom: 8px; padding: 0 10px; border: 1px solid rgb(var(--border-strong)); border-radius: 8px; background: transparent; color: rgb(var(--text-primary)); font-size: 13px; }
+.cand-car-panel__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; min-height: 0; overflow-y: auto; }
+.cand-car-panel__item { display: flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 5px 8px; border: 1px solid rgb(var(--border-strong)); border-radius: 8px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.cand-car-panel__item:hover { border-color: rgb(var(--accent)); }
+.cand-car-panel__item .cand-car { width: auto; flex: 1; min-width: 0; }
+.cand-car-panel__item .cand-car:hover { outline: none; }
+.cand-car-panel__item small { flex: none; font-size: 10.5px; line-height: 1.25; color: rgb(var(--text-secondary)); white-space: nowrap; text-align: right; }
+.cand-car-panel__note { margin-top: 8px; font-size: 12px; color: rgb(var(--text-secondary)); }
+.dark .cand-car { border-color: #6fcf97; background: #1b2a20; color: #6fcf97; }
+.dark .cand-car--on { border-color: rgb(var(--accent)); background: rgb(var(--accent) / .15); color: rgb(var(--accent)); }
+.dark .cand-plate__mount { background: #313846; }
+.dark .cand-plate__plate { border-color: #6fcf97; background: #1b2a20; color: #6fcf97; }
+.dark .cand-plate__plate::before, .dark .cand-plate__plate::after { background: #5b6472; }
+.dark .cand-plate__hole { color: #6e7a72; border-bottom-color: #5b6472; }
+.dark .cand-plate__state--ok { background: rgb(111 207 151 / .15); color: #6fcf97; }
+.dark .cand-plate__state--todo { background: rgb(251 191 36 / .15); color: #fbbf24; }
+
+/* 裁定 175〔仮番〕開単の車号候補・法人行: 上段＝会社（左は「法人・司機 N 位」の札）、下段＝司機の帯（高さ 64px 固定・111） */
+.customer-candidate-corp { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: rgb(var(--accent)); background: rgb(var(--accent) / .06); }
+.customer-candidate-corp b { font-size: 15px; line-height: 1.2; }
+.customer-candidate-corp span { font-size: 12px; font-weight: 600; color: rgb(var(--text-secondary)); white-space: nowrap; }
+.customer-candidate-drivers { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; height: 64px; margin-top: -4px; padding: 6px 8px; border-radius: 10px; background: rgb(var(--card-alt) / .7); border: 1px solid rgb(var(--border-strong) / .6); overflow: hidden; cursor: default; }
+.candidate-driver-label { flex: 0 0 112px; display: flex; flex-direction: column; line-height: 1.25; }
+.candidate-driver-label b { font-size: 14px; color: rgb(var(--text-primary)); }
+.candidate-driver-label small { font-size: 11px; color: rgb(var(--text-tertiary)); }
+.candidate-driver-cards { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 52px; overflow-x: auto; scrollbar-width: none; }
+.candidate-driver-card { position: relative; flex: 0 1 216px; min-width: 168px; height: 52px; display: flex; border: 1px solid rgb(var(--border-strong)); border-radius: 10px; background: rgb(var(--card-bg)); transition: border-color .12s, box-shadow .12s; }
+.candidate-driver-card:hover { border-color: rgb(var(--accent)); box-shadow: 0 1px 6px rgb(var(--accent) / .18); }
+.candidate-driver-card--last { border: 2px solid rgb(var(--accent)); }
+.candidate-driver-card--skeleton { background: rgb(var(--skeleton, var(--card-alt))); border-style: dashed; animation: candidate-driver-pulse 1.2s ease-in-out infinite; }
+@keyframes candidate-driver-pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .candidate-driver-card--skeleton { animation: none; } }
+.candidate-driver-card-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 5px; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: 9px 0 0 9px; }
+.candidate-driver-card-main:hover { background: rgb(var(--accent) / .05); }
+.candidate-driver-face { flex: 0 0 52px; height: 40px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 6px; border: 1px solid rgb(var(--border-strong)); background: rgb(var(--card-alt)); }
+.candidate-driver-face img { width: 100%; height: 100%; object-fit: cover; object-position: right center; }
+.candidate-driver-face--none { border-style: dashed; color: rgb(var(--text-tertiary)); }
+.candidate-driver-card-text { min-width: 0; display: flex; flex-direction: column; justify-content: center; line-height: 1.2; }
+.candidate-driver-card-name { font-size: 15px; font-weight: 700; color: rgb(var(--text-primary)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.candidate-driver-card-visit { font-size: 11px; color: rgb(var(--text-secondary)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.candidate-driver-card-visit--last { color: rgb(var(--accent)); font-weight: 700; }
+.candidate-driver-card-status { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgb(var(--text-tertiary)); }
+.candidate-driver-card-status::before { content: ''; flex: 0 0 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.candidate-driver-card-status--ready { color: #18763b; }
+.candidate-driver-card-status--scan { color: #986706; }
+.candidate-driver-card-status--nameDiffers, .candidate-driver-card-status--birthDiffers { color: #c0262d; }
+.dark .candidate-driver-card-status--ready { color: #91dba8; }
+.dark .candidate-driver-card-status--scan { color: #ecd08c; }
+.dark .candidate-driver-card-status--nameDiffers, .dark .candidate-driver-card-status--birthDiffers { color: #ff9d97; }
+.candidate-driver-card-more { flex: 0 0 26px; border: 0; border-left: 1px solid rgb(var(--border-strong) / .7); border-radius: 0 9px 9px 0; background: transparent; color: rgb(var(--text-secondary)); font-size: 16px; line-height: 1; cursor: pointer; }
+.candidate-driver-card-more:hover, .candidate-driver-card-more[aria-expanded="true"] { background: rgb(var(--accent) / .08); color: rgb(var(--accent)); }
+.candidate-driver-menu { position: fixed; z-index: 75; min-width: 220px; padding: 4px; display: flex; flex-direction: column; border: 1px solid rgb(var(--border-strong)); border-radius: 10px; background: rgb(var(--card-bg)); box-shadow: 0 8px 24px rgb(0 0 0 / .16); }
+.candidate-driver-menu button { padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; text-align: left; font-size: 13px; color: rgb(var(--text-primary)); white-space: nowrap; cursor: pointer; }
+.candidate-driver-menu button:hover, .candidate-driver-menu button:focus-visible { background: rgb(var(--accent) / .08); color: rgb(var(--accent)); }
+.candidate-driver-all { flex: 0 0 auto; height: 52px; padding: 0 12px; display: flex; flex-direction: column; justify-content: center; border: 1px solid rgb(var(--accent)); border-radius: 10px; background: rgb(var(--card-bg)); color: rgb(var(--accent)); text-align: left; cursor: pointer; }
+.candidate-driver-all b { font-size: 14px; }
+.candidate-driver-all small { font-size: 11px; color: rgb(var(--text-tertiary)); }
+.candidate-driver-all--open, .candidate-driver-all:hover { background: rgb(var(--accent) / .08); }
+.candidate-driver-side { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; }
+.candidate-driver-new { height: 26px; padding: 0 10px; border: 1px dashed rgb(var(--accent)); border-radius: 8px; background: rgb(var(--card-bg)); color: rgb(var(--accent)); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.candidate-driver-new:hover { background: rgb(var(--accent) / .08); }
+.candidate-driver-new--solid { height: 36px; border-style: solid; background: rgb(var(--accent)); color: #fff; }
+.candidate-driver-new--solid:hover { background: rgb(var(--accent) / .9); }
+.candidate-driver-link { height: 22px; padding: 0 4px; border: 0; background: transparent; color: rgb(var(--accent)); font-size: 12px; white-space: nowrap; cursor: pointer; text-align: left; }
+.candidate-driver-link:hover { text-decoration: underline; }
+.candidate-driver-empty { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; font-size: 13px; color: rgb(var(--text-secondary)); white-space: nowrap; overflow: hidden; }
+.customer-candidate-driver-panel { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid rgb(var(--accent) / .4); background: rgb(var(--card-bg)); cursor: default; }
+.candidate-driver-panel-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.candidate-driver-search { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid rgb(var(--border-strong)); border-radius: 10px; background: rgb(var(--input-bg, var(--card-bg))); color: rgb(var(--text-tertiary)); }
+.candidate-driver-search:focus-within { border-color: rgb(var(--accent)); box-shadow: 0 0 0 3px rgb(var(--accent) / .15); }
+.candidate-driver-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 14px; color: rgb(var(--text-primary)); }
+.candidate-driver-filters { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: rgb(var(--card-alt)); }
+.candidate-driver-filters button { height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font-size: 13px; color: rgb(var(--text-secondary)); white-space: nowrap; cursor: pointer; }
+.candidate-driver-filters button.is-on { background: rgb(var(--card-bg)); color: rgb(var(--text-primary)); font-weight: 700; box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.candidate-driver-panel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 216px), 1fr)); gap: 8px; max-height: 248px; overflow-y: auto; }
+.candidate-driver-panel-grid .candidate-driver-card { min-width: 0; }
+.candidate-driver-nomatch { grid-column: 1 / -1; padding: 12px; font-size: 13px; color: rgb(var(--text-tertiary)); }
+.candidate-driver-panel-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.candidate-driver-panel-foot small { font-size: 11px; color: rgb(var(--text-tertiary)); }
+/* 操作の列は横 1 行（以前は縦の flex で釦の字が 1 字ずつ折れていた・裁定 175⑥）。合併が出る行だけ 2 段目へ回る */
+.customer-candidate-actions > div { flex-wrap: wrap; justify-content: flex-end; }
+.customer-candidate-actions button { white-space: nowrap; }
+@container (max-width: 599px) {
+  .customer-candidate-drivers { height: auto; min-height: 64px; flex-wrap: wrap; }
+  .candidate-driver-label { flex-basis: 100%; flex-direction: row; gap: 8px; align-items: baseline; }
+  /* 狭い窓は横に滾る。滾り棒は隠してあるので、右端を薄くして「続きがある」を見せる（末尾は余白の分だけ滾れば濃く読める） */
+  .candidate-driver-cards { padding-right: 24px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  .customer-candidate-corp span { font-size: 11px; }
+}
+.customer-candidate-state--material { color: rgb(var(--text-secondary)); background: rgb(var(--text-tertiary) / .08); }

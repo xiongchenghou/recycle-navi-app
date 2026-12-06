@@ -1,0 +1,1119 @@
+/*
+ * 外場モード（DT3）の版面。D 草稿 v5.1（https://claude.ai/artifact/Jd5QeHVh96tvXjjWcgeYP5）の .m-* をそのまま移し、
+ * 他画面と衝突しないよう接頭辞を fm- にした。寸法の段（cmp / nar / tight）の判断は fieldViewport.ts。
+ * 🔴 全体の縮小（transform: scale）はしない —— 字と釦は指で押せる大きさのまま、行数で高さを吸収する。
+ */
+.fm-app{color-scheme:light;position:fixed;inset:0;background:#f3f4f5;color:#1d2935;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;font-size:16px;line-height:1.4;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none}
+.fm-app.vi{font-family:-apple-system,"Helvetica Neue",Arial,"Hiragino Sans",sans-serif}
+.fm-app *{box-sizing:border-box}
+:where(.fm-app button){font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;touch-action:manipulation}
+.fm-app input{font:inherit;color:inherit;user-select:text}
+.fm-num{font-family:-apple-system,"Helvetica Neue",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+
+/* タブ */
+.fm-tabs{height:70px;background:#e9eaee;display:flex;align-items:flex-end;gap:5px;padding:0 10px}
+.fm-tabscroll{display:flex;align-items:flex-end;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.fm-tabscroll::-webkit-scrollbar{display:none}
+.fm-tab{position:relative;width:200px;height:60px;border-radius:12px 12px 0 0;background:#f7f7f9;display:flex;flex-direction:column;justify-content:center;padding:0 10px 0 14px;flex:0 1 200px;min-width:112px;overflow:hidden;text-align:left}
+.fm-tab .l1{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:800;white-space:nowrap}
+.fm-tab .l2{font-size:13px;font-weight:600;color:#6e6e73;white-space:nowrap;margin-top:1px;display:flex;gap:5px;align-items:center}
+.fm-tab.on{background:#0071e3;color:#fff}.fm-tab.on .l2{color:rgba(255,255,255,.92)}
+/* 同車号の見分け（大王 10-24 甲・D 草稿 屏 C）：車号の横に車牌詳細（入らなければ地名→かなを省く）・同じなら ①② */
+.fm-tab .fd{font-size:15px;font-weight:700;color:#52606e;min-width:0;overflow:hidden}
+.fm-tab .fq{font-size:16px;font-weight:800;color:#1d2935;flex:none}
+.fm-tab.on .fd,.fm-tab.ret .fd{color:rgba(255,255,255,.85)}
+.fm-tab.on .fq,.fm-tab.ret .fq{color:#fff}
+.fm-chip{font-size:12px;font-weight:800;border-radius:5px;padding:0 6px;line-height:19px}
+.fm-type{background:#fff;color:#0071e3;border:1px solid #0071e3}
+.fm-tab.on .fm-type{border-color:#fff}
+.fm-st-sent{background:#248a3d;color:#fff}.fm-st-back{background:#e8620c;color:#fff}.fm-st-lock{background:#8e8e93;color:#fff}
+.fm-tab.on .fm-st-sent,.fm-tab.on .fm-st-back,.fm-tab.on .fm-st-lock{box-shadow:0 0 0 1.5px #fff}
+.fm-plus{width:52px;height:52px;margin:0 4px 4px;border-radius:12px;display:grid;place-items:center;font-size:28px;color:#0071e3;background:#fff;border:1px solid #d2d2d7;flex:none}
+.fm-plus.on{background:#0071e3;color:#fff;border-color:#0071e3}
+.fm-tabs .sp{flex:1}
+.fm-rb{flex:none;height:44px;margin-bottom:12px;padding:0 12px;border-radius:10px;background:#fff;border:1px solid #d2d2d7;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;white-space:nowrap}
+.fm-rb i{width:9px;height:9px;border-radius:50%;background:#248a3d;display:block}
+.fm-rb.off i{background:#d70015}.fm-rb.off{color:#d70015;border-color:#f3b5b9}
+.fm-lang{display:flex;background:#fff;border:1px solid #d2d2d7;border-radius:10px;overflow:hidden;margin-bottom:12px;height:44px;flex:none}
+.fm-lang button{min-width:44px;display:grid;place-items:center;font-size:14px;font-weight:700;padding:0 8px;color:#1d2935}
+.fm-lang button.on{background:#0071e3;color:#fff}
+@keyframes fmPulseO{0%,100%{box-shadow:0 0 0 0 rgba(232,98,12,.55)}50%{box-shadow:0 0 0 8px rgba(232,98,12,0)}}
+.fm-tab.ret{background:#e8620c;color:#fff;animation:fmPulseO 1.4s ease-in-out infinite}.fm-tab.ret .l2{color:#fff}.fm-tab.ret .fm-type{border-color:#fff}
+
+/* 箱 */
+.fm-box{position:absolute;left:12px;right:12px;background:#fff;border:1px solid #cdd3da;border-radius:6px}
+.fm-veh{top:78px;height:92px;display:flex;align-items:center;gap:34px;padding:0 20px}
+.fm-field{display:flex;flex-direction:column;gap:2px;text-align:left}
+.fm-lab{display:flex;align-items:center;gap:6px;font-size:13px;color:#52606e;font-weight:600}
+/* 見出しの前の小さい緑の絵・車番の白い枠（内場の開単と同じ・D 草稿 KdM1fJ ④） */
+.fm-vic{width:18px;height:18px;border-radius:5px;background:#e3f6e8;color:#248a3d;display:grid;place-items:center;flex:none}
+.fm-vic svg{width:12px;height:12px}
+.fm-vbx{height:53px;min-width:124px;box-sizing:border-box;border:1.5px solid #b9c0c8;border-radius:8px;background:#fff;display:inline-flex;align-items:center;padding:0 12px}
+.fm-vbx .fm-big{font-size:32px}
+.fm-big{font-size:42px;font-weight:800;letter-spacing:.02em;line-height:1}
+.fm-platebtn{min-height:53px;min-width:300px;border:1.5px solid #b9c0c8;border-radius:8px;padding:0 0 0 14px;display:flex;align-items:stretch;font-size:22px;font-weight:700;background:#fff;text-align:left;overflow:hidden}
+.fm-platebtn .tx{flex:1;min-width:0;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:10px}
+.fm-platebtn .dd{width:44px;flex:none;border-left:1px solid #e3e6ea;display:grid;place-items:center;color:#0071e3;font-size:22px}
+.fm-platebtn:disabled{cursor:default}
+.fm-platebtn .ph{color:#a9b0b8;font-weight:500;font-size:17px}
+.fm-noin{width:150px;height:60px;border:3px solid #0071e3;border-radius:8px;background:#f0f6ff;display:flex;align-items:center;justify-content:flex-end;padding:0 12px;font-size:40px;font-weight:800}
+.fm-noin::after{content:"";width:3px;height:40px;background:#0071e3;margin-left:3px;animation:fmBlink 1s steps(1) infinite}
+.fm-alert{margin-left:auto;display:flex;align-items:center;gap:12px;padding:10px 18px;border-radius:12px;background:#e8620c;color:#fff;font-size:19px;font-weight:800;animation:fmPulseO 1.4s ease-in-out infinite;max-width:560px}
+.fm-alert .ic{width:34px;height:34px;border-radius:50%;background:#fff;color:#e8620c;display:grid;place-items:center;font-size:20px;flex:none}
+.fm-alert small{display:block;font-size:14px;font-weight:600;opacity:.95}
+.fm-items{top:178px;bottom:156px;overflow:hidden;display:flex;flex-direction:column}
+.fm-head{height:52px;flex:none;border-bottom:1px solid #e5e5ea;display:flex;align-items:center;gap:12px;padding:0 14px;white-space:nowrap}
+.fm-head .tt{font-size:18px;font-weight:800}
+.fm-head .mut{font-size:14px;color:#52606e}
+.fm-head .rt{margin-left:auto;display:flex;align-items:center}
+.fm-tablewrap{flex:1;min-height:0;overflow-y:auto}
+.fm-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.fm-table th{height:40px;font-size:14px;color:#6b7280;font-weight:600;text-align:right;padding:0 12px;border-bottom:1px solid #e5e7eb;background:#f9fafb;position:sticky;top:0;z-index:1}
+.fm-table th:nth-child(1),.fm-table th:nth-child(2){text-align:left}
+.fm-table th small{font-weight:500;font-size:12px;color:#9ca3af}
+.fm-table td{position:relative;height:66px;border-bottom:1px solid #eceef1;padding:0 12px;text-align:right;font-size:24px;font-weight:700}
+.fm-table td:nth-child(1){text-align:center;color:#8a94a0;font-size:15px;font-weight:600;padding:0}
+.fm-table td:nth-child(2){text-align:left;font-size:22px;position:relative}
+/* 品名の白い枠＋右の ▾（内場の開単と同じ・D 草稿 KdM1fJ ①）。枠は td の内側 6px・行の高さも列幅も変えない（裁定 111） */
+.fm-table td .fm-nbx{position:absolute;inset:6px;display:flex;align-items:stretch;border:1.5px solid #b9c0c8;border-radius:8px;background:#fff;overflow:hidden}
+.fm-table td .fm-nbx .pn{flex:1;min-width:0;flex-direction:row;align-items:stretch;padding:0 0 0 12px}
+.fm-table td .fm-nbx .dd{width:44px;flex:none;border-left:1px solid #e3e6ea;display:grid;place-items:center;font-size:22px;color:#0071e3}
+.fm-table td .fm-nbx .ph{color:#a9b0b8;font-size:18px;font-weight:500}
+.fm-table td:nth-child(7){white-space:nowrap;background:rgba(100,116,139,.05);padding:0 6px}
+.fm-table tr.e td{color:#c3c8cf;font-weight:500}
+.fm-table td.cur{box-shadow:inset 0 0 0 3px #0071e3;background:#f0f6ff}
+.fm-table td input{width:100%;height:100%;border:0;outline:0;background:transparent;text-align:right;font-weight:inherit;font-size:inherit;padding:0}
+.fm-table td input::placeholder{color:#c3c8cf;font-weight:500}
+.fm-table td .pn{display:block;width:100%;height:100%;text-align:left;display:flex;flex-direction:column;justify-content:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fm-table td .pn .pc{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.fm-table td .dustv{display:flex;align-items:center;justify-content:flex-end;gap:4px}
+.fm-table td .dustv input{width:3.2em;flex:none}
+.fm-table td .dustv .kg{font-size:.75em;color:#52606e}
+/* kg で引いた格（→ 30.00 kg）は字を一段下げて 1 行に収める（DT3 1200 幅で左の皮重へはみ出した） */
+.fm-table td .dustv.kgonly{font-size:.8em;white-space:nowrap}
+@keyframes fmBlink{50%{opacity:0}}
+.fm-table tr.busy td{background:#f4f4f6;color:#8e8e93}
+/* 内場が入力中の札は灰（紫にしない・D 10-18 の指摘を PC と揃える） */
+.fm-busy{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#6e6e73;color:#fff;font-size:13px;font-weight:700;white-space:nowrap}
+.fm-busy i{width:8px;height:8px;border-radius:50%;background:#fff;animation:fmBlink 1s steps(1) infinite}
+.fm-table tr.busy .dd{display:none}
+.fm-table td.chg{animation:fmChg 2.2s ease-out 1}
+@keyframes fmChg{0%{background:#fff6c2}70%{background:#fff6c2}100%{background:transparent}}
+/* 品名より先に重量を打った行：品名の欄を橙で囲み「品名を選ぶと保存」（大王 10-23） */
+.fm-table td.need{box-shadow:inset 0 0 0 2px #e8620c}
+.fm-need{font-size:12px;font-weight:700;color:#b25000;line-height:1.1}
+/* 「内場が変更」の札（裁定 278〔仮番〕）: 外場が「決定」するまで残る。浮かせて置くだけ（行の高さ・字の位置を動かさない・裁定 111）。手袋版の下限 16px */
+.fm-chg{position:absolute;top:2px;right:8px;z-index:2;padding:1px 8px;border-radius:999px;background:#fff1e0;box-shadow:inset 0 0 0 1.5px #e8620c;font-size:16px;font-weight:700;color:#b25000;line-height:1.25;white-space:nowrap;pointer-events:none}
+/* 書けなかった行：薄い赤＋「未保存」（8606 2026-10-25）。高さは変えない */
+.fm-table tr.unsaved td{background:#fff1f0}
+.fm-table tr.unsaved td:first-child{box-shadow:inset 4px 0 0 #d70015}
+.fm-unsaved{display:block;font-size:12px;font-weight:700;color:#d70015;line-height:1.1}
+.fm-jp{display:block;font-size:13px;font-weight:500;color:#8e8e93;line-height:1.1}
+.fm-plate2{display:flex;flex-direction:column;line-height:1.15}
+
+/* 下の帯 */
+.fm-co{position:absolute;left:0;right:0;bottom:0;height:98px;background:#fff;border-top:1px solid #cdd3da;display:flex;align-items:stretch}
+.fm-acts{flex:0 0 430px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:5px;padding:8px 16px;min-width:0}
+.fm-line{font-size:14px;color:#52606e;font-weight:600;max-width:100%;text-align:right;overflow-wrap:anywhere}
+.fm-line.g{color:#248a3d}.fm-line.o{color:#c2410c}.fm-line.r{color:#d70015}
+.fm-btns{display:flex;gap:10px}
+.fm-btn{height:54px;border-radius:8px;font-size:19px;font-weight:700;display:inline-flex;align-items:center;gap:8px;padding:0 22px;white-space:nowrap;background:rgba(100,116,139,.1);border:1px solid #cdd3da;color:#1d2935}
+.fm-btn.p{background:#0071e3;border-color:#0071e3;color:#fff}
+.fm-btn:disabled{background:#e5e5ea;border-color:#e5e5ea;color:#8e8e93;cursor:default}
+.fm-tri{width:0;height:0;border-left:8px solid #fff;border-top:6px solid transparent;border-bottom:6px solid transparent}
+
+/* 層（数字鍵盤・車両詳細・品目・履歴） */
+.fm-mask{position:absolute;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:5}
+.fm-kp{position:absolute;left:12px;top:176px;width:330px;background:#fff;border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.28);border:1px solid #cdd3da;padding:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;z-index:6}
+.fm-kp button{height:60px;border-radius:9px;background:#f1f2f4;display:grid;place-items:center;font-size:28px;font-weight:700}
+.fm-kp button.ok{background:#0071e3;color:#fff;font-size:20px}
+.fm-kp button:disabled{opacity:.4}
+.fm-sheet{width:min(860px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:hidden;background:#fff;border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.3);padding:18px 22px 20px;display:flex;flex-direction:column;gap:14px}
+.fm-sheet .hd{display:flex;align-items:center;gap:14px}
+.fm-sheet .hd b{font-size:20px}
+.fm-sheet .preview{margin-left:auto;font-size:22px;font-weight:800;padding:4px 14px;border-radius:8px;background:#f0f6ff;border:1px solid #c7dcf7}
+.fm-steps{display:flex;gap:6px}
+.fm-steps button{flex:1;text-align:center;height:44px;display:grid;place-items:center;border-radius:9px;background:#f1f2f4;font-size:16px;font-weight:700;color:#52606e;white-space:nowrap;overflow:hidden}
+.fm-steps button.on{background:#0071e3;color:#fff}
+.fm-steps button.done{background:#e8f2fd;color:#0b4f9c}
+.fm-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.fm-grid.r6{grid-template-columns:repeat(6,1fr)}
+.fm-grid button{min-height:56px;border-radius:9px;border:1px solid #cdd3da;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;font-weight:700;padding:4px;line-height:1.15}
+.fm-grid button i{font-style:normal;font-size:13px;font-weight:700;color:#0071e3}
+.fm-grid button.on{background:#0071e3;border-color:#0071e3;color:#fff}.fm-grid button.on i{color:#fff}
+.fm-grid .area{grid-column:1/-1;font-size:13px;color:#52606e;font-weight:700;padding-top:4px}
+.fm-kgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+.fm-kgrid button{height:62px;border-radius:9px;border:1px solid #cdd3da;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:26px;font-weight:700;line-height:1}
+.fm-kgrid button i{font-style:normal;font-size:14px;font-weight:700;color:#0071e3;margin-top:3px}
+.fm-kgrid button.on{background:#0071e3;border-color:#0071e3;color:#fff}.fm-kgrid button.on i{color:#fff}
+.fm-sheet .ft{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.fm-sheet .search{flex:none;background:#fff;color:#1d2935;height:48px;border:1px solid #cdd3da;border-radius:9px;padding:0 14px;font-size:18px;outline:0}
+.fm-sheet .numin{background:#fff;color:#1d2935;width:160px;height:54px;border:2px solid #0071e3;border-radius:8px;padding:0 12px;font-size:28px;font-weight:800;text-align:right;outline:0}
+.fm-htab{width:100%;border-collapse:collapse;font-size:18px}
+.fm-htab th{text-align:left;font-size:14px;color:#6e6e73;font-weight:600;padding:8px 10px;border-bottom:1px solid #d2d2d7}
+.fm-htab td{padding:12px 10px;border-bottom:1px solid #ececf0;font-weight:600}
+.fm-dnav{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700}
+.fm-dnav button{width:44px;height:44px;border-radius:10px;border:1px solid #d2d2d7;display:grid;place-items:center;color:#0071e3}
+.fm-dnav button:disabled{opacity:.35}
+.fm-toast{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:#1d1d1f;color:#fff;border-radius:14px;padding:14px 22px;font-size:18px;font-weight:700;box-shadow:0 12px 30px rgba(0,0,0,.3);z-index:7;white-space:nowrap}
+.fm-toast small{display:block;font-size:14px;font-weight:500;color:#d2d2d7;margin-top:2px}
+.fm-forced{position:absolute;left:50%;top:84px;transform:translateX(-50%);z-index:7;display:flex;flex-direction:column;gap:10px;width:min(680px,calc(100% - 32px))}
+.fm-forced-card{background:#fff;border:1px solid #d2d2d7;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+.fm-forced-line{border-radius:12px;padding:12px 14px;font-size:18px;font-weight:700;line-height:1.45;background:#f0f0f2;color:#3a3a3c}
+.fm-forced-line.warn{background:#fff1e6;color:#c2410c}
+.fm-forced-card .fm-pbtn{align-self:flex-end}
+.fm-err{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:#d70015;color:#fff;border-radius:12px;padding:10px 18px;font-size:16px;font-weight:700;z-index:7;white-space:nowrap}
+.fm-size{position:absolute;left:4px;bottom:2px;font-size:11px;font-weight:700;color:#c2410c;z-index:8;pointer-events:none}
+
+/* 低い画面（高 < 700）：上下を詰め、表の行を多く見せる。備考は見出しの釦へ */
+.fm-app.cmp .fm-tabs{height:60px}.fm-app.cmp .fm-tab{height:52px}.fm-app.cmp .fm-plus{width:46px;height:46px}
+.fm-app.cmp .fm-lang,.fm-app.cmp .fm-rb{height:40px;margin-bottom:8px}
+.fm-app.cmp .fm-veh{top:66px;height:66px}.fm-app.cmp .fm-big{font-size:34px}.fm-app.cmp .fm-platebtn{min-height:44px}.fm-app.cmp .fm-vbx{height:44px}.fm-app.cmp .fm-vbx .fm-big{font-size:28px}
+.fm-app.cmp .fm-noin{height:50px;font-size:34px}
+.fm-app.cmp .fm-kp{top:136px}
+.fm-app.cmp .fm-alert{padding:6px 14px;font-size:17px}.fm-app.cmp .fm-alert small{font-size:12px}
+.fm-app.cmp .fm-items{top:140px;bottom:84px}.fm-app.cmp .fm-head{height:44px}
+.fm-app.cmp .fm-table th{height:32px}.fm-app.cmp .fm-table td{height:54px;font-size:22px}
+.fm-app.cmp .fm-co{height:76px}.fm-app.cmp .fm-btn{height:48px}
+.fm-app.cmp .fm-toast{top:70px}
+.fm-app.cmp .fm-err{bottom:88px}
+.fm-app.tight .fm-tab{min-width:104px}
+.fm-app.tight .fm-acts{flex-basis:380px}
+/* 狭い画面（幅 < 1000・縦持ち）：ダストの欄は一段小さく折り返さない */
+.fm-app.nar .fm-table td{font-size:22px}
+.fm-app.nar .fm-acts{flex-basis:340px}.fm-app.nar .fm-veh{gap:20px}.fm-app.nar .fm-platebtn{min-width:240px}
+.fm-app.cmp .fm-acts{padding:4px 16px;gap:2px}.fm-app.cmp .fm-line{font-size:13px;line-height:1.3}
+
+/* 層の中身だけを巻き、見出し・段・下の釦は常に見せる（1000×480 で「決定」が画面外へ落ちた） */
+.fm-sheet>.hd,.fm-sheet>.fm-steps,.fm-sheet>.ft{flex:none}
+.fm-sheet>.fm-grid,.fm-sheet>.fm-kgrid,.fm-sheet>.fm-hwrap{flex:1 1 auto;min-height:0;overflow:auto;padding:2px}
+.fm-app.cmp .fm-sheet{padding:12px 16px 14px;gap:10px}
+.fm-app.cmp .fm-kgrid button{height:52px}
+.fm-nop{font-size:.62em;font-weight:800;white-space:nowrap}
+/* 車番 未入力（10-26 裁定 140）：黄色の札。0＝ナンバーなしとは別の色 */
+.fm-noyet{display:inline-flex;align-items:center;gap:8px;font-size:.62em;font-weight:800;white-space:nowrap;background:#fff4c2;color:#7a4b00;border:2px solid #f5b800;border-radius:8px;padding:2px 10px}
+button.fm-noyet{font-size:24px;min-height:56px;cursor:pointer}
+button.fm-noyet .ed{font-size:15px;font-weight:700;color:#0071e3}
+/* 「あとで」は「次」の段（D 規範 b・規範に黄は無い。白地＋濃い 2px 枠＋濃い字） */
+.fm-btn.fm-later{background:#fff;border:2px solid #1d2935;color:#1d2935;font-weight:800}
+
+/* ===== 接続コード画面（D 草稿 v1 https://claude.ai/artifact/LjjGehDh5FoSAjBwD9Bg4p）の .m-* を fm-p* / fm-* へ ===== */
+.fm-pair{display:flex;flex-direction:column}
+.fm-pair.en{font-family:-apple-system,"Helvetica Neue",Arial,"Hiragino Sans",sans-serif}
+.fm-pbar{height:70px;flex:none;background:#e9eaee;display:flex;align-items:center;gap:10px;padding:0 12px}
+.fm-pbar .sp{flex:1}
+.fm-pbar .fm-lang,.fm-pbar .fm-rb{margin-bottom:0}
+.fm-rb.no i{background:#8e8e93}
+.fm-pbody{flex:1;display:flex;gap:28px;padding:22px 28px;min-height:0}
+.fm-pleft{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:18px}
+.fm-pright{flex:0 0 auto;display:flex;align-items:center}
+.fm-ph{font-size:34px;font-weight:800;line-height:1.25}
+.fm-pp{font-size:19px;color:#52606e;font-weight:600}
+.fm-cells{display:flex;gap:12px}
+.fm-cell{width:84px;height:104px;border-radius:12px;background:#fff;border:2px solid #cdd3da;display:grid;place-items:center;font-size:56px;font-weight:800}
+.fm-cell.cur{border-color:#0071e3;box-shadow:0 0 0 4px rgba(0,113,227,.18)}
+.fm-cell.cur::after{content:"";width:3px;height:56px;background:#0071e3;display:block;animation:fmBlink 1s steps(1) infinite}
+.fm-cell.lock{background:#eef0f3;color:#8e8e93;border-color:#d8dce1}
+.fm-msg{border-radius:12px;padding:14px 18px;font-size:19px;font-weight:700;line-height:1.45;display:flex;gap:12px;align-items:flex-start}
+.fm-msg .ic{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:18px;font-weight:800;color:#fff;margin-top:1px}
+.fm-msg small{display:block;font-size:16px;font-weight:600;margin-top:4px;opacity:.9}
+.fm-msg.err{background:#fff1f0;border:1px solid #f3b5b9;color:#b0000f}.fm-msg.err .ic{background:#d70015}
+.fm-msg.warn{background:#fff4ec;border:1px solid #f5c9a8;color:#a23f00}.fm-msg.warn .ic{background:#e8620c}
+.fm-msg.info{background:#eef5ff;border:1px solid #b6d4f7;color:#004c9e}.fm-msg.info .ic{background:#0071e3}
+.fm-msg.grey{background:#f2f2f4;border:1px solid #d8dce1;color:#3a4652}.fm-msg.grey .ic{background:#8e8e93}
+.fm-cd{font-size:40px;font-weight:800;letter-spacing:.02em;margin-top:6px;display:block;color:#a23f00}
+.fm-pkp{display:grid;grid-template-columns:repeat(3,var(--k,128px));grid-auto-rows:var(--kh,96px);gap:12px;background:#fff;border:1px solid #d2d2d7;border-radius:16px;padding:14px}
+.fm-pkey{border-radius:12px;background:#eef0f3;display:grid;place-items:center;font-size:40px;font-weight:700}
+.fm-pkey:active:not(:disabled){background:#dfe3e8}
+.fm-pkey.go{background:#0071e3;color:#fff;font-size:24px;font-weight:800}
+.fm-pkey.go.off{background:#a9cdf5;cursor:default}
+.fm-pkp.dis .fm-pkey{background:#f5f6f8;color:#c3c7cd;cursor:default}
+.fm-pkp.dis .fm-pkey.go{background:#d8dce1;color:#fff}
+.fm-spin{width:28px;height:28px;border-radius:50%;border:4px solid #b6d4f7;border-top-color:#0071e3;animation:fmSpin 1s linear infinite;flex:none}
+@keyframes fmSpin{to{transform:rotate(360deg)}}
+.fm-pbtns{display:flex;gap:12px;flex-wrap:wrap}
+.fm-pbtn{height:60px;padding:0 26px;border-radius:12px;display:inline-flex;align-items:center;font-size:21px;font-weight:800;background:#fff;border:1px solid #cdd3da;color:#1d2935;white-space:nowrap}
+.fm-pbtn.pri{background:#0071e3;border-color:#0071e3;color:#fff}
+.fm-pbtn.redf{background:#d70015;border-color:#d70015;color:#fff}
+.fm-pbtn:disabled{background:#e5e5ea;border-color:#e5e5ea;color:#8e8e93;cursor:default}
+
+/* 開単画面の「⋯」と外す確認（⑧） */
+.fm-menu{flex:none;width:52px;height:44px;margin-bottom:12px;border-radius:10px;background:#fff;border:1px solid #d2d2d7;display:grid;place-items:center;font-size:22px;font-weight:800;color:#1d2935}
+.fm-menu.on{border-color:#0071e3;color:#0071e3;box-shadow:0 0 0 2px rgba(0,113,227,.25)}
+.fm-app.cmp .fm-menu{height:40px;margin-bottom:8px}
+.fm-dropscrim{position:absolute;inset:0;z-index:8}
+/* ⋯ の菜単は幅 760（D 規範 e・説明を同じ行の右へ置いて 9 項を一屏に。狭い画面では画面に収める） */
+.fm-drop{position:absolute;right:12px;top:66px;width:760px;max-width:calc(100% - 24px);background:#fff;border:1px solid #d2d2d7;border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:8px;z-index:9;display:flex;flex-direction:column;max-height:calc(100% - 78px);overflow:auto}
+.fm-drop>*{flex:none}
+.fm-app.cmp .fm-drop{top:56px;max-height:calc(100% - 68px)}
+.fm-drop button{padding:0 16px;font-size:22px;font-weight:700;border-radius:10px;text-align:left}
+.fm-drop button:active{background:#f1f2f4}
+.fm-drop .dv{height:1px;background:#e5e5ea;margin:6px 0}
+.fm-drop .rd{color:#d70015}
+.fm-drop .mut{font-size:16px;font-weight:600;color:#6e6e73;padding:6px 16px}
+.fm-drop button:disabled{opacity:.4}
+.fm-drop .rd+.mut{padding-top:0;margin-top:-6px}
+.fm-scrim{position:absolute;inset:0;background:rgba(0,0,0,.38);display:grid;grid-template-rows:minmax(0,1fr);place-items:center;z-index:10}
+.fm-dlg{width:min(640px,90%);max-height:calc(100% - 24px);overflow:auto;background:#fff;border-radius:18px;padding:26px 28px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+/* 遮罩の行は画面の高さ（minmax(0,1fr)）。auto 行だと % が内容の高さに対して効き、画面の外へはみ出す。
+   框＋失敗の予約枠を 1 本の縦列にして一緒に中央へ置く。列が画面に収まらなければ框の中が滾動する（枠は押し出されない） */
+.fm-dlg-col{width:min(640px,90%);max-height:calc(100% - 24px);display:flex;flex-direction:column;gap:8px}
+.fm-dlg-col>.fm-dlg{width:100%;max-height:none;min-height:0;flex:0 1 auto}
+.fm-dlg-errslot{flex:none;height:88px} /* 2 行の札（discardSent は 4 語とも 2 行）まで収まる高さ */
+.fm-dlg-err{box-shadow:0 12px 30px rgba(0,0,0,.25)}
+.fm-dlg h3{margin:0;font-size:28px;font-weight:800}
+.fm-dlg p{margin:0;font-size:19px;font-weight:600;color:#3a4652;line-height:1.5}
+.fm-dlg .fm-pbtns{justify-content:flex-end;margin-top:6px}
+
+/* 低い画面（≤600）は詰める・縦持ちは上下に並べる */
+.fm-pair.ptight .fm-pbody{padding:12px 18px;gap:18px}
+.fm-pair.ptight .fm-ph{font-size:26px}.fm-pair.ptight .fm-pp{font-size:16px}
+.fm-pair.ptight .fm-cell{width:62px;height:76px;font-size:42px}.fm-pair.ptight .fm-cell.cur::after{height:40px}
+.fm-pair.ptight .fm-cells{gap:8px}
+.fm-pair.ptight .fm-msg{font-size:16px;padding:10px 14px}.fm-pair.ptight .fm-msg small{font-size:14px}
+.fm-pair.ptight .fm-cd{font-size:30px}
+.fm-pair.ptight .fm-pleft{gap:10px}
+.fm-pair.ptight .fm-pbtn{height:52px;font-size:18px;padding:0 18px}
+.fm-pair.pport .fm-pbody{flex-direction:column;justify-content:center;align-items:center}
+.fm-pair.pport .fm-pleft{flex:none;width:100%;max-width:700px}
+/* 固定端末の入場（V164・草稿 v2）: 鍵盤なし・中央に一列 */
+.fm-pentry{justify-content:center}
+.fm-pentry .fm-pleft{flex:0 1 760px}
+.fm-pname{height:72px;border-radius:12px;border:2px solid #cdd3da;background:#fff;padding:0 20px;font-size:30px;font-weight:700;color:#1d1d1f;width:100%}
+.fm-pname:focus{outline:none;border-color:#0071e3;box-shadow:0 0 0 4px rgba(0,113,227,.18)}
+.fm-pair.ptight .fm-pname{height:58px;font-size:24px}
+.fm-app.cmp .fm-dlg{padding:16px 20px;gap:10px}.fm-app.cmp .fm-dlg h3{font-size:24px}.fm-app.cmp .fm-dlg p{font-size:17px}
+
+/* ===== 大きい画面（D 草稿 https://claude.ai/artifact/ESrdoNMi7nfLrVL48CTj6S ・大王 10-21 問答卡：品目 B・かな ①・主画面 (1)〜(6)） ===== */
+/* 釦は最小 56px（手袋でも押せる）。層は画面いっぱい */
+.fm-sheet.big{width:calc(100% - 24px);height:calc(100% - 24px);max-height:none;padding:14px 16px 12px;gap:10px}
+.fm-sheet.big>.fm-rg,.fm-sheet.big>.fm-cl,.fm-sheet.big>.fm-kana,.fm-sheet.big>.fm-pkb,.fm-sheet.big>.fm-vn{flex:1 1 auto;min-height:0}
+.fm-sheet.big .hd b{font-size:24px}
+.fm-sheet.big .ft .fm-btn{height:60px;font-size:20px}
+.fm-btn.wide{min-width:220px;justify-content:center}
+.fm-sheet.big .fm-steps button{height:52px;font-size:18px}
+
+/* (3) 車番：左に特大の数字・右に 3×4 の鍵 */
+.fm-vn{display:grid;grid-template-columns:1fr minmax(360px,560px);gap:16px}
+.fm-vn .big{background:#f2f2f7;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:12px;min-width:0}
+.fm-vn .big b{font-size:190px;line-height:1;letter-spacing:8px;font-weight:800;min-height:190px}
+.fm-vn .big span{font-size:22px;color:#6b6f7a;font-weight:700;text-align:center}
+.fm-vkeys{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:10px}
+.fm-vkeys button{border-radius:14px;background:#fff;border:1.5px solid #dfe3ea;box-shadow:0 1px 2px rgba(0,0,0,.06);font-size:60px;font-weight:800;display:grid;place-items:center}
+.fm-vkeys button.s{font-size:26px;color:#6b6f7a}
+.fm-vkeys button:active{background:#e8f1ff}
+
+/* (1) 重量：鍵盤は品名の列（No＋品名）の上に浮かぶ。表は縮めない・字も変えない（大王 10-23）。left/width は JS が列の実寸で入れる */
+.fm-wpad{position:absolute;left:12px;top:178px;bottom:106px;width:440px;background:#fff;border:1px solid #cdd3da;border-radius:14px;display:flex;flex-direction:column;padding:12px;gap:8px;z-index:4;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.fm-wpad .lb{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:800;color:#0071e3;white-space:nowrap}
+.fm-wpad .lb span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:flex;flex-direction:column;line-height:1.15}
+.fm-wpad .lb span small{font-size:15px;color:#1d2935;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.fm-wpad .lb button{height:44px;padding:0 16px;border-radius:10px;border:1.5px solid #cdd3da;background:#fff;color:#1d2935;font-size:17px;font-weight:700}
+.fm-wpad .dv{height:56px;flex:none;border-radius:12px;background:#f2f2f7;font-size:44px;font-weight:800;display:flex;align-items:center;justify-content:flex-end;padding:0 18px}
+.fm-wpad .kk{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(0,1fr);gap:8px}
+/* C 版: 右列に ⌫・小数点・「.5」（縦 2 段）、0 は横 3 列（D 草稿 BcR4GFore3xSWM3UQuymtp v3・大王 10-23） */
+.fm-wpad .kk .dot,.fm-wpad .kk .half{background:#e3eefc;color:#0060c0;border-color:#c9dcf6}
+.fm-wpad .kk .half{grid-row:span 2}
+.fm-wpad .kk .zero{grid-column:span 3}
+.fm-wpad .kk button:disabled{opacity:.35}
+.fm-wpad .dv .u{font-size:24px;font-weight:700;color:#52606e;margin-left:8px}
+.fm-wpad .sg{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+.fm-wpad .sg button{height:52px;border-radius:12px;border:2px solid #cdd3da;background:#fff;color:#52606e;font-size:26px;font-weight:800;line-height:1.05;display:flex;align-items:center;justify-content:center;gap:8px}
+.fm-wpad .sg button small{font-size:14px;font-weight:700}
+/* 選んでいる方＝濃い実心（D 規範 f・青い実心は「主」の釦だけ） */
+.fm-wpad .sg button.on{background:#1d2935;border-color:#1d2935;color:#fff}
+.fm-wpad .why{flex:none;text-align:center;font-size:16px;font-weight:700;color:#6e6e73}
+.fm-wpad .kk button{border-radius:12px;background:#f5f6f8;border:1.5px solid #dfe3ea;font-size:36px;font-weight:800}
+.fm-wpad .kk button:active{background:#e8f1ff}
+.fm-wpad .ac{display:flex;gap:8px;flex:none}
+.fm-wpad .ac button{flex:1;height:64px;border-radius:12px;font-size:20px;font-weight:800;border:1.5px solid #cdd3da;background:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
+.fm-wpad .ac .ok{height:64px;background:#0071e3;color:#fff;border-color:#0071e3;font-size:30px;letter-spacing:.08em}
+/* 同時編集（2.0 11-09 ②③）: 内場が開いている格を変えた札は値の欄に重ねる／行が消えたら「決定」の席を 2 つに分ける（同じ幅）／上の赤い帯は浮き層（裁定 111） */
+.fm-wpad .dv{position:relative}
+.fm-wpad .dv .ofc{position:absolute;left:12px;top:50%;transform:translateY(-50%);max-width:55%;font-size:15px;font-weight:800;color:#b25000;background:#fff4e5;border-radius:8px;padding:3px 8px;line-height:1.2;white-space:normal;letter-spacing:0}
+.fm-wpad .ac .gn{flex:1;min-width:0;display:flex;gap:8px}
+.fm-wpad .ac .gn .nw{background:#0071e3;color:#fff;border-color:#0071e3;font-size:19px}
+.fm-wpad .ac .gn .dc{color:#d70015;border-color:#f2b8bd;font-size:19px}
+.fm-goneband{position:absolute;left:0;right:0;top:0;min-height:56px;background:#d70015;color:#fff;font-size:24px;font-weight:800;display:flex;align-items:center;padding:8px 22px;z-index:5;line-height:1.25;pointer-events:none}
+/* 秤の「↓」（D 草稿 v9）：幅 96px 固定・2 段。「決定」は残りを取る。数は JS が字を縮める（省略記号で桁を消さない） */
+.fm-wpad .ac .tk{flex:none;width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 4px;text-overflow:clip;line-height:1.1}
+.fm-wpad .ac .tk small{font-size:12px;font-weight:600;color:#6e6e73}
+.fm-wpad .ac .tk b{font-weight:800;color:#1d1d1f}
+.fm-wpad .ac .tk.taken b{color:#aeaeb2}
+.fm-wpad .ac .tk .mn{font-size:12px;font-weight:600;color:#86868b;border:1px dashed #cdd3da;border-radius:6px;padding:1px 4px}
+.fm-wpad .ac .tk .nt{font-size:12px;font-weight:700;color:#b25000;white-space:normal}
+/* 鍵盤は車番の箱の右（空き）まで上げて鍵の高さを取る（DT3 実寸 1200×719 でダスト切替を出すと鍵が 34px に潰れた）。戻し中は箱の右に案内が出るので上げない */
+/* 鍵盤は左（No＋品名の列）なので、右の「戻ってきました」の案内とは重ならない —— 戻し中も上まで伸ばす（#1051 A RETURN: 戻し中の鍵 34px） */
+.fm-app:not(.cmp):not(.sht) .fm-wpad{top:78px}
+.fm-app.cmp .fm-wpad{top:140px;bottom:84px;padding:8px;gap:6px}
+.fm-app.cmp .fm-wpad .dv{height:56px;font-size:40px}
+.fm-app.cmp .fm-wpad .ac button{height:56px}
+/* DT3 の Chrome 実寸 1200×600（cmp）で 4 段目「. 0 ⌫」が「完了／次へ」の下へ潜った（10-21 実機）。行は min-content で縮まないので minmax(0,1fr)＋字を一段下げる */
+.fm-app.cmp .fm-wpad .kk{gap:6px}
+.fm-app.cmp .fm-wpad .kk button{font-size:30px;min-height:0}
+
+/* (2) 地名：左に地方 14・右にその地方の地名 */
+.fm-rg{display:grid;grid-template-columns:310px 1fr;gap:12px}
+.fm-areas{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(7,minmax(0,1fr));gap:6px;min-height:0}
+.fm-areas button{border-radius:12px;background:#f5f6f8;font-size:21px;font-weight:800;min-height:56px}
+/* 1200×600（cmp）では 7 段×56px が下の「わからない・とばす」へはみ出し「四国・九州」を覆った（10-21 DT3 実機） */
+.fm-app.cmp .fm-areas button{min-height:0}
+.fm-areas button.sel{background:#0071e3;color:#fff}
+.fm-rn{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(72px,104px);gap:10px;align-content:start;background:#f5f6f8;border-radius:16px;padding:12px;overflow:auto;min-height:0}
+.fm-rn button{border-radius:14px;background:#fff;border:1.5px solid #e3e6ec;font-size:32px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.fm-rn button.long{font-size:26px}
+.fm-rn button i{font-style:normal;font-size:15px;font-weight:700;color:#0071e3}
+.fm-rn button.on{background:#e8f1ff;outline:4px solid #0071e3;outline-offset:-2px}
+
+/* (4) 分類番号：左に 25 個・右に常駐の画面の鍵盤（10-26 裁定 134・「その他」を押さない） */
+.fm-cl{display:grid;grid-template-columns:minmax(0,1fr) 470px;gap:14px}
+.fm-cg{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:8px;min-height:0}
+.fm-cg button{border-radius:12px;background:#fff;border:1.5px solid #dfe3ea;font-size:30px;font-weight:800;min-height:56px}
+.fm-cg button.on{background:#e8f1ff;outline:4px solid #0071e3;outline-offset:-2px}
+.fm-op{background:#f5f6f8;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.fm-op .nt{font-size:15px;color:#6b6f7a;font-weight:700}
+.fm-op .bx{display:flex;gap:10px;justify-content:center}
+.fm-op .bx i{font-style:normal;width:88px;height:88px;border-radius:12px;background:#fff;border:2px solid #cdd3da;font-size:54px;font-weight:800;display:grid;place-items:center}
+.fm-op .bx i.cur{border:4px solid #0071e3}
+.fm-op .dg,.fm-op .lt{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;flex:1;min-height:0}
+.fm-op .dg button,.fm-op .lt button{border-radius:12px;background:#fff;border:1.5px solid #dfe3ea;font-size:32px;font-weight:800;min-height:56px}
+.fm-op button:disabled{background:#eceef1;color:#c3c7cd;cursor:default}
+.fm-op .ac{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fm-op .ac button{height:60px;border-radius:12px;font-size:22px;font-weight:800;background:#fff;border:1.5px solid #cdd3da}
+.fm-op .ac button.p{background:#0071e3;color:#fff;border-color:#0071e3}
+.fm-op .ac button:disabled{background:#eceef1;border-color:#dfe3ea;color:#c3c7cd}
+.fm-op .ac button.p:disabled{background:#a9cdf5;border-color:#a9cdf5;color:#fff}
+
+/* かな：五十音表 10 列×5 段（列＝行・上から あ段→お段・段の見出しなし） */
+.fm-kana{display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(5,1fr);grid-auto-flow:column;gap:8px}
+.fm-kana button,.fm-kana span{border-radius:14px;min-height:56px}
+.fm-kana button{background:#fff;border:1.5px solid #dfe3ea;box-shadow:0 1px 2px rgba(0,0,0,.06);font-size:44px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.fm-kana button i{font-style:normal;font-size:16px;font-weight:700;color:#0071e3;margin-top:4px}
+.fm-kana button.on{background:#e8f1ff;outline:4px solid #0071e3;outline-offset:-2px}
+.fm-kana span{background:#f4f5f7;border:1.5px dashed #e6e8ec}
+
+/* 品目選び（裁定 162〔仮番〕・D 草稿 DrgZDTvwtXWauquRPVf861 案 B）：上に「この車のいつもの」の帯（いつも同じ高さ・裁定 111）・下に 12 の大分類 4×3。
+   大分類を押すと一覧（左に 12 分類の縦の列・右に品目）。検索欄は無い */
+.fm-pk .hd .fm-pkrow{font-size:19px;font-weight:700;color:#3a3a3c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fm-pk .hd .fm-pkact{margin-left:auto;display:flex;gap:10px;flex:none}
+.fm-pk .hd .fm-pkcat{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.fm-pk .hd .fm-pkcat i{width:18px;height:18px;border-radius:4px}
+.fm-pkhome{display:flex;flex-direction:column;gap:10px}
+/* 品名の首頁（手袋版 ③・大王 11-10 Q1）: いつもの 12 枡（4×3・この車の品目は左上に青の「この車」）＋下に「全部の品目（分類から）」。
+   枡は高さを決め打ちせず切り取らない（長い訳名でも日本語の小字を残す）。読めない時も 12 の場所は空の枡で残し、一言は上に浮かべる（111） */
+.fm-pkglove{display:flex;flex-direction:column;gap:12px}
+.fm-ugrid{position:relative;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:12px}
+.fm-ugrid>button{position:relative;min-width:0;min-height:0;border-radius:16px;background:#fff;border:3px solid #1d2935;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:30px 8px 8px;color:#1d1d1f}
+.fm-ugrid>button .in{font-weight:800;line-height:1.15;display:flex;flex-direction:column;align-items:center;text-align:center;overflow-wrap:anywhere}
+.fm-ugrid>button .car{position:absolute;left:8px;top:8px;padding:2px 10px;border-radius:999px;background:#0071e3;color:#fff;font-size:16px;font-weight:800;line-height:1.4}
+.fm-ugrid>button.on{outline:5px solid #0071e3;outline-offset:-2px}
+.fm-ugrid .ph{border-radius:16px;border:2px dashed #d8dce2}
+.fm-ugrid .why{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:90%;padding:16px 24px;border-radius:14px;background:#fff;border:2px solid #d1d1d6;font-size:24px;font-weight:700;color:#3a3a3c;text-align:center}
+.fm-app .fm-uall{flex:none;height:96px;font-size:30px;font-weight:800;border:3px solid #1d2935;border-radius:16px;background:#fff;color:#1d2935}
+.fm-cats{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:10px}
+.fm-cats>button{position:relative;min-width:0;min-height:0;overflow:hidden;border-radius:14px;background:#fff;border:1.5px solid #c7ccd3;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;padding:8px 14px 8px 24px;text-align:left;color:#1d1d1f}
+.fm-cats>button>i{position:absolute;left:0;top:0;bottom:0;width:10px}
+.fm-cats>button b{font-size:32px;font-weight:800;line-height:1.1}
+.fm-cats>button .n{position:absolute;right:12px;top:8px;font-size:15px;font-weight:700;color:#6e6e73}
+.fm-cats>button .ex{max-width:100%;font-size:15px;font-weight:600;color:#6e6e73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-cats>button.on{border:3px solid #0071e3;padding-left:22px}
+.fm-cats>button:disabled{opacity:.45}
+/* 分類が 13 以上で 5・6 列になったら名前を詰める（PC の分類数で枡が増える・大王 11-01）。名前は 1 行・件数の札と重ねない */
+.fm-cats[data-cols="5"]>button b{font-size:24px;white-space:nowrap;max-width:calc(100% - 34px);overflow:hidden;text-overflow:ellipsis}
+.fm-cats[data-cols="6"]>button b{font-size:20px;white-space:nowrap;max-width:calc(100% - 30px);overflow:hidden;text-overflow:ellipsis}
+.fm-pklist{display:grid;grid-template-columns:168px minmax(0,1fr);gap:16px}
+.fm-pklist .rail{display:grid;grid-template-rows:repeat(12,minmax(0,1fr));gap:4px;min-height:0}
+.fm-pklist .rail button{display:flex;align-items:center;gap:8px;min-height:0;padding:0 10px;border-radius:10px;border:1px solid #d1d1d6;background:#fff;font-size:17px;font-weight:800;color:#1d1d1f;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-pklist .rail button i{flex:none;width:12px;height:12px;border-radius:3px}
+.fm-pklist .rail button.on{background:#0071e3;border-color:#0071e3;color:#fff}
+.fm-pklist .rail button:disabled{opacity:.45}
+.fm-pklist .items{display:grid;grid-auto-rows:minmax(96px,auto);align-content:start;gap:10px;overflow:auto;min-height:0}
+.fm-pklist .items>button{border-radius:14px;background:#fff;border:1.5px solid #c7ccd3;padding:10px 8px;color:#1d1d1f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.fm-pklist .items>button .in{font-size:24px;font-weight:800;line-height:1.2;display:flex;flex-direction:column;align-items:center;text-align:center;overflow-wrap:anywhere}
+.fm-pklist .items>button .tag{font-size:14px;font-weight:700;color:#0071e3}
+.fm-pklist .items>button.on{border:3px solid #0071e3;background:#f0f6ff}
+/* 低い画面（高さ < 600）は帯と分類の字を一段小さく */
+.fm-app.sht .fm-cats>button b{font-size:24px}
+.fm-app.sht .fm-cats[data-cols="5"]>button b{font-size:20px}
+.fm-app.sht .fm-cats[data-cols="6"]>button b{font-size:18px}
+.fm-app.sht .fm-pklist .rail button{font-size:15px}
+
+/* (5) 状態は色の札（24px）・切れたら上に整幅の赤い帯 */
+.fm-acts{flex:1 1 auto;flex-direction:row;align-items:center;justify-content:flex-end;gap:12px}
+.fm-line{min-height:56px;border-radius:14px;display:flex;align-items:center;padding:6px 18px;font-size:22px;font-weight:800;line-height:1.2;text-align:left;flex:0 1 auto;min-width:0}
+.fm-line.i{background:#f2f2f7;color:#3a3a3c}
+.fm-line.g{background:#e7f6ec;color:#1d7a35}
+.fm-line.o{background:#fff1e6;color:#b34700}
+.fm-line.r{background:#ffe5e7;color:#b0000f}
+/* 送れる＝青い字・背景なし・2 行（外場改動清单 第 6 条・D aft-main）／切れている間は枠を空けて残す（第 10 条・裁定 111） */
+.fm-line.b{background:transparent;color:#0071e3;text-align:right;white-space:pre-line}
+.fm-line.fm-hide{visibility:hidden}
+/* 切れている間の唯一の釦「結果を確認」の黄の縁（D 草稿 aft-off） */
+.fm-btn.fm-hl{box-shadow:0 0 0 3px #ffcc00}
+.fm-btns .fm-btn{height:66px;font-size:22px;padding:0 26px}
+/* 未送信の来場を削除（大王 10-22 草稿 A）：帯の左端・送信から離す・赤枠白地で送信と見分ける */
+.fm-acts .fm-del{margin-right:auto;flex:0 0 auto;height:66px;font-size:20px;padding:0 20px;background:#fff;border:2px solid #d70015;color:#d70015}
+.fm-acts .fm-del:disabled{background:#fff;border-color:#e5e5ea;color:#8e8e93}
+.fm-app.cmp .fm-acts .fm-del{height:56px;font-size:18px;padding:0 14px}
+.fm-offband{position:absolute;left:0;right:0;bottom:98px;min-height:66px;background:#d70015;color:#fff;font-size:26px;font-weight:800;display:flex;align-items:center;padding:8px 22px;z-index:3;line-height:1.25}
+.fm-app.offl .fm-items{bottom:222px}
+.fm-app.cmp .fm-line{min-height:48px;font-size:18px;padding:4px 12px}
+.fm-app.cmp .fm-btns .fm-btn{height:56px;font-size:20px}
+/* 幅 1000 未満: 説明の札が削除と送信の釦に挟まれて縦に伸び、帯（高さ固定）からはみ出した（2026-10-25 941px で札 117×170 を実測）。
+   余白と釦の左右を詰めて札の幅を空け、字を小さくして帯の中に収める。帯の高さは変えない（裁定 111） */
+.fm-app.nar .fm-acts{gap:8px;padding-left:10px;padding-right:10px}
+.fm-app.nar .fm-acts .fm-del{padding:0 12px;font-size:18px}
+.fm-app.nar .fm-btns .fm-btn{padding:0 16px;font-size:20px}
+.fm-app.nar .fm-line{font-size:15px;line-height:1.2;padding:4px 10px;max-height:66px;overflow:hidden}
+.fm-app.nar.cmp .fm-line{max-height:56px;font-size:14px}
+.fm-app.cmp .fm-offband{bottom:76px;min-height:52px;font-size:21px}
+.fm-app.cmp.offl .fm-items{bottom:136px}
+
+/* (6) 右上：56px・言語は 1 つの釦 */
+.fm-rb,.fm-menu{height:56px;margin-bottom:7px}
+.fm-menu{width:60px;font-size:28px}
+.fm-rb{font-size:17px;padding:0 14px}
+.fm-rb.off{background:#d70015;color:#fff;border-color:#d70015}.fm-rb.off i{background:#fff}
+.fm-langbtn{flex:none;height:56px;margin-bottom:7px;padding:0 16px;border-radius:10px;background:#fff;border:1px solid #d2d2d7;display:flex;align-items:center;gap:6px;font-size:19px;font-weight:700;white-space:nowrap}
+.fm-langbtn .cv{font-size:14px;color:#6e6e73}
+.fm-langbtn.on{border-color:#0071e3;color:#0071e3;box-shadow:0 0 0 2px rgba(0,113,227,.25)}
+.fm-langmenu{right:90px;width:330px;gap:8px}
+.fm-langmenu button{height:76px;font-size:28px;font-weight:800;display:flex;align-items:center;padding:0 20px;background:#f5f6f8}
+.fm-langmenu button.on{background:#e8f1ff;outline:4px solid #0071e3;outline-offset:-2px}
+.fm-langmenu button small{margin-left:auto;font-size:20px;color:#0071e3}
+.fm-plus{width:56px;height:56px;margin-bottom:7px}
+.fm-app.cmp .fm-rb,.fm-app.cmp .fm-menu,.fm-app.cmp .fm-langbtn,.fm-app.cmp .fm-plus{height:50px;margin-bottom:5px}
+.fm-head{height:60px}
+.fm-app.tight .fm-langbtn{padding:0 12px}
+/* 鍵盤が開いて表が縮んだら、ダストの kg は % の下へ（隣の欄へはみ出さない） */
+/* 品目の層：釦は上の帯（.hd）にまとめ、分類 11 個を 56px で縦に収める */
+.fm-sheet.big .hd{gap:10px}
+.fm-sheet.big .hd .fm-btn{height:56px;font-size:19px;flex:none}
+.fm-sheet .hd .fm-ask{margin-left:auto;display:flex;gap:10px;align-items:center;font-weight:800;font-size:19px}
+/* 低い画面（.cmp＝1333×680 等）は分類を 2 列×6 段にする（縦 1 列だと 56px が入らない） */
+.fm-vkeys button[aria-label="backspace"]{font-size:48px;color:#1d2935}
+/* 備考：✎ の釦は「行を追加」と同じ高さ・広い画面の帯は欄いっぱいを押せる */
+/* ダストの欄は欄全体を押せる（入力は小さい）ので指の形にする */
+.fm-table td[data-wcell]{cursor:pointer}
+
+/* ===== 低い画面（高さ < 600・1000×480 / 1143×566 —— #1017 Codex P1） =====
+   層の「とばす・取消・決定」を見出しの帯の右へ上げ、残りの高さを全部中身に回す。それでも入らないときは中身だけを巻く */
+.fm-app.sht .fm-sheet.big{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr);width:calc(100% - 12px);height:calc(100% - 12px);padding:8px 12px 10px;gap:8px}
+.fm-app.sht .fm-sheet.big>*{grid-column:1/-1;min-height:0}
+.fm-app.sht .fm-sheet.big>.hd{grid-column:1;grid-row:1;min-width:0}
+.fm-app.sht .fm-sheet.big>.ft{grid-column:2;grid-row:1;flex-wrap:nowrap;align-items:center}
+.fm-app.sht .fm-sheet.big>.fm-steps{grid-row:2}
+.fm-app.sht .fm-sheet.big>.fm-rg,.fm-app.sht .fm-sheet.big>.fm-cl,.fm-app.sht .fm-sheet.big>.fm-kana,.fm-app.sht .fm-sheet.big>.fm-pkb,.fm-app.sht .fm-sheet.big>.fm-vn{grid-row:3;overflow:auto}
+.fm-app.sht .fm-sheet.big .ft .fm-btn{height:56px;font-size:18px;padding:0 16px;margin-right:0!important}
+.fm-app.sht .fm-sheet.big .ft .fm-btn.wide{min-width:160px}
+.fm-app.sht .fm-sheet.big .hd b{font-size:21px;white-space:nowrap}
+.fm-app.sht .fm-sheet .preview{font-size:19px;padding:2px 10px;white-space:nowrap}
+.fm-app.sht .fm-sheet.big .fm-steps button{height:56px;font-size:17px}
+/* 地名：地方 14 を 3 列×5 段（2 列×7 段は 428px 要って入らなかった） */
+.fm-app.sht .fm-rg{grid-template-columns:360px 1fr;gap:10px}
+.fm-app.sht .fm-areas{grid-template-columns:repeat(3,1fr);grid-template-rows:none;grid-auto-rows:minmax(56px,1fr);overflow:auto}
+.fm-app.sht .fm-areas button{font-size:18px;padding:0 4px}
+.fm-app.sht .fm-rn{grid-auto-rows:minmax(64px,88px);padding:8px;gap:8px}
+.fm-app.sht .fm-rn button{font-size:28px}
+.fm-app.sht .fm-rn button.long{font-size:22px}
+/* 分類番号：左に 25 個を 5 列×5 段・右に鍵盤（数字 2 段・英字 2 段を 5 列）。高さが足りなければ各々の中だけ巻く
+   右の鍵盤は compact（高さ 600〜700）でも横並びにする —— 縦積みのままだと DT3 実機（Chrome 1200×6xx）で英字が数字に・「1 字消す」が英字に重なった（10-26 実測） */
+.fm-app.sht .fm-cl{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:10px}
+.fm-app.sht .fm-cg{grid-template-rows:none;grid-auto-rows:minmax(56px,1fr);gap:6px;overflow:auto}
+.fm-app.sht .fm-cg button{font-size:26px}
+.fm-app.sht .fm-op,.fm-app.cmp .fm-op{display:grid;grid-template-columns:170px minmax(0,1fr);grid-template-rows:auto minmax(56px,1fr) minmax(56px,1fr);grid-template-areas:"a n" "b d" "c l";padding:10px;gap:8px 10px;overflow:auto}
+.fm-app.sht .fm-op>.nt:first-child,.fm-app.cmp .fm-op>.nt:first-child{grid-area:a}
+.fm-app.sht .fm-op>.bx,.fm-app.cmp .fm-op>.bx{grid-area:b;align-items:center;gap:6px}
+.fm-app.sht .fm-op>.dg,.fm-app.cmp .fm-op>.dg{grid-area:d}
+.fm-app.sht .fm-op>.nt:nth-child(4),.fm-app.cmp .fm-op>.nt:nth-child(4){grid-area:n}
+.fm-app.sht .fm-op>.lt,.fm-app.cmp .fm-op>.lt{grid-area:l}
+.fm-app.sht .fm-op>.ac,.fm-app.cmp .fm-op>.ac{grid-area:c;align-self:stretch}
+.fm-app.sht .fm-op .ac button,.fm-app.cmp .fm-op .ac button{height:auto;min-height:56px}
+.fm-app.sht .fm-op .bx i,.fm-app.cmp .fm-op .bx i{width:50px;height:72px;font-size:40px}
+.fm-app.sht .fm-op .dg button,.fm-app.sht .fm-op .lt button,.fm-app.cmp .fm-op .dg button,.fm-app.cmp .fm-op .lt button{font-size:26px}
+/* かな：50 マスは 5 段×56px で入る。間を詰める */
+.fm-app.sht .fm-kana{gap:6px}
+.fm-app.sht .fm-kana button{font-size:36px}
+/* 車番：数字を小さくして鍵 4 段を残す */
+.fm-app.sht .fm-vn .big b{font-size:120px;min-height:120px}
+.fm-app.sht .fm-vn .big{gap:8px}
+.fm-app.sht .fm-vkeys{gap:8px}
+.fm-app.sht .fm-vkeys button{font-size:46px}
+/* 品目：分類は 2 列のまま 56px・品目の札を少し低く */
+/* 重量の鍵盤：上下いっぱいに伸ばす（タブ・下の帯の上に重ねる。外を押せば閉じて書く） */
+.fm-app.sht .fm-wpad{top:6px;bottom:6px;padding:8px;gap:6px}
+.fm-app.sht .fm-wpad .lb button{height:48px}
+.fm-app.sht .fm-wpad .dv{height:52px;font-size:38px}
+.fm-app.sht .fm-wpad .ac button{height:56px}
+/* 低い画面ではダスト切替・決定を縮めて数字鍵の高さを残す（1200×600 で鍵の字が重なった） */
+.fm-app.sht .fm-wpad .sg button,.fm-app.cmp .fm-wpad .sg button{height:44px;font-size:20px;display:flex;align-items:center;justify-content:center;gap:6px}
+.fm-app.sht .fm-wpad .sg button small,.fm-app.cmp .fm-wpad .sg button small{display:inline;font-size:12px}
+.fm-app.sht .fm-wpad .ac .ok,.fm-app.cmp .fm-wpad .ac .ok{font-size:24px}
+.fm-app.sht .fm-wpad .why,.fm-app.cmp .fm-wpad .why{font-size:13px}
+/* 列の実寸が取れない時の控え幅（ふだんは JS が No＋品名の列幅を入れる） */
+.fm-app.tight .fm-wpad{width:380px}
+
+.fm-app.nar .fm-wpad{width:320px}
+.fm-app.nar .fm-wpad .lb{font-size:16px;gap:6px}
+.fm-app.sht .fm-vkeys button.s{font-size:24px}
+
+/* ===== 外場の削除・差し戻し・履歴（D 草稿 v5・大王 10-23 選 B） ===== */
+/* タブの札：入力中 灰／送信済み 緑／再送待ち・20分以上未処理 橙／差し戻し 赤 */
+.fm-st-in{background:#e5e5ea;color:#3a3a3c}
+.fm-st-warn{background:#e07b00;color:#fff}
+.fm-st-red{background:#d70015;color:#fff}
+.fm-tab.on .fm-st-in{background:rgba(255,255,255,.92);color:#0071e3}
+.fm-tab.on .fm-st-warn,.fm-tab.on .fm-st-red{box-shadow:0 0 0 1.5px #fff}
+@keyframes fmPulseR{0%,100%{box-shadow:0 0 0 0 rgba(215,0,21,.5)}50%{box-shadow:0 0 0 8px rgba(215,0,21,0)}}
+.fm-tab.ret{background:#d70015;animation-name:fmPulseR}
+/* 行末の ✕（64px の列・52px の釦）。押すと同じ 66px の行が薄い赤の確認に替わる */
+.fm-table td.fm-x{padding:0;text-align:center;background:transparent}
+.fm-table td.fm-x button{width:52px;height:52px;border-radius:12px;border:1.5px solid #f3b5b9;background:#fff;color:#d70015;font-size:24px;font-weight:800;display:inline-grid;place-items:center}
+/* 内場（PC）が作った行の ✕: 場所も寸法もそのまま、色だけ灰色（押すと「内場の行は PC で削除してください」・2.0 11-12 裁決①） */
+.fm-table td.fm-x button.office{border-color:#d2d2d7;background:#f5f5f7;color:#8e8e93}
+.fm-sheet .fm-btn.office{color:#8e8e93}
+.fm-table tr.ask td{background:#fdecea}
+.fm-rowask{display:flex;align-items:center;gap:12px;height:100%}
+.fm-rowask .q{flex:1;min-width:0;text-align:left;font-size:21px;font-weight:800;color:#b0000f;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fm-rowask .fm-btn{height:52px;font-size:19px;padding:0 22px;flex:none}
+.fm-rowask .fm-btn.rd{background:#d70015;border-color:#d70015;color:#fff}
+.fm-app.cmp .fm-rowask .fm-btn,.fm-app.cmp .fm-table td.fm-x button{height:46px}
+.fm-app.cmp .fm-table td.fm-x button{width:46px}
+/* 差し戻し：「削除する」「修正する」を同じ幅で（送信の釦の場所に） */
+.fm-btns.two{display:flex;gap:12px}
+.fm-btns.two .fm-btn{flex:1 1 0;min-width:150px;margin:0;justify-content:center}
+/* 削除の確認：「次から確認しない」は釦の左 */
+.fm-skip{margin-right:auto;display:flex;align-items:center;gap:10px;min-height:60px;font-size:17px;font-weight:700;color:#3a4652;cursor:pointer}
+.fm-skip input{width:26px;height:26px;flex:none}
+/* 履歴の面板：右 12・上 68・下 12・幅 560・高さ固定（中だけ巻く） */
+.fm-hpanel{position:absolute;right:12px;top:68px;bottom:12px;width:min(560px,calc(100% - 24px));background:#fff;border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.3);border:1px solid #d2d2d7;display:flex;flex-direction:column;z-index:6;overflow:hidden}
+.fm-hpanel .hh{flex:none;display:flex;align-items:center;gap:10px;padding:10px 12px 8px 16px}
+.fm-hpanel .hh b{font-size:21px;margin-right:auto}
+.fm-hpanel .seg{display:flex;border:1px solid #d2d2d7;border-radius:10px;overflow:hidden}
+.fm-hpanel .seg button{height:48px;padding:0 16px;font-size:17px;font-weight:700;color:#1d2935}
+.fm-hpanel .seg button.on{background:#1d1d1f;color:#fff}
+.fm-hpanel .hh .x{width:48px;height:48px;border-radius:10px;border:1px solid #d2d2d7;font-size:20px}
+.fm-hpanel .hs{flex:none;padding:0 12px 8px;display:flex;flex-direction:column;gap:6px}
+.fm-hpanel .hs .q{height:44px;border-radius:10px;background:#f2f2f7;display:flex;align-items:center;padding:0 14px;font-size:22px;font-weight:800}
+.fm-hpanel .hs .q.ph{font-size:16px;font-weight:600;color:#8a94a0}
+.fm-hpanel .hs .keys{display:grid;grid-template-columns:repeat(11,1fr);gap:4px}
+.fm-hpanel .hs .keys button{height:44px;border-radius:8px;background:#f5f6f8;border:1px solid #e3e6ec;font-size:20px;font-weight:800}
+.fm-hpanel .hf{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 8px}
+.fm-hpanel .hf button{height:44px;padding:0 12px;border-radius:22px;font-size:15px;font-weight:800;border:1.5px solid transparent}
+.fm-hpanel .k-all{background:#f2f2f7;color:#1d1d1f}.fm-hpanel .k-all.on{background:#1d1d1f;color:#fff}
+.fm-hpanel .k-done{background:#e8f5e9;color:#2e7d32}
+.fm-hpanel .k-cancel{background:#fff4e5;color:#8a4b00}
+.fm-hpanel .k-fieldDel{background:#ececf0;color:#48484a}
+.fm-hpanel .k-void{background:#fdecea;color:#c9302c}
+.fm-hpanel .k-live{background:#eef5ff;color:#004c9e}
+.fm-hpanel .hf button.on{border-color:currentColor}
+.fm-hpanel .hl{flex:1;min-height:0;overflow:auto;border-top:1px solid #e5e5ea}
+.fm-hpanel .em{padding:30px 16px;text-align:center;color:#8a94a0;font-size:17px;font-weight:600}
+.fm-hpanel .dt{position:sticky;top:0;background:#fafbfc;padding:6px 16px;font-size:15px;font-weight:800;color:#52606e;border-bottom:1px solid #eef0f3}
+.fm-hpanel .hr{padding:8px 16px;border-bottom:1px solid #eef0f3}
+.fm-hpanel .r1{display:grid;grid-template-columns:80px 64px 140px 1fr;align-items:center;gap:6px;min-height:40px}
+.fm-hpanel .r1 .v{font-size:22px;font-weight:800}
+.fm-hpanel .r1 .t{font-size:16px;color:#52606e;font-weight:600}
+.fm-hpanel .r1 .hk{justify-self:start;font-size:13px;line-height:24px;padding:0 8px}
+.fm-hpanel .r1 .n{font-size:15px;color:#3a4652;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fm-hpanel .ty{margin:4px 0 0 80px;height:40px;font-size:15px;font-weight:800;color:#0071e3}
+.fm-hpanel .tl{margin:2px 0 4px 80px;padding:0;list-style:none;font-size:15px}
+.fm-hpanel .tl li{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed #e5e5ea}
+/* 車番候補（D 草稿 TgFsvkK2GsAzGiNu3hQWVG）: 4 列・行高 138・7 個を超えたら枡の区だけ滾る。プレートは PC の .cand-plate を外場の大きさへ */
+.fm-cands .hd{flex:none;height:44px;align-items:baseline}
+.fm-cands .hd b{white-space:nowrap}
+.fm-cands .hd .sub{font-size:17px;color:#6b6f7a;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fm-cgrid{flex:1 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:138px;gap:12px;padding:2px}
+.fm-ctile{border:2px solid #d2d6dc;border-radius:14px;background:#fff;color:#1d2935;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:4px;min-width:0}
+.fm-ctile:active{border-color:#0071e3;background:#f0f6ff;box-shadow:0 0 0 3px rgba(0,113,227,.25)}
+.fm-ctile .rd{font-size:15px;color:#6b6f7a;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.fm-ctile.none{border-style:dashed;border-color:#a9b1bb;background:#f7f8fa;font-size:19px;font-weight:800;text-align:center;line-height:1.3;white-space:pre-line}
+.fm-ctile.none .ic{font-size:30px;line-height:1;color:#0071e3}
+.fm-ctile .mount{display:inline-flex;padding:4px;border-radius:10px;background:#e9eee9;max-width:100%}
+.fm-cplate{position:relative;display:inline-flex;min-width:160px;max-width:100%;flex-direction:column;align-items:center;gap:2px;padding:8px 13px 9px;border:3px solid #17663d;border-radius:8px;background:#fff;color:#17663d;font-variant-numeric:tabular-nums;line-height:1}
+.fm-cplate::before,.fm-cplate::after{content:"";position:absolute;top:7px;width:6px;height:6px;border-radius:50%;background:#c7ccc7}
+.fm-cplate::before{left:7px}.fm-cplate::after{right:7px}
+.fm-cplate .t{display:inline-flex;gap:8px;font-size:20px;font-weight:700;letter-spacing:.08em;white-space:nowrap}
+.fm-cplate .b{display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap}
+.fm-cplate .k{font-size:22px;font-weight:800}
+.fm-cplate .n{font-size:32px;font-weight:900;letter-spacing:.02em}
+.fm-cplate .hole{display:inline-block;width:34px;height:18px;border:1.5px dashed #c7ccc7;border-radius:4px;vertical-align:middle}
+.fm-cplate .hole.k{width:20px}
+/* 内場から回ってきた来場の札（「外場へ回す」・D 草稿 7ZMZzo7fqxi1DYqiDz9zd4）：青い枠・白地。枠は inset の影なので札の寸法は他の札と同じ */
+.fm-st-office{background:#fff;color:#0071e3;box-shadow:inset 0 0 0 1.5px #0071e3}
+.fm-tab.on .fm-st-office{background:#fff;color:#0071e3;box-shadow:inset 0 0 0 1.5px #0071e3,0 0 0 1.5px #fff}
+
+/* 重量の格＝白い入力の枠（裁定 122 ③・D 草稿 GRNvKW4）。td の内側 6px に浮かべ、行の高さ・列幅は変えない（裁定 111） */
+.fm-table td .fm-bx{position:absolute;inset:6px;display:flex;align-items:center;justify-content:flex-end;gap:4px;padding:0 8px;border:1.5px solid #b9c0c9;border-radius:8px;background:#fff;box-shadow:inset 0 1px 2px rgba(0,0,0,.07);overflow:hidden}
+.fm-table td .fm-bx input::placeholder{color:#c4c9cf;font-size:22px;font-weight:600}
+.fm-table td .fm-bx .dustv{width:100%}
+/* 次に押す格: 静止の青枠。光るのは 3 回だけ（約 4.8 秒）で止まる */
+.fm-table td .fm-bx.nx{border:2px solid #0071e3;box-shadow:0 0 0 3px rgba(0,113,227,.16)}
+.fm-table td .fm-bx.nx input::placeholder{color:#0071e3;font-size:15px;font-weight:800}
+.fm-table td .fm-bx.nxa{animation:fmNxPulse 1.6s ease-in-out 3}
+@keyframes fmNxPulse{0%,100%{box-shadow:0 0 0 3px rgba(0,113,227,.16)}50%{box-shadow:0 0 0 9px rgba(0,113,227,.05)}}
+@media (prefers-reduced-motion:reduce){.fm-table td .fm-bx.nxa{animation:none}}
+/* 打っている格: 濃い青の太枠（td の内枠の代わりに枠そのものを） */
+.fm-table td.cur:has(.fm-bx){box-shadow:none;background:transparent}
+.fm-table td.cur .fm-bx{border:3px solid #0071e3;background:#f0f6ff;box-shadow:none}
+.fm-table tr.e td .fm-bx{color:#1d1d1f}
+.fm-table td .fm-bxoff{display:contents}
+/* 内場が変えた格: 白い枠が td の黄色を隠すので、枠も同じ 2.2 秒だけ黄色く光らせる（A 指摘 #1120） */
+.fm-table td.chg .fm-bx{animation:fmChg 2.2s ease-out 1}
+
+/* ── 外場改動清单 10-31（大王 問答卡「改」・D 草稿 aft-main／aft-adj／aft-pad）────────────
+   第 2 条 明細の格を大きく：行 66・枠 58（td の内側 4px）・字 26。見出しの帯は外し、備考・行を追加は車の行の右端へ
+   第 3 条 皮重・ダスト・重量引 → 1 格（裁定 230〔仮番〕で 3 列へ戻した）
+   第 4 条 重量の鍵盤：品名の列の上に浮かぶのは同じ・下は下の帯の左まで伸ばして鍵を約 100×56 に（送信の釦は隠さない）
+   第 8 条 上の帯：車号の札・履歴・⋯ を 52 に、⋯ の項目は 64 */
+.fm-head{display:none}
+.fm-vrt{margin-left:auto;display:flex;align-items:center;gap:10px;flex:none}
+.fm-alert{margin-left:auto;flex:0 1 auto;min-width:62px;overflow:hidden}
+/* 札は ↩ が切れない 62（↩ 34＋余白 14×2）より縮めない。幅 1000 台の場所は車両詳細の格が譲る。差し戻しの時だけ縮めると切替で動くので、この幅ではいつも 260（裁定 111） */
+.fm-app.tight .fm-alert{padding-left:14px;padding-right:14px}
+.fm-app.tight:not(.nar) .fm-platebtn{min-width:260px}
+/* 札の字は 1 行で切る（入らない幅で 1 字ずつ折れて札が車の行の上下へ突き抜けた・941×1449 実測 高さ 646。狭ければ ↩ だけ残る。差し戻しは下の帯と番号札にも出ている） */
+.fm-alert > span:last-child,.fm-alert small{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-alert + .fm-vrt{margin-left:0}
+.fm-table td,.fm-app.cmp .fm-table td{height:66px;font-size:26px}
+.fm-app.nar .fm-table td{font-size:24px}
+.fm-table td .fm-bx,.fm-table td .fm-nbx{inset:4px}
+.fm-table td:nth-child(2){font-size:24px}
+.fm-table td .fm-bx input::placeholder{font-size:22px}
+/* 鍵盤：下は下の帯の左（外場・正味の合計）の上まで。送信の釦は鍵盤の右にあるので隠れない */
+.fm-app.cmp .fm-wpad{bottom:8px}
+.fm-app:not(.cmp) .fm-wpad{bottom:8px}
+.fm-app.cmp .fm-wpad .kk button{font-size:34px}
+/* 上の帯 52 */
+.fm-app.cmp .fm-rb,.fm-app.cmp .fm-menu,.fm-app.cmp .fm-langbtn,.fm-app.cmp .fm-plus{height:52px;margin-bottom:4px}
+.fm-app.cmp .fm-tab{height:52px}
+.fm-tab .l1{font-size:21px}
+.fm-drop button{min-height:56px;display:flex;align-items:center}
+
+/* ── 外場ゴミ 案 1（D 草稿 3DUeBkSRfLW89pU7cvmnpo・2.0 10-31）────────────
+   「＋ ゴミ」は車の行の右端の釦の並びの左端（低い画面は「✎ 備考」の左）にいつも同じ幅で（条件で出し入れしない・裁定 111）。
+   備考と行を追加の位置は PR-A のまま（DT3 1200×600 実測：備考 928–1015・行を追加 1035–1167）。
+   ゴミの行は縞・品名は濃い灰の固定の札（選べない）・番号なし・正味 0 以下は 2 行目と正味を赤字（行の高さは変えない） */
+.fm-gomib{height:50px;width:116px;flex:none;border-radius:8px;border:1.5px solid #6e6e73;background:#fff;color:#3a3a3c;font-size:18px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.fm-gomib:disabled{border-color:#d1d1d6;color:#aeaeb2;cursor:default}
+.fm-table tr.gomi td{background:repeating-linear-gradient(135deg,#f2f2f4 0 10px,#e9e9ec 10px 20px)}
+.fm-table td .fm-gomin{position:absolute;inset:4px;display:flex;flex-direction:column;justify-content:center;padding:0 12px;border-radius:8px;background:#48484a;color:#fff;font-weight:800;line-height:1.1;overflow:hidden}
+.fm-table td .fm-gomin small{font-size:13px;font-weight:600;color:#d1d1d6}
+.fm-gomin .fm-gomibad{display:block;font-size:12px;font-weight:700;color:#ffb4ae}
+.fm-table tr.gomi td.fm-red{color:#d70015;font-weight:800}
+/* 外場で PC の便利機能（大王 11-01 ①②⑦）：⋯ の 2 段の項目・タブの「N 枚目」 */
+.fm-drop button.two{flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;white-space:nowrap}
+.fm-drop button .sub{display:block;font-size:16px;color:#6e6e73;font-weight:600;margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-tab .l2 .fn{color:#0071e3;font-weight:800;flex:none}.fm-tab.on .l2 .fn,.fm-tab.ret .l2 .fn{color:#fff}
+/* 車両詳細の ×（大王 11-01 ②）。▾ の左に重ね、字の欄は × の幅をいつも空けておく（出入りで動かない・裁定 111） */
+.fm-platewrap{position:relative;display:inline-flex}
+.fm-platewrap .fm-platebtn .tx{padding-right:52px}
+.fm-platex{position:absolute;top:50%;right:52px;transform:translateY(-50%);width:40px;height:40px;border:none;border-radius:50%;background:#e8ebef;color:#5a6470;font-size:24px;font-weight:700;line-height:1;display:grid;place-items:center;padding:0}
+.fm-platex:active{background:#d3d8de}
+
+/* 「元に戻す」の条（第二版 第 4 条・D 草稿 AMLUzj）: 下の帯の上に浮かぶ黒い条。明細を押し下げない（裁定 111） */
+.fm-undo{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);display:flex;align-items:center;gap:18px;max-width:calc(100% - 32px);min-height:64px;padding:0 10px 0 24px;background:#1d1d1f;color:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:20px;font-weight:600;z-index:8;white-space:nowrap;pointer-events:none}
+.fm-undo .tx{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fm-undo .ub{pointer-events:auto;flex:none;min-height:48px;padding:0 20px;border-radius:10px;background:#fff;color:#0071e3;font-size:21px;font-weight:800}
+.fm-app.cmp .fm-undo{bottom:80px}
+/* 重量の格の左端の ×（第二版 第 5 条）: 34 点の丸。数字は右寄せなので重ならない。格の枠（fm-bx）の上に浮かべる */
+.fm-table td .fm-gx{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:56px;height:56px;border-radius:50%;background:#e8e8ed;color:#3a3a3c;font-size:30px;font-weight:800;line-height:1;display:grid;place-items:center;z-index:1;padding:0}
+.fm-table td .fm-gx:disabled{opacity:.4}
+/* 車番の ×（大王 11-01 ①）。枠はいつも 30 広げて右に × の場所を空ける（錠でも同じ幅・出入りで動かない＝裁定 111） */
+.fm-vbx{position:relative;min-width:154px;padding-right:42px}
+.fm-vbxx{position:absolute;top:50%;right:6px;transform:translateY(-50%);width:34px;height:34px;border:none;border-radius:50%;background:#e8ebef;color:#5a6470;font-size:22px;font-weight:700;line-height:1;display:grid;place-items:center;padding:0}
+.fm-vbxx:active{background:#d3d8de}
+.fm-was{margin-top:6px;font-size:18px;font-weight:700;color:#6e6e73}
+/* 備考の面板（第二版 第 6 条）: 欄の右に ×（席は常に取る）・よく使う備考を 3 列の大きな釦で */
+.fm-reminp{position:relative;flex:none}
+.fm-reminp .search{width:100%;height:60px;font-size:22px;padding-right:60px}
+.fm-remx{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:50%;background:#e8e8ed;color:#3a3a3c;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.fm-remcap{font-size:15px;color:#6e6e73;font-weight:700;flex:none}
+.fm-remlist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;overflow-y:auto;min-height:0}
+.fm-remlist .fm-btn{height:62px;justify-content:center;overflow:hidden;text-overflow:ellipsis;padding:0 12px}
+.fm-remlist .fm-btn.on{background:#e8f1fd;border-color:#0071e3;color:#0071e3}
+/* 音の設定の オン／オフ: 選んでいる方を青く（無いと 2 つが同じ灰色で、どちらが効いているか見えなかった・11-12 実ブラウザ） */
+.fm-sheet .fm-btn.on[aria-pressed="true"]:not(:disabled){background:#e8f1fd;border-color:#0071e3;color:#0071e3}
+/* 音の設定は選んでいる方を濃い実心＋✓（D 規範 f・草稿 ⑧）。備考の候補など他の層は上の青のまま */
+.fm-sound .fm-btn.on[aria-pressed="true"]:not(:disabled){background:#1d2935;border-color:#1d2935;color:#fff}
+.fm-sound .fm-btn.on[aria-pressed="true"]:not(:disabled)::before{content:"✓ "}
+
+/* 外場の大秤（草稿 C1znM8WAsu8pdJUTd8685A）。札は開関 ON の時だけ在る＝OFF は 1px も変わらない。中身は枠の中で差し替える（裁定 111） */
+.fm-veh.trk{gap:16px}
+/* 札がある時だけ「車番 未入力」を 2 段に畳む（字はそのまま）。1024 幅・短い画面でも札と車両詳細の幅を残す */
+.fm-veh.trk .fm-noyet{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;font-size:22px;line-height:1.1;white-space:nowrap}
+.fm-veh.trk .fm-noyet .ed{font-size:13px;margin-left:0}
+.fm-app.vi.tight .fm-veh.trk .fm-noyet .ed,.fm-app.nar .fm-veh.trk .fm-noyet .ed{display:none}
+.fm-veh.trk .fm-field:has(.fm-platebtn){flex:1 1 130px;min-width:130px}
+.fm-veh.trk .fm-platewrap{display:block;width:100%}
+.fm-app .fm-veh.trk .fm-platewrap .fm-platebtn{min-width:0;width:100%}
+.fm-tcard{flex:0 1 340px;min-width:230px;height:58px;box-sizing:border-box;border-radius:12px;border:2px solid #cdd3da;background:#fff;color:#1d2935;display:grid;grid-template-columns:30px auto minmax(0,1fr);align-items:center;column-gap:8px;padding:0 10px;text-align:left;position:relative;overflow:hidden}
+.fm-tcard:disabled{cursor:default}
+.fm-tcard .nm{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:700;line-height:1;color:#6e6e73;white-space:nowrap}
+.fm-tcard .dot{width:10px;height:10px;border-radius:50%;background:#aeaeb2;flex:none}
+.fm-tcard .v{font-size:32px;font-weight:800;line-height:1;white-space:nowrap}
+.fm-tcard .v small{font-size:13px;font-weight:600;color:#6e6e73;margin-left:2px}
+.fm-tcard .tx{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px;line-height:1.2}
+.fm-tcard .a{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-tcard .b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#6e6e73}
+.fm-tcard.ready{background:#0071e3;border-color:#0071e3;color:#fff}
+.fm-tcard.ready .nm,.fm-tcard.ready .v small,.fm-tcard.ready .b{color:#fff}.fm-tcard.ready .dot{background:#fff}.fm-tcard.ready:active{background:#0058b0}
+.fm-tcard.moving{border-color:#e59a2c}.fm-tcard.moving .dot{background:#e59a2c}.fm-tcard.moving .v{color:#6e6e73}.fm-tcard.moving .a{color:#8a4a00}
+.fm-tcard.reserved{border-color:#e59a2c;background:#fff4e0}.fm-tcard.reserved .dot{background:#e59a2c}.fm-tcard.reserved .v{color:#6e6e73}.fm-tcard.reserved .a{color:#8a4a00}.fm-tcard.reserved .b{color:#6b4a14}
+.fm-tcard.reserved::after{content:"";position:absolute;left:0;bottom:0;height:4px;background:#e59a2c;width:var(--left,100%);transition:width 1s linear}
+.fm-tcard.taken{border-color:#1a9c5b;background:#ecf9f2}.fm-tcard.taken .dot{background:#1a9c5b}.fm-tcard.taken .a{color:#11703f}
+.fm-tcard.fail{border-color:#d70015;background:#fff0f1}.fm-tcard.fail .dot{background:#d70015}.fm-tcard.fail .a{color:#b00012}.fm-tcard.fail .b{color:#8f0010}
+.fm-tcard.block .v,.fm-tcard.off .v,.fm-tcard.zero .v,.fm-tcard.noRow .v{color:#8a94a0}
+.fm-tcard.block .a{color:#52606e}
+/* 窓が狭い時（1100 未満・実機 1200 では効かない）: 数字と行き先を上下に重ね、説明の行は外す。車両の行を横へはみ出させない */
+@media (max-width:1099px){
+  .fm-tcard{flex:0 1 200px;min-width:140px;grid-template-columns:10px minmax(0,1fr);grid-template-rows:24px 30px;align-content:center;column-gap:6px;padding:0 8px}
+  .fm-tcard .nm{grid-row:1 / span 2;font-size:0;gap:0}
+  .fm-tcard .v{grid-column:2;font-size:24px}
+  .fm-tcard .tx{grid-column:2}
+  /* 狭い札は .b を出さないので .a を 2 行まで折る。行の高さは固定（字数で数字が上下しない・裁定 111） */
+  .fm-tcard .a{font-size:12px;line-height:15px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  .fm-tcard .b{display:none}
+}
+.fm-table td.fl .fm-bx{animation:fmChg 2.2s ease-out 1}
+.fm-table td .fm-bx.res{border:2px solid #e59a2c;background:#fff4e0}
+.fm-table td .fm-bx.res input::placeholder{color:#8a4a00;font-size:15px;font-weight:800}
+.fm-table td .fm-d2{width:100%;display:flex;flex-direction:column;align-items:flex-end;line-height:1.05}
+.fm-table td .fm-d2 small{font-size:14px;font-weight:700;color:#52606e}
+.fm-table td.fm-dash{color:#a1a7af;font-weight:500;padding-right:12px}
+@media (prefers-reduced-motion:reduce){.fm-table td.fl .fm-bx{animation:none}}
+.fm-table td .fm-src{position:absolute;right:7px;top:7px;min-width:18px;height:16px;font-size:12px;padding:0 4px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-radius:6px;background:#eef6ff;color:#0058b0;font-size:13px;font-weight:800;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.fm-table td .fm-abx.nxa{animation:none}}
+.fm-wpad .lb button.cu{flex:0 1 auto;min-width:0;max-width:56%;height:44px;padding:0 8px;white-space:normal;line-height:1.1;font-size:13px;font-weight:700;border-color:#0071e3;color:#0058b0;background:#eef6ff}
+.fm-wpad .ac .tk.moving{border-color:#e59a2c}
+.fm-wpad .ac .tk .mv{font-size:13px;font-weight:700;color:#b25000;white-space:normal;text-align:center;line-height:1.15}
+/* ===== 手袋版の版面（大王 11-10 卡答 Q1〜Q4・D 稿 KhBhxsTwDTxJV5ApcJZmxm・2.0 批復 11-10）=====
+   上の帯 64・車の行 68〜164・明細 168〜576（120×3）・下の帯 136（主釦 120・左「＋ 次の品目」／まん中 状態の一行／右 送信）。
+   高さ < 700（cmp）でも帯の高さは同じ。明細は行数で吸収する（fieldGloveRows）。履歴・備考は ⋯ の中、合計 kg は出さない */
+.fm-tabs,.fm-app.cmp .fm-tabs{height:64px}
+.fm-tab,.fm-app.cmp .fm-tab{height:58px}
+.fm-rb,.fm-menu,.fm-langbtn,.fm-plus,.fm-app.cmp .fm-rb,.fm-app.cmp .fm-menu,.fm-app.cmp .fm-langbtn,.fm-app.cmp .fm-plus{height:56px;margin-bottom:4px}
+.fm-plus.wide,.fm-app.cmp .fm-plus.wide{width:auto;padding:0 18px;font-size:22px;font-weight:800;white-space:nowrap;background:#0071e3;color:#fff;border-color:#0071e3}
+.fm-plus.wide:disabled{background:#c7c7cc;border-color:#c7c7cc;cursor:default}
+.fm-veh,.fm-app.cmp .fm-veh{top:68px;height:96px}
+.fm-items,.fm-app.cmp .fm-items{top:168px;bottom:143px}
+.fm-co,.fm-app.cmp .fm-co{height:136px;display:grid;grid-template-columns:430px minmax(0,1fr) 430px;gap:12px;padding:8px 12px;align-items:stretch}
+.fm-app.tight .fm-co{grid-template-columns:360px minmax(0,1fr) 360px}
+.fm-app.nar .fm-co{grid-template-columns:280px minmax(0,1fr) 280px}
+.fm-co .fm-acts{display:contents}
+.fm-app .fm-co .fm-next{height:120px;justify-content:center;font-size:34px;font-weight:800;padding:0 12px;background:#fff;border:3px solid #1d2935;color:#1d2935;border-radius:14px}
+.fm-app .fm-co .fm-next:disabled{border-color:#d1d1d6;color:#aeaeb2;background:#fff}
+.fm-app .fm-co > .fm-acts > .fm-line{height:120px;min-height:0;max-height:none;justify-content:center;text-align:center;white-space:pre-line;font-size:24px;line-height:1.25;padding:6px 14px;overflow:hidden}
+.fm-co .fm-btns,.fm-co .fm-btns.two{display:flex;gap:12px;min-width:0}
+.fm-app .fm-co .fm-btns .fm-btn{height:120px;flex:1 1 0;min-width:0;justify-content:center;font-size:34px;padding:0 12px;border-radius:14px;margin:0}
+.fm-app .fm-co .fm-btns.two .fm-btn{font-size:26px}
+/* 明細（紙のメモ版・裁定〔仮番〕11-12）: 1 画面 3 行（行 132＝見える枠 120＋間 12）。列は 3 本（品名｜重さ｜✕）。
+   品名の幅は手袋版のまま（品名 2 本ぶん 49.8%）、重さが「▸ 引く」の席を受け取る。右に ▲▼ の列 120。見出しの行は無い（行番号は品名の枠の左上） */
+.fm-items,.fm-app.cmp .fm-items{flex-direction:row;gap:12px;padding-right:6px}
+.fm-tablewrap{scrollbar-width:none}
+.fm-tablewrap::-webkit-scrollbar{display:none}
+.fm-table .fm-rno{position:absolute;left:12px;top:8px;font-size:16px;font-weight:700;color:#8a94a0;z-index:1;pointer-events:none;line-height:1}
+/* 引いた量の小字「引 −26.5 kg」: 重さの枠の右下（数字の下の空き・行の高さを変えない・押下は格へ通す） */
+.fm-table .fm-wded{position:absolute;right:16px;bottom:12px;font-size:20px;font-weight:700;color:#1d2935;line-height:1;pointer-events:none;z-index:1;white-space:nowrap}
+/* 次に押すのが品名: 品名の枠だけ青く光る（重さの .fm-bx.nx と同じ見え方・3 回だけ） */
+.fm-table td .fm-nbx.nx{border:2px solid #0071e3;background:#eef5ff;box-shadow:0 0 0 3px rgba(0,113,227,.16)}
+.fm-table td .fm-nbx.nx .ph{color:#0071e3;font-weight:800}
+.fm-table td .fm-nbx.nxa{animation:fmNxPulse 1.6s ease-in-out 3}
+.fm-vno.nxa{animation:fmNxPulse 1.6s ease-in-out 3}
+@media (prefers-reduced-motion:reduce){.fm-table td .fm-nbx.nxa,.fm-vno.nxa{animation:none}}
+.fm-gscroll{flex:0 0 100px;height:min(368px,100%);align-self:flex-start;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:0}
+.fm-gscroll button{width:100px;height:116px;flex-shrink:1;min-height:56px;border-radius:14px;border:2px solid #b8b8bf;background:#fff;color:#3a3a3c;font-size:30px;font-weight:800;display:grid;place-items:center}
+.fm-gscroll button:disabled{color:#c7c7cc;cursor:default}
+.fm-gscroll .ix{font-size:20px;font-weight:800;text-align:center;white-space:pre-line;line-height:1.25;color:#1d1d1f}
+/* 1 画面に収まる（滾らない）間は ▲▼ と行数を淡く（位置と大きさは不変・111） */
+.fm-gscroll.idle{opacity:.3}
+.fm-err,.fm-app.cmp .fm-err{bottom:146px}
+.fm-offband,.fm-app.cmp .fm-offband{bottom:136px;min-height:66px;font-size:26px}
+.fm-app.offl .fm-items,.fm-app.cmp.offl .fm-items{bottom:209px}
+.fm-undo,.fm-app.cmp .fm-undo{bottom:146px}
+/* ===== 言語はどの層からも（大王 11-08 卡答「所有画面都能点到」・外場 6 条 第 5 条） =====
+   層の見出しの右端に同じ言語釦。一覧と幕は層（.fm-mask 5・.fm-hpanel 6・.fm-scrim 10）より上 */
+.fm-langscrim{z-index:20}
+.fm-langmenu{z-index:21}
+/* 釦は見出しの帯の高さを増やさない（上下 −10px を余白へはみ出す）：鍵盤・品目の高さは今のまま */
+.fm-sheet .hd .fm-sheetlang{margin:-10px 0 -10px auto;height:48px;font-size:18px;padding:0 14px}
+.fm-sheet .hd .preview~.fm-sheetlang,.fm-sheet .hd .fm-pkact~.fm-sheetlang,.fm-sheet .hd .fm-ask~.fm-sheetlang{margin-left:0}
+.fm-dlghd{display:flex;align-items:center;gap:14px}
+.fm-dlghd h3{flex:1 1 auto;min-width:0}
+.fm-dlghd .fm-sheetlang{margin:-10px 0;height:48px;font-size:17px;padding:0 14px}
+
+/* 手袋版 PR3（裁定 259〔仮番〕）: 車番候補は全画面の大きな札（手袋で押す）。3 列・札の高さ 210px・車牌を大きく。枡の数で高さは変えない（111） */
+.fm-cands .fm-cgrid{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:210px;gap:16px}
+.fm-cands .fm-ctile{border-width:3px;border-radius:18px}
+.fm-cands .fm-cplate{min-width:240px;padding:12px 20px 13px;border-width:4px}
+.fm-cands .fm-cplate .t{font-size:28px}
+.fm-cands .fm-cplate .k{font-size:30px}
+.fm-cands .fm-cplate .n{font-size:46px}
+.fm-cands .fm-cplate .hole{width:46px;height:24px}
+.fm-cands .fm-cplate .hole.k{width:28px}
+.fm-cands .fm-ctile.none{font-size:24px}
+.fm-cands .fm-ctile.none .ic{font-size:40px}
+.fm-cands .ft .fm-btn{min-width:200px}
+
+/* 客の名の枠（任務 3・内場が PC で付けた客・名前だけ）。車両詳細の右・「＋ ゴミ」の左。
+   枠の幅は名の長さで変わらない（flex-basis 固定・min-width 0）ので、名が来ても消えても他は 1px も動かない（裁定 111）。
+   名は 2 行まで（長い会社名は … で切る）。高さは車番・車両詳細の枠と同じ 53px（cmp は 44px）。 */
+.fm-cust{flex:0 1 300px;min-width:0}
+.fm-cust .nm{height:53px;display:flex;align-items:center;min-width:0}
+.fm-cust .nm .t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:21px;font-weight:700;line-height:25px;color:#1d2935;overflow-wrap:anywhere}
+.fm-app.cmp .fm-cust .nm{height:44px;}
+.fm-app.cmp .fm-cust .nm .t{font-size:18px;line-height:21px}
+/* 大秤の札が出ている行: 車両詳細（flex 1 1 130px）と空きを半分ずつ。基準 0 なので名の長さに依らない。
+   1200 幅の実測で 車両詳細 296px（「尾張小牧 400 あ」が切れない幅）・名 166px。2:1 にすると車両詳細が 240px で長い地名が切れた */
+.fm-veh.trk .fm-cust{flex:1 1 0}
+
+/* ── 文字の大きさの統一（大王 11-12「那么大的框整那点儿小字」・DT3 実機で測って決めた）──
+   外場は手袋・立ったまま・腕の長さで読む。最小 16px、押す物と読む物は 20px 以上、空欄の案内は 26px。
+   枠の大きさ・位置は 1px も変えない（裁定 111）。字だけを大きくする */
+.fm-lab{font-size:18px;gap:8px}
+.fm-tab .fd{font-size:18px}
+.fm-chip{font-size:15px;line-height:21px;padding:0 7px}
+.fm-rb,.fm-app.cmp .fm-rb{font-size:20px}
+.fm-langbtn{font-size:20px}
+.fm-gomib{font-size:22px}
+.fm-table .fm-rno{font-size:18px}
+.fm-tcard .nm{font-size:16px}
+.fm-tcard .tx .a{font-size:19px}
+.fm-tcard .tx .b{font-size:16px}
+/* 空欄の案内（品名を選ぶ・タップして選ぶ・ここへ入る）は枠に見合う大きさで、薄すぎない灰 */
+.fm-platebtn .ph{font-size:24px;font-weight:600;color:#8a94a0}
+.fm-table td .fm-nbx .ph{font-size:28px;font-weight:600;color:#8a94a0}
+.fm-table td .fm-bx input::placeholder{font-size:26px;color:#a9b0b8}
+.fm-table td .fm-bx.nx input::placeholder{font-size:26px;color:#0071e3;font-weight:800}
+.fm-table td .fm-bx.res input::placeholder{font-size:24px}
+/* ▾ は字形が端末の字体で豆粒になる（DT3 実測）。字を隠して線で描いた山形にする。押せる幅 44px は不変 */
+.fm-platebtn .dd,.fm-table td .fm-nbx .dd{font-size:0;position:relative}
+.fm-platebtn .dd::after,.fm-table td .fm-nbx .dd::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-13px 0 0 -9px;border-right:4px solid #0071e3;border-bottom:4px solid #0071e3;border-radius:2px;transform:rotate(45deg)}
+.fm-langbtn .cv{font-size:0;display:inline-block;width:10px;height:10px;border-right:3px solid #6e6e73;border-bottom:3px solid #6e6e73;transform:translateY(-3px) rotate(45deg);margin-left:4px}
+/* 品名の層の頭・車のタブ（同じ規則） */
+.fm-pk .hd .fm-pkrow{font-size:24px}
+.fm-pk .hd .fm-pkact .fm-btn{font-size:22px}
+.fm-sheet .hd .fm-sheetlang,.fm-dlghd .fm-sheetlang{font-size:20px}
+.fm-tab .fm-nop{font-size:16px}
+.fm-tab .l1 .fm-num{font-size:24px}
+/* 車両詳細・車番の層の段と底の釦（同じ規則: 押す物は 22px 以上） */
+.fm-steps button,.fm-sheet.big .fm-steps button{font-size:22px}
+.fm-sheet .ft .fm-btn,.fm-sheet.big .ft .fm-btn{font-size:24px}
+/* 訳した品名の下の日本語（内場と同じ正式名）も読める大きさに（13px→18px・枡の中は 20px） */
+.fm-jp{font-size:18px;color:#6e6e73}
+.fm-ugrid>button .fm-jp{font-size:20px;margin-top:4px}
+/* 選んだ品名が灰色だった（1 列目は昔の行番号の灰 #8a94a0 を引き継いでいた）。選んだ名前は重量と同じ黒、空欄の案内（.ph）だけ灰 */
+.fm-table td .fm-nbx .pn{color:#1d2935}
+
+/* ── 紙のメモ版（裁定〔仮番〕11-12 ②④）──
+   ・つながっている間は緑の点だけ（56×56 の枠は同じ）。切れた時だけ赤い字
+   ・言語釦は地球＋1〜2 字（位置はそのまま・幅だけ詰める）
+   ・大秤の札は「未接続」の間は淡く（位置・大きさは不変）
+   ・送信は押せる間ずっと押せる（249）。実心の青は全部そろった最後の一歩だけ、その前は白地に青の縁 */
+.fm-rb.dot{width:56px;padding:0;justify-content:center}
+.fm-rb.dot i{width:16px;height:16px}
+.fm-langbtn{padding:0 14px;gap:4px}
+.fm-tcard.off{opacity:.45}
+.fm-btn.po{background:#fff;border:2px solid #0071e3;color:#0058b0}
+.fm-btn.po .fm-tri{border-left-color:#0071e3}
+
+/* 印刷で閉じたタブの跡「№N 印刷済み」（大王 11-08 卡答・D 手袋版 f-printed）。点線の小札・押せば履歴。タブの並びの中に置き、他を押し下げない（111） */
+.fm-printed{flex:none;height:50px;margin-bottom:4px;padding:0 14px;border:2px dashed #6e6e73;border-radius:12px;background:#fff;color:#1d1d1f;font-size:17px;font-weight:800;white-space:nowrap;display:flex;align-items:center;cursor:pointer}
+.fm-printed:active{background:#e9eaee}
+/* 小札の予約枠：幅を固定して空でも場所を取る（＋ とタブの位置を印刷の前後で変えない・111） */
+.fm-printslot{flex:none;width:210px;height:56px;margin-bottom:4px;display:flex;align-items:stretch}
+.fm-printslot .fm-printed{flex:1;min-width:0;height:auto;margin-bottom:0;justify-content:center;overflow:hidden;text-overflow:ellipsis}
+.fm-app.nar .fm-printslot{width:160px}
+
+/* ===== v2 上の帯（裁定 278〔仮番〕・D 定稿 J3TefZ9opoLLkNSu9gMsxq）=====
+   高さ 92・左から ＋新しい車 156｜車卡 204×3（間 8・計 628 固定）｜印刷済み 168｜● 56｜🌐 80｜⋯ 56、高さは全部 76。
+   座標は 8／172／808／984／1048／1136（1200 幅）。どの枠も固定幅なので、車が増えても札が変わっても他は 1px も動かない（裁定 111）。
+   旧い段（cmp・nar 等）の上書きより強くするため、全部 .fm-app を頭に付ける */
+.fm-app .fm-tabs,.fm-app.cmp .fm-tabs{height:92px;padding:0 8px;gap:8px;align-items:center;background:#d9d9df}
+.fm-app .fm-tabs>*{flex:none;margin:0}
+.fm-app .fm-tabs .fm-plus,.fm-app.cmp .fm-tabs .fm-plus.wide{width:156px;height:76px;margin:0;padding:0 8px;border-radius:14px;background:#fff;border:3px solid #0071e3;color:#0058b8;font-size:24px;font-weight:700;white-space:normal;line-height:1.15;text-align:center}
+.fm-app .fm-tabs .fm-plus.on{background:#0071e3;color:#fff}
+.fm-app .fm-tabs .fm-plus:disabled{background:#f2f2f4;border-color:#c7c7cc;color:#8e8e93}
+.fm-app .fm-tabs .fm-tabscroll{flex:0 0 628px;width:628px;min-width:0;height:76px;gap:8px;align-items:stretch;overflow:hidden}
+.fm-app .fm-tabs .fm-tab,.fm-app.cmp .fm-tabs .fm-tab{flex:none;width:204px;min-width:204px;height:76px;border-radius:14px;background:#fff;color:#1d1d1f;border:2px solid #b8b8bf;padding:4px 12px;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;overflow:hidden;box-sizing:border-box}
+.fm-app .fm-tabs .fm-tab .l1{height:40px;font-size:22px;gap:6px;align-items:center}
+.fm-app .fm-tabs .fm-tab .l1 .fm-num{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.fm-app .fm-tabs .fm-tab .l1 .fm-nop{font-size:22px;font-weight:800}
+.fm-app .fm-tabs .fm-tab .l1 .fm-noyet{font-size:24px;font-weight:800;color:#6e6e73;background:none;border:0;padding:0}
+.fm-app .fm-tabs .fm-tab .fd{font-size:18px}
+.fm-app .fm-tabs .fm-tab .fq{font-size:22px}
+.fm-app .fm-tabs .fm-tab .l2{margin:0;font-size:18px;color:#1d1d1f}
+.fm-app .fm-tabs .fm-chip{font-size:18px;font-weight:700;line-height:20px;padding:1px 8px;border-radius:7px}
+.fm-app .fm-tabs .fm-tab.on{background:#1d1d1f;border-color:#1d1d1f;color:#fff}
+.fm-app .fm-tabs .fm-tab.on .l1 .fm-noyet,.fm-app .fm-tabs .fm-tab.on .l2{color:#fff}
+.fm-app .fm-tabs .fm-tab.on .fm-st-in{background:rgba(255,255,255,.92);color:#1d1d1f}
+.fm-app .fm-tabs .fm-tab.frm{border:3px solid #0071e3;padding:3px 11px}
+.fm-app .fm-tabs .fm-tab.ret{background:#c4001a;border-color:#c4001a;color:#fff}
+.fm-app .fm-tabs .fm-tab.mor{background:#f5f5f7;justify-content:center;gap:2px}
+.fm-app .fm-tabs .fm-tab.mor .l1{height:auto}
+.fm-app .fm-tabs .fm-tab.mor .mc{font-size:24px;font-weight:800;white-space:nowrap}
+.fm-app .fm-tabs .fm-tab.mor .mf{font-size:18px;font-weight:700;color:#0058b8;white-space:nowrap}
+.fm-app .fm-tabs .fm-tab.mor.open{border-color:#0071e3}
+.fm-app .fm-tabs .fm-printslot,.fm-app.nar .fm-tabs .fm-printslot{width:168px;height:76px;margin:0}
+.fm-app .fm-tabs .fm-printslot .fm-printed{border-radius:14px;border:0;box-shadow:inset 0 0 0 2px #1a7f37;color:#1a7f37;font-size:18px;white-space:normal;line-height:1.2;text-align:center;padding:0 8px}
+.fm-app .fm-tabs .fm-rb,.fm-app.cmp .fm-tabs .fm-rb{width:56px;height:76px;margin:0;padding:0;justify-content:center;border-radius:14px}
+.fm-app .fm-tabs .fm-rb.off{width:56px;padding:0;font-size:0;background:#fff;border-color:#d70015}
+.fm-app .fm-tabs .fm-rb.off i{background:#d70015}
+.fm-app .fm-tabs .fm-rb i{width:18px;height:18px}
+.fm-app .fm-tabs .fm-langbtn,.fm-app.cmp .fm-tabs .fm-langbtn,.fm-app.tight .fm-tabs .fm-langbtn{width:80px;height:76px;margin:0;padding:0;justify-content:center;border-radius:14px;font-size:22px}
+.fm-app .fm-tabs .fm-menu,.fm-app.cmp .fm-tabs .fm-menu{width:56px;height:76px;margin:0;border-radius:14px;font-size:30px}
+/* 1200 より狭い画面（tight：DT3 の 1143・1000・941 等）だけ、車卡の枠と車卡を縮める。固定の 204 のままだと右の ●🌐⋯ が画面の外へ出て、
+   .fm-app は overflow:hidden なので届かなくなる（Codex P2・#1659）。3 枠と「ほか」は同じまま（枠の数は stripSlots が決める） */
+.fm-app.tight .fm-tabs .fm-tabscroll{flex:1 1 0;width:auto;min-width:0}
+.fm-app.tight .fm-tabs .fm-tab{flex:1 1 0;width:auto;min-width:0}
+.fm-app.tight .fm-tabs .fm-tab .l1 .fm-num{font-size:30px}
+/* 中身の高さ: 車番の段 40＋札の段 22＋上下 4＋枠 2×2 = 74 ≤ 76（札が切れない） */
+.fm-app .fm-tabs .fm-tab .l2{height:22px;flex:none}
+/* 帯が 92 になったので、その下の物の上端を D 定稿の y=100 に揃える（車段 100・明細は車段の下 4・浮き層は帯の下端 88 から）。
+   車段の高さ・明細の下端は ②③ の便で D の値へ（ここでは上端だけ） */
+.fm-app .fm-veh,.fm-app.cmp .fm-veh{top:100px}
+.fm-app .fm-items,.fm-app.cmp .fm-items{top:200px}
+.fm-app .fm-drop,.fm-app.cmp .fm-drop{top:88px;max-height:calc(100% - 100px)}
+.fm-app .fm-hpanel{top:100px}
+.fm-app .fm-toast,.fm-app.cmp .fm-toast,.fm-app .fm-forced{top:100px}
+/* 「ほか N 台」の一覧：「ほか」卡の真下に浮かべる（⋯ と同じ層・下は動かない） */
+.fm-app .fm-drop.fm-moredrop{left:596px;right:auto;top:88px;width:420px}
+.fm-app.tight .fm-drop.fm-moredrop{left:auto;right:8px;max-width:calc(100% - 16px)}
+.fm-app .fm-drop.fm-moredrop button{min-height:64px;display:flex;align-items:center;gap:12px}
+.fm-app .fm-drop.fm-moredrop .fm-num{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.fm-app .fm-drop.fm-moredrop .fm-nop,.fm-app .fm-drop.fm-moredrop .fm-noyet{font-size:24px;font-weight:800;color:#1d1d1f;background:none;border:0;padding:0}
+.fm-app .fm-drop.fm-moredrop .fq{font-size:24px;font-weight:800}
+.fm-app .fm-drop.fm-moredrop .fd{font-size:20px;font-weight:700;color:#52606e}
+.fm-app .fm-drop.fm-moredrop .fn{font-size:18px;font-weight:800;color:#0071e3}
+.fm-app .fm-drop.fm-moredrop .fm-chip{margin-left:auto;font-size:18px;line-height:22px;padding:2px 8px;border-radius:7px}
+
+/* ===== v2 車の段（裁定 278〔仮番〕・D 定稿 J3TefZ9opoLLkNSu9gMsxq）=====
+   5 つの固定格 車番 252｜車両詳細 320｜お客様 156｜大秤 312｜＋ゴミ 112・高さ 104・間 8。段そのものは箱を持たず、白い箱は格ごと。
+   中身が替わっても格の大きさは変わらない（裁定 111）。座標は fieldVehicleBand.css.guard.test.ts が釘で留める */
+.fm-app .fm-veh,.fm-app.cmp .fm-veh{top:100px;height:104px;left:8px;right:8px;display:flex;align-items:stretch;gap:8px;padding:0;background:none;border:0;border-radius:0}
+.fm-app .fm-veh .fm-vc{position:relative;height:104px;box-sizing:border-box;border:2px solid #b8b8bf;border-radius:14px;background:#fff;padding:8px 14px;display:flex;flex-direction:column;align-items:flex-start;min-width:0;overflow:hidden}
+.fm-app .fm-veh .fm-vc.no{flex:0 0 252px}
+.fm-app .fm-veh .fm-vc.plate{flex:0 0 320px}
+.fm-app .fm-veh .fm-vc.cust{flex:0 0 156px;background:#f5f5f7;border-color:#d1d1d6}
+.fm-app .fm-veh .fm-vc.scale{flex:0 0 312px;padding:0;border:0;background:none}
+.fm-app .fm-veh .fm-vc.gomi{flex:0 0 112px;padding:0;border:0;background:none}
+.fm-app.tight .fm-veh .fm-vc.no{flex:1 1 252px;min-width:0}
+.fm-app.tight .fm-veh .fm-vc.plate{flex:1 1 320px;min-width:0}
+.fm-app.tight .fm-veh .fm-vc.cust{flex:1 1 156px;min-width:0}
+.fm-app.tight .fm-veh .fm-vc.scale{flex:1 1 312px;min-width:0}
+.fm-app.tight .fm-veh .fm-vc.gomi{flex:1 1 112px;min-width:0}
+/* 見出しは字だけ 18px（絵は外した）。格いっぱいの釦の上に重ねるので押しても見出しは邪魔しない */
+.fm-app .fm-veh .fm-lab{display:block;position:relative;z-index:1;pointer-events:none;font-size:18px;font-weight:600;color:#48484a;line-height:1.2}
+/* 車番 */
+.fm-app .fm-veh .fm-vc.no .fm-vbx{display:block;height:auto;min-width:0;max-width:166px;border:0;border-radius:0;padding:0;background:none;margin-top:2px;overflow:hidden}
+.fm-app .fm-veh .fm-vc.no .fm-big{font-size:52px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 車番 0（ナンバーなし）は字の札なので 52px にしない。26px・折り返し可で 166px に全部入れる（「なし」が切れない・Codex P2 #1663） */
+.fm-app .fm-veh .fm-vc.no .fm-big.fm-nop{display:block;font-size:26px;line-height:1.05;white-space:normal;padding-top:2px}
+.fm-app .fm-veh .fm-vc.no .fm-noyet{font-size:22px;line-height:1.2;margin-top:6px;min-height:56px;white-space:nowrap}
+.fm-app .fm-veh .fm-vc.no .fm-noin{width:166px;height:58px;font-size:44px;margin-top:2px}
+/* 空の新規札：格いっぱいが釦（手袋で外さない）。「車番を入れる」26px の青。次に押す 1 か所なら格ごと青く（3 回光って止まる） */
+.fm-app .fm-veh .fm-vc.no .fm-vno{position:absolute;inset:0;width:auto;height:auto;border:0;border-radius:12px;background:none;padding:38px 14px 0;text-align:left;display:block;font-size:26px;font-weight:800;line-height:1.3;color:#0058b8;cursor:pointer}
+.fm-app .fm-veh .fm-vc.no .fm-vno:disabled{color:#6e6e73;cursor:default}
+.fm-app .fm-veh .fm-vc.no:has(.fm-vno.nx){background:#d6e8ff;border-color:#0071e3}
+/* 車両詳細：格いっぱいが釦・字 24px・右に ▾ と ✕ の場所 */
+.fm-app .fm-veh .fm-vc.plate .fm-platewrap{position:absolute;inset:0;display:block}
+.fm-app .fm-veh .fm-vc.plate .fm-platebtn{width:100%;height:100%;min-width:0;min-height:0;border:0;border-radius:12px;background:none;padding:38px 104px 0 14px;font-size:24px;font-weight:800;align-items:flex-start}
+.fm-app .fm-veh .fm-vc.plate .fm-platebtn .tx{padding:0;line-height:1.3}
+.fm-app .fm-veh .fm-vc.plate .fm-platebtn .ph{font-size:24px;font-weight:700;color:#6e6e73}
+.fm-app .fm-veh .fm-vc.plate .fm-platebtn .dd{position:absolute;right:72px;top:40px;width:24px;height:24px;border:0}
+/* ✕ は 56×56・いつも同じ場所（出入りで字も ▾ も動かない・111） */
+.fm-app .fm-veh .fm-vbxx,.fm-app .fm-veh .fm-platex{position:absolute;right:8px;top:38px;transform:none;width:56px;height:56px;border-radius:12px;background:#f2f2f7;border:2px solid #b8b8bf;color:#3a3a3c;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;z-index:2}
+/* お客様：名は 20px・2 行まで。名が無ければ「—」 */
+.fm-app .fm-veh .fm-vc.cust .nm{height:auto;margin-top:6px;display:block;min-width:0;width:100%}
+.fm-app .fm-veh .fm-vc.cust .nm .t{font-size:20px;line-height:1.25;font-weight:800;color:#1d1d1f;-webkit-line-clamp:2}
+.fm-app .fm-veh .fm-vc.cust .nm .t.ph{font-size:24px;color:#8e8e93}
+/* 大秤：左に「大秤」・状態・次にどうするか、右に読み値 42px。押せる時は 3px の黒枠、押せない時は淡く */
+.fm-app .fm-veh .fm-tcard{flex:none;width:100%;height:100%;min-width:0;box-sizing:border-box;border-radius:14px;border:2px solid #b8b8bf;background:#fff;color:#1d1d1f;padding:8px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:none;column-gap:8px;align-items:center;position:relative;overflow:hidden;text-align:left}
+.fm-app .fm-veh .fm-tcard .lft{display:flex;flex-direction:column;justify-content:space-between;align-self:stretch;min-width:0;gap:2px}
+.fm-app .fm-veh .fm-tcard .nm{display:block;font-size:20px;font-weight:800;color:#1d1d1f;line-height:1.2}
+.fm-app .fm-veh .fm-tcard .a{display:block;font-size:18px;font-weight:700;color:#1a7f37;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-app .fm-veh .fm-tcard .b{display:block;font-size:18px;font-weight:800;color:#0058b8;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm-app .fm-veh .fm-tcard .v{grid-column:2;font-size:42px;font-weight:800;color:#1d1d1f;line-height:1;text-align:right;white-space:nowrap}
+.fm-app .fm-veh .fm-tcard .v small{font-size:22px;font-weight:700;color:inherit;margin-left:4px}
+.fm-app .fm-veh .fm-tcard.live{border:3px solid #1d1d1f;padding:7px 13px}
+.fm-app .fm-veh .fm-tcard.dim{opacity:.5;background:#f5f5f7}
+.fm-app .fm-veh .fm-tcard.dim .v{font-size:30px}
+.fm-app .fm-veh .fm-tcard.dim .a,.fm-app .fm-veh .fm-tcard.dim .b,.fm-app .fm-veh .fm-tcard.block .a,.fm-app .fm-veh .fm-tcard.block .b,.fm-app .fm-veh .fm-tcard.noRow .a,.fm-app .fm-veh .fm-tcard.noRow .b{color:#48484a}
+.fm-app .fm-veh .fm-tcard.moving .a,.fm-app .fm-veh .fm-tcard.reserved .a{color:#8a3c00}
+.fm-app .fm-veh .fm-tcard.reserved{background:#fff4e0}
+.fm-app .fm-veh .fm-tcard.taken .b{color:#1a7f37}
+.fm-app .fm-veh .fm-tcard.fail{border-color:#c4001a;background:#fff0f1}
+.fm-app .fm-veh .fm-tcard.fail .a{color:#c4001a}
+/* 差し戻しの帯は大秤の格に入る（客の格は残る） */
+.fm-app .fm-veh .fm-vc.scale .fm-alert{margin:0;width:100%;height:100%;max-width:none;box-sizing:border-box;border-radius:14px;border:3px solid #c4001a;background:#fff0f1;color:#c4001a;animation:none;padding:8px 14px;display:flex;align-items:center;gap:10px;font-size:21px;font-weight:800}
+.fm-app .fm-veh .fm-vc.scale .fm-alert .ic{background:#c4001a;color:#fff}
+.fm-app .fm-veh .fm-vc.scale .fm-alert > span:last-child{white-space:normal;line-height:1.25}
+.fm-app .fm-veh .fm-vc.scale .fm-alert small{display:block;white-space:normal;font-size:18px;font-weight:600;color:#3a3a3c;line-height:1.3;margin-top:2px}
+/* ＋ゴミ：格いっぱいの釦 24px */
+.fm-app .fm-veh .fm-gomib{width:100%;height:100%;border-radius:14px;border:2px solid #b8b8bf;background:#fff;color:#1d1d1f;font-size:24px;font-weight:800;white-space:normal;text-align:center;line-height:1.15;padding:0 4px;overflow-wrap:anywhere}
+.fm-app .fm-veh .fm-gomib:disabled{opacity:.4;border-color:#b8b8bf;color:#1d1d1f}
+/* 断線の赤い帯は車の段にだけ重なる（上の車卡は見えたまま） */
+.fm-app .fm-offband,.fm-app.cmp .fm-offband{top:100px;bottom:auto;left:8px;right:8px;height:104px;min-height:0;box-sizing:border-box;border-radius:14px;background:#c4001a;gap:22px;padding:0 24px;z-index:5}
+.fm-app .fm-offband b{font-size:28px;white-space:nowrap}
+.fm-app .fm-offband span{font-size:24px;font-weight:700;line-height:1.3}
+
+/* ===== v2 明細（裁定 278〔仮番〕・D 定稿 J3TefZ9opoLLkNSu9gMsxq）=====
+   行は y=216+i×126（格 116＋間 10）。列: 行番号 8〜60（46px の丸）｜品名 68〜544｜重さ 552〜984｜✕ 992〜1084｜▲▼ 1092〜1192。
+   箱は 216〜594（719 で 378＝126×3）＝3 行ちょうどで滾らない（scrollHeight が 1px でも余ると ▼ が押せる錯覚になる）。
+   空の格は枠を描かず浅い灰、次に押す 1 格だけ青く光る（3 回で止まる・裁定 122）。.cmp / .offl の旧い規則より後・同じか上の詳細度で書く（Codex P2 #1558） */
+.fm-app .fm-items,.fm-app.cmp .fm-items,.fm-app.offl .fm-items,.fm-app.cmp.offl .fm-items{top:216px;bottom:125px;left:8px;right:8px;gap:8px;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
+.fm-table col.fg-n{width:49.814%}.fm-table col.fg-w{width:40.892%}.fm-table col.fg-x{width:9.294%}
+.fm-app .fm-items .fm-table td,.fm-app.cmp .fm-items .fm-table td{height:126px;padding:0;border-bottom:0;font-size:46px;vertical-align:top}
+.fm-app .fm-items .fm-table td:first-child,.fm-app.cmp .fm-items .fm-table td:first-child{font-size:34px}
+.fm-app .fm-items .fm-table tr.ask td,.fm-app.cmp .fm-items .fm-table tr.ask td{height:126px}
+.fm-app .fm-items .fm-table td .fm-bx,.fm-app .fm-items .fm-table td .fm-nbx{top:0;bottom:10px;left:8px;right:0;background:#fff;border:2px solid #b8b8bf;border-radius:14px;box-shadow:none}
+.fm-app .fm-items .fm-table td .fm-nbx{left:60px}
+/* 押せない間（断線・内場が開いている）も格は同じ場所に灰で描く（D .c.grey）。品名は行番号の丸を避けて左 60 から */
+.fm-app .fm-items .fm-table td .fm-bxoff{display:flex;position:absolute;top:0;bottom:10px;left:8px;right:0;align-items:center;justify-content:flex-end;gap:4px;padding:0 18px;background:#dcdce1;border:2px solid #c7c7cc;border-radius:14px;color:#6e6e73;overflow:hidden}
+.fm-app .fm-items .fm-table td:first-child .fm-bxoff{left:60px;justify-content:flex-start;align-items:stretch;padding:0}
+.fm-app .fm-items .fm-table td .fm-bxoff .pn{padding:0 18px;color:#6e6e73}
+.fm-app .fm-items .fm-table td .fm-bx.em,.fm-app .fm-items .fm-table td .fm-nbx.em{background:#dfdfe5;border:2px solid transparent}
+.fm-app .fm-items .fm-table td .fm-bx.nx,.fm-app .fm-items .fm-table td .fm-nbx.nx{background:#d6e8ff;border:4px solid #0071e3;box-shadow:0 0 0 4px rgba(0,113,227,.22)}
+.fm-app .fm-items .fm-table td .fm-bx.nxa,.fm-app .fm-items .fm-table td .fm-nbx.nxa{animation:fmV2Ring 1.8s ease-out 3}
+/* 大秤の予約の格（安定したらここへ書く）は橙のまま。em/nx より後に置いて負けない（Codex P2 #1664） */
+.fm-app .fm-items .fm-table td .fm-bx.res{background:#fff4e0;border:2px solid #e59a2c}
+.fm-app .fm-items .fm-table td .fm-bx.res input::placeholder{font-size:24px;color:#8a4a00}
+@keyframes fmV2Ring{0%{box-shadow:0 0 0 0 rgba(0,113,227,.55)}70%{box-shadow:0 0 0 16px rgba(0,113,227,0)}100%{box-shadow:0 0 0 4px rgba(0,113,227,.22)}}
+@media (prefers-reduced-motion:reduce){.fm-app .fm-items .fm-table td .fm-bx.nxa,.fm-app .fm-items .fm-table td .fm-nbx.nxa{animation:none}}
+.fm-app .fm-items .fm-table td .fm-nbx .dd{border-left:0;color:#8e8e93}
+.fm-app .fm-items .fm-table td .fm-nbx.nx .dd{color:#0058b8}
+.fm-app .fm-items .fm-table td .fm-nbx .ph,.fm-app .fm-items .fm-table td .fm-nbx.nx .ph{font-size:28px;font-weight:800;color:#0058b8}
+.fm-app .fm-items .fm-table td .fm-bx input::placeholder{font-size:28px;font-weight:800;color:#0058b8}
+.fm-app .fm-items .fm-table .fm-rno{left:3px;top:35px;width:46px;height:46px;border-radius:50%;background:#d1d1d6;color:#1d1d1f;font-size:26px;font-weight:800;display:grid;place-items:center;line-height:1}
+.fm-app .fm-items .fm-table .fm-rno.on{background:#0071e3;color:#fff}
+.fm-app .fm-items .fm-table td.fm-x,.fm-app.cmp .fm-items .fm-table td.fm-x{padding:0;padding-left:8px;background:transparent}
+.fm-app .fm-items .fm-table td.fm-x button,.fm-app.cmp .fm-items .fm-table td.fm-x button{width:100%;height:116px;border:2px solid #b8b8bf;border-radius:14px;background:#fff;color:#3a3a3c;font-size:30px;font-weight:700}
+.fm-app .fm-items .fm-table td.fm-x button.office{background:#f5f5f7;border-color:#d2d2d7;color:#8e8e93}
+/* ===== v2 下の帯（裁定 278〔仮番〕・D 定稿 J3TefZ9opoLLkNSu9gMsxq の .nx/.hint/.snd/.bk2/.undo）=====
+   719 で y=596 から高さ 116（下端 712）。8｜＋次の品目 236｜8｜その一句 520（枠なし）｜8｜送信 412｜8。段の白い地と上の線は無し（地は画面の灰）。
+   送信は 押せない＝灰／押せる＝白地に青 3px／そろった＝実心の青で 3 回だけ光る（122・270⑤）。押せるかの判定は今までどおり（249）。
+   元に戻すの黒い条は「その一句」の格だけを覆う（11-13「不挡手」・送信と明細は隠さない）。旧い .cmp/.nar/.offl の規則より後・同じか上の詳細度 */
+.fm-app .fm-co,.fm-app.cmp .fm-co{height:123px;padding:0 8px 7px;gap:8px;grid-template-columns:236px minmax(0,1fr) 412px;align-items:stretch;background:none;border-top:0}
+.fm-app.tight .fm-co,.fm-app.nar .fm-co{grid-template-columns:236px minmax(0,1fr) 412px}
+.fm-app .fm-co .fm-next,.fm-app.cmp .fm-co .fm-next{height:116px;border-radius:16px;background:#fff;border:2px solid #b8b8bf;color:#1d1d1f;font-size:26px;font-weight:800;padding:0 10px}
+.fm-app .fm-co .fm-next:disabled{background:#fff;border:2px solid #d1d1d6;color:#aeaeb2}
+.fm-app .fm-co > .fm-acts > .fm-line,.fm-app.cmp .fm-co > .fm-acts > .fm-line,.fm-app.nar .fm-co > .fm-acts > .fm-line,.fm-app.nar.cmp .fm-co > .fm-acts > .fm-line{height:116px;min-height:0;max-height:none;background:transparent;border-radius:0;padding:0 8px;justify-content:center;text-align:center;white-space:pre-line;font-size:30px;font-weight:800;line-height:1.25;color:#1d1d1f;overflow:hidden}
+.fm-app .fm-co > .fm-acts > .fm-line.b{color:#0058b8}
+.fm-app .fm-co > .fm-acts > .fm-line.g{color:#1a7f37;font-size:24px}
+.fm-app .fm-co > .fm-acts > .fm-line.o{color:#b45309;font-size:26px}
+.fm-app .fm-co > .fm-acts > .fm-line.r{color:#c4001a;font-size:26px}
+.fm-app .fm-co .fm-btns,.fm-app .fm-co .fm-btns.two{gap:8px}
+.fm-app .fm-co .fm-btns .fm-btn,.fm-app.cmp .fm-co .fm-btns .fm-btn,.fm-app.nar .fm-co .fm-btns .fm-btn{height:116px;flex:1 1 0;min-width:0;border-radius:16px;font-size:32px;font-weight:800;padding:0 12px;gap:12px;justify-content:center;background:#d1d1d6;border:0 solid transparent;color:#8e8e93;box-shadow:none}
+.fm-app .fm-co .fm-btns .fm-btn.po{background:#fff;border:3px solid #0071e3;color:#0058b8}
+.fm-app .fm-co .fm-btns .fm-btn.p{background:#0071e3;border:0 solid transparent;color:#fff;box-shadow:0 0 0 4px rgba(0,113,227,.25);animation:fmV2Ring 1.8s ease-out 3}
+.fm-app .fm-co .fm-btns .fm-btn.p.fm-hl{border:5px solid #ffcc00;animation:none}
+.fm-app .fm-co .fm-btns .fm-btn:disabled,.fm-app .fm-co .fm-btns .fm-btn.p.fm-hl:disabled{background:#d1d1d6;border:0 solid transparent;color:#8e8e93;box-shadow:none;animation:none}
+.fm-app .fm-co .fm-btns.two .fm-btn,.fm-app.cmp .fm-co .fm-btns.two .fm-btn,.fm-app.nar .fm-co .fm-btns.two .fm-btn{font-size:28px;margin:0}
+.fm-app .fm-co .fm-btns.two .fm-btn.fm-del,.fm-app.cmp .fm-co .fm-btns.two .fm-btn.fm-del,.fm-app.nar .fm-co .fm-btns.two .fm-btn.fm-del{background:#fff;border:3px solid #c4001a;color:#c4001a;height:116px;font-size:28px;padding:0 12px}
+.fm-app .fm-co .fm-btns.two .fm-btn.fm-del:disabled{background:#fff;border:3px solid #e5e5ea;color:#8e8e93}
+.fm-app .fm-co .fm-tri{border-left-width:16px;border-top-width:10px;border-bottom-width:10px}
+@media (prefers-reduced-motion:reduce){.fm-app .fm-co .fm-btns .fm-btn.p{animation:none}}
+.fm-app .fm-undo,.fm-app.cmp .fm-undo{left:252px;width:520px;bottom:7px;height:116px;min-height:0;max-width:none;transform:none;border-radius:16px;gap:12px;padding:0 12px 0 18px;box-shadow:none}
+.fm-app.tight .fm-undo,.fm-app.nar .fm-undo{width:auto;right:428px}
+.fm-app .fm-undo .tx{flex:1;font-size:22px;font-weight:700;line-height:1.3;white-space:normal}
+.fm-app .fm-undo .ub{width:176px;height:84px;min-height:0;padding:0;border-radius:12px;background:#fff;color:#1d1d1f;font-size:26px;font-weight:800}

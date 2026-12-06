@@ -1,0 +1,50 @@
+/*
+ * 現金日結の算式の磁貼（CashCalcBar）の並び方。大王 2026-10-24「照这版做」（D 草稿 v3 6tgNufkyzhG4nq4CD2WLqw）:
+ * 画面（目次の有無）ではなく<b>磁貼の列そのものの幅</b>で決める（container query）。整頁を横に送らせない・金額は折り返さない。
+ *   1560px 以上: 一列 7 枚（① ＋ ② ＝ ①＋② − ③ ＝ あるはず ／ ④ ／ 差額）。1560〜1699 は金額 22px
+ *   900〜1559 : 二段（あるはず・④・差額を下の段へ）
+ *   600〜899  : 三列（演算子は見出しの頭へ）／600 未満: 二列（金額 18px・340 以下 16px）
+ */
+.cc-cq { container-type: inline-size; container-name: cash-calc; min-width: 0; }
+.cc-grid {
+  display: grid; gap: 6px; align-items: stretch;
+  grid-template-columns: minmax(0,1fr) 22px minmax(0,1.15fr) 22px minmax(0,1fr) 22px minmax(0,1fr) 22px minmax(0,1fr) 16px minmax(0,1fr) minmax(0,1.2fr);
+  grid-template-areas: "a1 p1 a2 p2 a3 p3 a4 p4 a5 p5 a6 a7";
+}
+.cc-grid > * { min-width: 0; }
+.cc-a1 { grid-area: a1; } .cc-a2 { grid-area: a2; } .cc-a3 { grid-area: a3; } .cc-a4 { grid-area: a4; }
+.cc-a5 { grid-area: a5; } .cc-a6 { grid-area: a6; } .cc-a7 { grid-area: a7; }
+.cc-p1 { grid-area: p1; } .cc-p2 { grid-area: p2; } .cc-p3 { grid-area: p3; } .cc-p4 { grid-area: p4; } .cc-p5 { grid-area: p5; }
+.cc-op { display: flex; }
+.cc-opi { display: none; }
+.cc-amount { font-size: 24px; line-height: 1.2; white-space: nowrap; }
+
+@container cash-calc (min-width: 1560px) and (max-width: 1699px) { .cc-amount { font-size: 22px; } }
+
+@container cash-calc (max-width: 1559px) {
+  .cc-grid {
+    grid-template-columns: minmax(0,1fr) 22px minmax(0,1.15fr) 22px minmax(0,1fr) 22px minmax(0,1fr);
+    grid-template-areas: "a1 p1 a2 p2 a3 p3 a4" "a5 p5 a6 a6 a7 a7 a7";
+  }
+  .cc-p4 { display: none; }
+  .cc-opi-a5 { display: inline; }
+}
+
+@container cash-calc (max-width: 899px) {
+  .cc-grid {
+    grid-template-columns: repeat(3, minmax(0,1fr));
+    grid-template-areas: "a1 a2 a3" "a4 a5 a6" "a7 a7 a7";
+  }
+  .cc-op, .cc-p5 { display: none; }
+  .cc-opi { display: inline; }
+}
+
+@container cash-calc (max-width: 599px) {
+  .cc-grid {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    grid-template-areas: "a1 a2" "a3 a4" "a5 a6" "a7 a7";
+  }
+  .cc-amount { font-size: 18px; }
+}
+
+@container cash-calc (max-width: 340px) { .cc-amount { font-size: 16px; } }

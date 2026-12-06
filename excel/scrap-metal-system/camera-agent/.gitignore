@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+# 大王が暗証番号と署名鍵を貼る設定ファイル（見本の *.env.example だけ仓库へ）
+*.env
+!*.env.example
+# 写真の置き場（店内 PC の盤だけ・仓库へ入れない）
+photos/

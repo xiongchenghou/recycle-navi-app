@@ -1,0 +1,346 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.8</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.scrapmetalrecycling</groupId>
+    <artifactId>scrap-metal-backend</artifactId>
+    <version>1.0.0</version>
+    <name>Scrap Metal Recycling Management System</name>
+    <description>Backend for scrap metal recycling business management</description>
+
+    <properties>
+        <!-- テスト JVM の既定引数。業務ゾーンを本番（JST）に揃える。上の surefire の註を参照 -->
+        <test.jvm.args>-Duser.timezone=Asia/Tokyo</test.jvm.args>
+        <java.version>21</java.version>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <dependencies>
+        <!-- Spring Boot Starters -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- MyBatis Plus (替代 Spring Data JPA) -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+            <version>3.5.12</version>
+        </dependency>
+        <!-- 3.5.9+ で分页拦截器が分離されたモジュール -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-jsqlparser</artifactId>
+            <version>3.5.12</version>
+        </dependency>
+
+        <!-- Spring JDBC (事务管理 + DataSource) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+
+        <!-- Database: PostgreSQL -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>1.18.36</version>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- Validation -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <!-- Mail -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
+        <!-- PDF Generation (iText) -->
+        <dependency>
+            <groupId>com.itextpdf</groupId>
+            <artifactId>itext7-core</artifactId>
+            <version>7.2.5</version>
+            <type>pom</type>
+        </dependency>
+        <dependency>
+            <groupId>com.itextpdf</groupId>
+            <artifactId>font-asian</artifactId>
+            <version>7.2.5</version>
+        </dependency>
+
+        <!-- Jsoup (HTML parsing for price scraping) -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.18.3</version>
+        </dependency>
+
+        <!-- Pinyin conversion (Chinese characters → pinyin for search) -->
+        <dependency>
+            <groupId>com.belerweb</groupId>
+            <artifactId>pinyin4j</artifactId>
+            <version>2.5.1</version>
+        </dependency>
+
+        <!--
+          Anthropic SDK — 身分証写しの読み取り（V73）。
+          import してよいのは AnthropicIdDocumentOcrClient だけ（境界は IdDocumentOcrClient）。
+          キーが空なら OCR は SKIPPED で degrade するので、この依存が実際に通信するのは
+          ANTHROPIC_API_KEY を設定した環境だけ。
+        -->
+        <dependency>
+            <groupId>com.anthropic</groupId>
+            <artifactId>anthropic-java</artifactId>
+            <version>2.34.0</version>
+        </dependency>
+
+        <!-- 受付の顔照合（2026-11-13）: AWS Rekognition の CompareFaces/DetectFaces だけ。
+             コレクション（AWS 側の顔の保管）は使わない。資格は EC2 のインスタンスロール -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>rekognition</artifactId>
+            <version>2.39.6</version>
+        </dependency>
+
+        <!-- Kuromoji (Japanese morphological analyzer → furigana generation) -->
+        <dependency>
+            <groupId>com.atilika.kuromoji</groupId>
+            <artifactId>kuromoji-ipadic</artifactId>
+            <version>0.9.0</version>
+        </dependency>
+
+        <!-- Spring Security Crypto (BCrypt) -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+
+        <!-- JWT (jjwt) -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>0.12.6</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>0.12.6</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>0.12.6</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Jackson -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+        </dependency>
+
+        <!-- Dev Tools -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-devtools</artifactId>
+            <scope>runtime</scope>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- DB Migration -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+
+        <!-- 官网价格中心的受限 .xlsx 模板导入/导出；仅在服务端解析，不把工作簿交给浏览器依赖。 -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.5.1</version>
+        </dependency>
+
+        <!-- Monitoring -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- Testing -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!--
+            Testcontainers: 本物の PostgreSQL 15 に Flyway V1→V20 を実際に流して検証する。
+            他の 988 例は Mockito でマッパを差し替えるため SQL 自体は一度も実行されない。
+            月結の「出納帳には載るが当日の現金締めには入らない」口径は
+            sumByDate と sumCashByDate という 2 本の SQL の差でしか表現されていないので、
+            実 DB を通さないと守れない。バージョンは Spring Boot BOM 管理。
+        -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <source>21</source>
+                    <target>21</target>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>1.18.36</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!--
+                      テスト JVM を<b>本番と同じ業務時間帯（JST）</b>で走らせる。
+
+                      本番は ScrapMetalApplication.main() が TimeZone.setDefault(Asia/Tokyo) を
+                      実行してから Spring を起動する。ところが @SpringBootTest は main() を
+                      通らないので、テスト JVM は OS の時間帯のままになる。
+                      GitHub Actions は UTC なので、<b>JST 00:00〜09:00 に走った便だけ</b>
+                      本番コードの LocalDateTime.now() が 1 日前を指し、
+                      テストが Asia/Tokyo で組んだ fixture と噛み合わなくなる
+                      —— 2026-09-15 から CI が赤くなった実体がこれ
+                      （CashBusinessOrderHandoverPostgresIntegrationTest の締め守衛が
+                       素通りし、消費された採番が後続の伝票番号と衝突した）。
+
+                      🔴 上の systemPropertyVariables に書いてはいけない。あれは fork 後に
+                      System.setProperty する仕掛けで、user.timezone は<b>JVM 起動時にしか
+                      読まれない</b>ため間に合わない。argLine（＝起動引数）が唯一効く場所。
+
+                      値が main() の設定とズレたら BusinessTimeZoneTest が赤くなる。
+
+                      ⚠️ これは<b>二の矢</b>であって本命ではない。本命は業務日そのものを
+                      ゾーン明示で決めること（SlipService の now(JstBusinessDate.ZONE)）。
+                      ここだけ直すと「テストでは出ないが main() を通らない入り口では出る」
+                      形に化けるので、どちらも外さないこと。
+
+                      ⚠️ 値を直書きせず property 経由にしてある。直書きすると上書きできず、
+                      <b>「別ゾーンで走らせて再現する」という調査手段そのものを塞ぐ</b>。
+                      再現したいときは:
+                        mvn test -Dtest=... -Dtest.jvm.args="-Duser.timezone=Etc/GMT+12"
+                      （このとき BusinessTimeZoneTest は当然赤くなる — それが正しい振る舞い）
+                    -->
+                    <argLine>${test.jvm.args}</argLine>
+                    <!--
+                      テストでは本番の定時ジョブ（@Scheduled）を動かさない（Codex 復審 P2-8）。
+
+                      以前は @SpringBootTest のたびに実物の scheduler が起動し、
+                      context を閉じた後も**既に閉じた Testcontainers のデータソース**を
+                      掴んで走り続けていた。Surefire は 30 秒待って fork JVM を強制終了する
+                      —— 結果は緑でも、テストの寿命が正しく終わっていない。
+
+                      ここで切るのは「時計に起こされる」ことだけで、
+                      dispatcher / reminder の中身は各テストが直接呼んで検証する
+                      （そのほうが決定的でもある）。
+                    -->
+                    <systemPropertyVariables>
+                        <app.public-price.scheduler.enabled>false</app.public-price.scheduler.enabled>
+                        <!--
+                          ProductFeedSender も同じ理由で切る（上と同じ Codex 復審 P2-8）：
+                          テストで本物の 5 分タイマーが Testcontainers の datasource を掴んで
+                          走り続けるのを防ぐ。tick() の中身は各テストが直接呼んで検証する。
+                        -->
+                        <app.product-feed.scheduler.enabled>false</app.product-feed.scheduler.enabled>
+                        <!--
+                          レビュー003 P2-03：application.properties が既定を false に
+                          上書きしていて、ExcelGrantCodeHasher の fail-closed 既定（true）を
+                          殺していた。properties 側は env var 未設定時 true にフォールバックする
+                          よう直したので、開発・テストで pepper 無しの起動を続けたい分はここで
+                          明示する（本番はここを経由しない）。
+                        -->
+                        <app.public-price.excel-grant.require-pepper>false</app.public-price.excel-grant.require-pepper>
+                        <!--
+                          V73 身分証写し: 定時ジョブと外部 API 呼び出しをテストで動かさない。
+                          掃除ジョブ（30秒ごと）は上の 2 つと同じ理由（閉じた datasource を掴む）、
+                          OCR は<b>本物の Claude API を叩かせない</b>ため。
+                          中身は IdDocumentOcrServiceTest / CustomerIdScanJobServiceTest が
+                          直接呼んで検証する（そのほうが決定的でもある）。
+                        -->
+                        <app.id-document.scan-jobs.sweep.enabled>false</app.id-document.scan-jobs.sweep.enabled>
+                        <app.id-document.ocr.enabled>false</app.id-document.ocr.enabled>
+                        <!--
+                          CI 提速（2026-10-28 実測）: Testcontainers の各クラスは自分の容器を持つので
+                          Spring の文脈キャッシュは再利用されず、古い文脈が残り続ける。キャッシュから
+                          追い出されて閉じるとき、その文脈の定時ジョブ（counter sweep 等）は
+                          <b>既に止まった容器</b>への接続待ちで塞がっていて、taskScheduler の停止が
+                          既定 30 秒の待ちを毎回使い切っていた（main 1 回で 25 回＝約 12.5 分）。
+                          テストでだけ停止の待ちを短くする。本番の設定には触れない。
+                        -->
+                        <spring.lifecycle.timeout-per-shutdown-phase>2s</spring.lifecycle.timeout-per-shutdown-phase>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <exclude>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

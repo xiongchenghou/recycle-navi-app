@@ -1,0 +1,159 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "frontend",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd excel/scrap-metal-system/frontend && npm run dev -- --port \"${PORT:-5173}\" --strictPort false"
+      ],
+      "port": 5173,
+      "autoPort": true
+    },
+    {
+      "name": "backend-archivetest",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/backend && export JAVA_HOME=$(/usr/libexec/java_home -v 21) && APP_PUBLIC_PRICE_EXCEL_GRANT_PEPPER=local-archivetest-pepper-not-secret SYNC_HEALTH_VBA_ENABLED=false SERVER_PORT=8082 DB_URL=jdbc:postgresql://localhost:5432/scrapmetaldb_archivetest DB_USERNAME=postgres DB_PASSWORD=postgres JWT_SECRET=dev-secret-key-for-local-testing-only-1234567890abcdef AUTH_ENABLED=true mvn -o spring-boot:run"
+      ],
+      "port": 8082
+    },
+    {
+      "name": "backend-jinshan",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/backend && export JAVA_HOME=$(/usr/libexec/java_home -v 21) && APP_PUBLIC_PRICE_EXCEL_GRANT_PEPPER=local-jinshan-pepper-not-secret SYNC_HEALTH_VBA_ENABLED=false SERVER_PORT=8086 DB_URL=jdbc:postgresql://localhost:5432/scrapmetaldb_jinshan DB_USERNAME=postgres DB_PASSWORD=postgres JWT_SECRET=dev-secret-key-for-local-testing-only-1234567890abcdef AUTH_ENABLED=true mvn -o spring-boot:run"
+      ],
+      "port": 8086
+    },
+    {
+      "name": "frontend-jinshan",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/frontend && VITE_API_URL=http://localhost:8086/api npm run dev -- --port 5188 --strictPort"
+      ],
+      "port": 5188
+    },
+    {
+      "name": "frontend-archivetest",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/frontend && VITE_API_URL=http://localhost:8082/api npm run dev -- --port 5175 --strictPort"
+      ],
+      "port": 5175
+    },
+    {
+      "name": "backend-linkage",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/backend && export JAVA_HOME=$(/usr/libexec/java_home -v 21) && APP_PUBLIC_PRICE_EXCEL_GRANT_PEPPER=local-linkage-pepper-not-secret SYNC_HEALTH_VBA_ENABLED=false SERVER_PORT=8083 DB_URL=jdbc:postgresql://localhost:5432/scrapmetaldb_linkage DB_USERNAME=postgres DB_PASSWORD=postgres JWT_SECRET=dev-secret-key-for-local-testing-only-1234567890abcdef AUTH_ENABLED=true mvn -o spring-boot:run"
+      ],
+      "port": 8083
+    },
+    {
+      "name": "frontend-linkage",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/frontend && VITE_API_URL=http://localhost:8083/api npm run dev -- --port 5176 --strictPort"
+      ],
+      "port": 5176
+    },
+    {
+      "name": "nta-stub",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/kaisha-web && node scripts/nta-stub.mjs 9911"
+      ],
+      "port": 9911
+    },
+    {
+      "name": "backend-kaisha",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/backend && export JAVA_HOME=$(/usr/libexec/java_home -v 21) && APP_PUBLIC_PRICE_EXCEL_GRANT_PEPPER=local-kaisha-pepper-not-secret SYNC_HEALTH_VBA_ENABLED=false SERVER_PORT=8084 DB_URL=jdbc:postgresql://localhost:5432/scrapmetaldb_kaisha DB_USERNAME=postgres DB_PASSWORD=postgres JWT_SECRET=dev-secret-key-for-local-testing-only-1234567890abcdef AUTH_ENABLED=true NTA_APP_ID=LOCALSTUB0001 NTA_HOUJIN_BASE_URL=http://127.0.0.1:9911/4 NTA_INVOICE_BASE_URL=http://127.0.0.1:9911/1 COMPANY_LOOKUP_ENABLED=true COMPANY_LOOKUP_COOKIE_SECURE=false mvn -o -q spring-boot:run"
+      ],
+      "port": 8084
+    },
+    {
+      "name": "kaisha-web",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/kaisha-web && API_PROXY_TARGET=http://localhost:8084 npm run dev -- --port 5177 --strictPort"
+      ],
+      "port": 5177
+    },
+    {
+      "name": "frontend-kaisha",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/frontend && VITE_API_URL=http://localhost:8084/api npm run dev -- --port 5178 --strictPort"
+      ],
+      "port": 5178
+    },
+    {
+      "name": "backend-pselect",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/backend && export JAVA_HOME=$(/usr/libexec/java_home -v 21) && APP_PUBLIC_PRICE_EXCEL_GRANT_PEPPER=local-pselect-pepper-not-secret SYNC_HEALTH_VBA_ENABLED=false SERVER_PORT=8087 DB_URL=jdbc:postgresql://localhost:5432/scrapmetaldb_pselect DB_USERNAME=postgres DB_PASSWORD=postgres JWT_SECRET=dev-secret-key-for-local-testing-only-1234567890abcdef AUTH_ENABLED=true mvn -o -q spring-boot:run"
+      ],
+      "port": 8087
+    },
+    {
+      "name": "frontend-pselect",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/frontend && VITE_API_URL=http://localhost:8087/api npm run dev -- --port 5179 --strictPort"
+      ],
+      "port": 5179
+    },
+    {
+      "name": "backend-ipadgate",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/backend && export JAVA_HOME=$(/usr/libexec/java_home -v 21) && APP_PUBLIC_PRICE_EXCEL_GRANT_PEPPER=local-ipadgate-pepper-not-secret SYNC_HEALTH_VBA_ENABLED=false SERVER_PORT=8088 DB_URL=jdbc:postgresql://localhost:5432/scrapmetaldb_ipadgate DB_USERNAME=postgres DB_PASSWORD=postgres JWT_SECRET=dev-secret-key-for-local-testing-only-1234567890abcdef AUTH_ENABLED=true APP_COUNTER_CODE_PEPPER=local-ipadgate-counter-pepper mvn -o -q spring-boot:run"
+      ],
+      "port": 8088
+    },
+    {
+      "name": "frontend-ipadgate",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/frontend && VITE_API_URL=http://localhost:8088/api npm run dev -- --port 5180 --strictPort"
+      ],
+      "port": 5180
+    },
+    {
+      "name": "backend-entrysearch",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/backend && export JAVA_HOME=$(/usr/libexec/java_home -v 21) && APP_PUBLIC_PRICE_EXCEL_GRANT_PEPPER=local-entrysearch-pepper-not-secret SYNC_HEALTH_VBA_ENABLED=false SERVER_PORT=8089 DB_URL=jdbc:postgresql://localhost:5432/scrapmetaldb_entrysearch DB_USERNAME=postgres DB_PASSWORD=postgres JWT_SECRET=dev-secret-key-for-local-testing-only-1234567890abcdef AUTH_ENABLED=true APP_COUNTER_CODE_PEPPER=local-entrysearch-counter-pepper mvn -o -q spring-boot:run"
+      ],
+      "port": 8089
+    },
+    {
+      "name": "frontend-entrysearch",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=/opt/homebrew/bin:$PATH && cd excel/scrap-metal-system/frontend && VITE_API_URL=http://localhost:8089/api npm run dev -- --port 5181 --strictPort"
+      ],
+      "port": 5181
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{"date":"2026-11-21","area":"slip","visible":true,
+ "ja":"広い画面の開単で、印刷済の大きな印が合計の数字に重ならないように。暗い色の画面で大秤の格が白く浮かないように",
+ "zh":"宽屏开单页：已打印的大印章不再盖住合计数字；深色画面里大秤那一格不再是一块白",
+ "en":"On wide screens the printed stamp no longer covers the totals, and the scale box no longer shows white in dark mode"}

@@ -1,0 +1,301 @@
+/* 客の現在の主操作だけ（受付画面の中の青い主釦）。
+   🔴 動効 2「精致手势」（大王 2026-10-11 草稿 FxGesture で選定）: 細い線の手が入る→押す→釦が少し縮んで戻る→指先の波紋→手が消える→間。
+   2.8 秒で 1 巡。釦の寸法・焦点は動かさない（縮むのは scale だけ・席は変わらない）。 */
+
+/* 1 行（案内・押せない理由）の席を持つ釦（`COUNTER_NEXT_ACTIONS` の 6 つ）。席は常に取る —— 合図が消えても釦が跳ばない */
+.counter-next-action[data-cue-hint="true"] {
+  display: flex;
+  height: 100%;
+  min-height: calc(var(--counter-primary-h, 72px) + 48px);
+  flex-direction: column;
+}
+
+/* 席を持たない釦（電話の「完了」・編集の「決定」等）は包みが箱を作らない —— 並びも高さも元のまま */
+.counter-next-action[data-cue-hint="false"] {
+  display: contents;
+}
+
+.counter-next-action__hint {
+  display: flex;
+  min-height: 48px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 4px 8px;
+  color: #0058b0;
+  font-size: clamp(20px, 2.4vw, 26px);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.counter-next-action[data-cue-active="false"] .counter-next-action__hint {
+  visibility: hidden;
+}
+
+/* 押せない理由（草稿 ①③）: 直す物＝赤・次にすること＝青・係員待ち＝灰。同じ席に出す（高さは増えない） */
+.counter-next-action[data-cue-reason="fix"] .counter-next-action__hint {
+  visibility: visible;
+  color: #b91c1c;
+}
+
+.counter-next-action[data-cue-reason="todo"] .counter-next-action__hint {
+  visibility: visible;
+  color: #0058b0;
+}
+
+.counter-next-action[data-cue-reason="wait"] .counter-next-action__hint {
+  visibility: visible;
+  color: #6e6e73;
+}
+
+/* 係員が明細を直している（撤回の後・大王 2026-11-25・D 稿 CgHQss8S ①）＝橙。客の落ち度ではないので赤にしない */
+.counter-next-action[data-cue-reason="staff"] .counter-next-action__hint {
+  visibility: visible;
+  color: #b45309;
+  font-weight: 700;
+}
+
+/* 3-13: 灰の釦を押された直後の 1 秒、理由の行を濃くする（色だけ・席も字の大きさも変えない） */
+.counter-next-action[data-cue-reason="fix"][data-cue-flash="on"] .counter-next-action__hint {
+  color: #7f1d1d;
+}
+
+.counter-next-action[data-cue-reason="todo"][data-cue-flash="on"] .counter-next-action__hint {
+  color: #003a75;
+}
+
+.counter-next-action[data-cue-reason="wait"][data-cue-flash="on"] .counter-next-action__hint {
+  color: #2c2c2e;
+}
+
+.counter-next-action[data-cue-hint="true"] > button {
+  height: auto;
+  flex: 1;
+}
+
+.counter-next-action[data-cue-active="true"] > button {
+  box-shadow: 0 8px 24px rgb(0 113 227 / 28%);
+}
+
+/* 釦は scale（独立の性質）で縮める —— transform を動かすと `.counter-press:active` の沈みを潰す */
+.counter-next-action[data-cue-motion="on"] > button {
+  animation: counterTapPress 2800ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* 強い合図（大王 2026-10-28 草稿 v10・新客も老客も同じ・熟練モードでも消さない）:
+   釦の外の柔らかい青い光の輪が息をし、釦は手と同じ 2.8 秒の巡りで軽く膨らんで戻る（押す沈みは巡りの中に残す）。
+   8 秒押されなければ光の輪を明るく大きく。光は box-shadow・膨らみは scale —— どちらも寸法を変えず周りを押さない（裁定 111）。
+   外の線枠は描かない（10-18「二重枠」に見えた）。 */
+.counter-next-action[data-cue-level="gentle"] > button {
+  animation:
+    counterCueBreatheGentle 2800ms cubic-bezier(0.4, 0, 0.2, 1) infinite,
+    counterCueGlowGentle 2800ms ease-in-out infinite;
+}
+
+.counter-next-action[data-cue-level="strong"] > button {
+  animation:
+    counterCueBreatheStrong 2800ms cubic-bezier(0.4, 0, 0.2, 1) infinite,
+    counterCueGlowStrong 2000ms ease-in-out infinite;
+}
+
+/* 手の位置の基準＝釦の字。指先は字の右端から 20px 先・字の高さの中央（波紋が最後の字に掛からない） */
+.counter-tap-label {
+  position: relative;
+  display: inline-block;
+}
+
+.counter-tap {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.counter-next-action[data-cue-motion="on"] .counter-tap {
+  display: block;
+}
+
+/* 56px の手。指先は絵の (25px, 10px) —— そこを波紋の中心（字の右 20px）に合わせる */
+.counter-tap__hand {
+  position: absolute;
+  top: -10px;
+  left: -5px;
+  width: 56px;
+  height: 56px;
+  transform-origin: 25px 10px;
+  filter: drop-shadow(0 6px 12px rgb(0 0 0 / 22%));
+  animation: counterTapHand 2800ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.counter-tap__ripple {
+  position: absolute;
+  top: -15px;
+  left: 5px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 75%);
+  opacity: 0;
+  animation: counterTapRipple 2800ms cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+}
+
+@keyframes counterTapPress {
+  0%, 36% { scale: 1; }
+  42% { scale: 0.97; }
+  52% { scale: 1.015; }
+  60%, 100% { scale: 1; }
+}
+
+@keyframes counterTapHand {
+  0% { opacity: 0; transform: translate(26px, 26px); }
+  18% { opacity: 1; transform: translate(0, 0); }
+  32% { opacity: 1; transform: translate(0, 0); }
+  40% { opacity: 1; transform: translate(0, 4px) scale(0.92); }
+  50% { opacity: 1; transform: translate(0, 0); }
+  72% { opacity: 1; transform: translate(0, 0); }
+  86% { opacity: 0; transform: translate(11px, 11px); }
+  100% { opacity: 0; transform: translate(26px, 26px); }
+}
+
+@keyframes counterTapRipple {
+  0%, 38% { opacity: 0; transform: scale(0.2); }
+  42% { opacity: 0.85; transform: scale(0.35); }
+  80%, 100% { opacity: 0; transform: scale(3.2); }
+}
+
+/* 押す沈み（counterTapPress）× 息（草稿 v10 の 2.5%／4%）を 1 本の scale に合わせた形。手の巡りと同じ位置で押して沈む */
+@keyframes counterCueBreatheGentle {
+  0% { scale: 1; }
+  18% { scale: 1.007; }
+  36% { scale: 1.02; }
+  42% { scale: 0.993; }
+  52% { scale: 1.04; }
+  60% { scale: 1.023; }
+  80% { scale: 1.009; }
+  100% { scale: 1; }
+}
+
+@keyframes counterCueBreatheStrong {
+  0% { scale: 1; }
+  18% { scale: 1.011; }
+  36% { scale: 1.033; }
+  42% { scale: 1.006; }
+  52% { scale: 1.055; }
+  60% { scale: 1.036; }
+  80% { scale: 1.014; }
+  100% { scale: 1; }
+}
+
+@keyframes counterCueGlowGentle {
+  0%, 100% { box-shadow: 0 8px 24px rgb(0 113 227 / 28%), 0 0 0 0 rgb(0 113 227 / 0%); }
+  50% { box-shadow: 0 8px 24px rgb(0 113 227 / 28%), 0 0 22px 6px rgb(0 113 227 / 40%); }
+}
+
+@keyframes counterCueGlowStrong {
+  0%, 100% { box-shadow: 0 8px 24px rgb(0 113 227 / 28%), 0 0 6px 2px rgb(0 113 227 / 25%); }
+  50% { box-shadow: 0 8px 24px rgb(0 113 227 / 28%), 0 0 34px 12px rgb(0 113 227 / 58%); }
+}
+
+/* 本人確認が要る便で直す行（草稿 ①・大王 10-11「这个效果可以」）: 罫ごと赤。
+   地の淡い赤は外した（精修 v1 ⑤・大王 11-03）—— 粉の地・赤い釦・赤札・赤字で 4 つ赤が重なり、客は「壊れた」と読む。赤は枠と札だけ */
+.counter-row-fix {
+  border-color: #d70015;
+  box-shadow: inset 4px 0 0 #d70015;
+}
+
+/* 直す行の赤い釦: 2 重の細い輪が交互に外へ広がって消え、釦は軽く息をする（2.2 秒） */
+.counter-fix-halo {
+  /* 10-18 大王「这个按钮设计的太恶心了…要强提醒，一闪一闪的」: 外の輪（二重枠に見えた）をやめ、釦そのものが明滅する */
+  animation: counterFixBlink 1000ms ease-in-out infinite;
+}
+
+@keyframes counterFixBlink {
+  0%, 100% { background-color: #b91c1c; border-color: #b91c1c; box-shadow: 0 0 0 0 rgba(215, 0, 21, 0.55); }
+  50% { background-color: #ef4444; border-color: #ef4444; box-shadow: 0 0 0 8px rgba(215, 0, 21, 0); }
+}
+
+/* 係員の確認待ち（精修 v1 ⑦）: 真ん中の青い円がゆっくり息をする。寸法は transform だけで動かす（周りを押さない・裁定 111） */
+.counter-wait-breath {
+  animation: counterWaitBreath 1800ms ease-in-out infinite;
+}
+
+@keyframes counterWaitBreath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+/* 精修 v2 ⑦: 待機・断線の「点 3 つ」。不透明度だけが順に上がる（形も位置も動かない・裁定 111） */
+.counter-wait-dots > i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #0071e3;
+  opacity: 0.35;
+  animation: counterWaitDot 1200ms ease-in-out infinite;
+}
+.counter-wait-dots > i:nth-child(2) { animation-delay: 200ms; }
+.counter-wait-dots > i:nth-child(3) { animation-delay: 400ms; }
+
+@keyframes counterWaitDot {
+  0%, 80%, 100% { opacity: 0.35; }
+  40% { opacity: 1; }
+}
+
+/* 動きを減らす設定: 手は止まった絵で指すだけ・波紋は出さない・釦は縮めない */
+@media (prefers-reduced-motion: reduce) {
+  .counter-next-action[data-cue-motion="on"] > button,
+  .counter-next-action[data-cue-level] > button {
+    animation: none;
+  }
+
+  .counter-tap__hand {
+    animation: none;
+  }
+
+  .counter-tap__ripple {
+    display: none;
+    animation: none;
+  }
+
+  .counter-fix-halo {
+    animation: none;
+  }
+
+  .counter-wait-breath,
+  .counter-wait-dots > i {
+    animation: none;
+  }
+
+}
+
+/* 署名頁（大王 2026-11-06・D 草稿 FTATEE7u38ksiW8HifoXca 方案 A）: 案内の 1 行は釦の上の席を取らず、
+   釦の行のすぐ上＝道具の行の右半へ浮かす（親の `counter-actions` が relative）。釦は 72px のまま・前へもどると底辺が揃う。
+   字は 20〜22px（917 幅で 2 行に折れてよい）。他の頁の案内（既定の 'above'）は 1px も変えない。 */
+.counter-next-action[data-hint-placement="toolrow"] {
+  display: block;
+  min-height: 0;
+}
+
+.counter-next-action[data-hint-placement="toolrow"] > button {
+  height: 100%;
+}
+
+.counter-next-action[data-hint-placement="toolrow"] .counter-next-action__hint {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 48%;
+  height: 52px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  /* 英語では道具の行と枠が約 20px 重なる。案内は読むだけなので、下の「お手本を見る」の右端を押せなくしない（A 意見） */
+  pointer-events: none;
+  font-size: clamp(20px, 2.15vw, 22px);
+}

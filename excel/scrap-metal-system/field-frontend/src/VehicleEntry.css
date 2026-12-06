@@ -1,0 +1,180 @@
+/* C-V1〜V7 車両入力 (docs/design/c-ios-drafts/C-V*.dc.html). Tokens only (tokens.css). */
+.c-vehicle{position:fixed;inset:0;z-index:40;height:100dvh;box-sizing:border-box;padding:12px 20px 16px;display:flex;flex-direction:column;gap:14px;overflow:hidden;background:var(--c-bg);color:var(--c-text);font-family:var(--f-body);-webkit-font-smoothing:antialiased}
+/* No font-family here: `.c-num` / `.c-key` (M PLUS 2) must win; ViewportLayout.css already makes buttons inherit. */
+.c-vehicle button{margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.c-vehicle button:focus-visible{outline:3px solid var(--c-action);outline-offset:3px}
+/* The floating menu toggle has no slot in these toolbars (artboards). */
+.app:has(.c-vehicle)>.navigation-toggle{visibility:hidden}
+
+/* Toolbar */
+.c-vehicle-bar .c-navbar-right{gap:8px}
+.c-vehicle-bar .c-navbar-title h1 span{height:auto;padding:0;border-radius:0;background:none;color:inherit;display:inline;font-size:inherit;font-weight:inherit}
+.c-vehicle-sub{margin:0;font-size:14px;font-weight:500;line-height:20px;color:var(--c-text3)}
+.c-vehicle-close{width:56px;height:56px;flex:none;border:0;padding:0;border-radius:28px;background:var(--c-card);color:var(--c-text-body);display:flex;align-items:center;justify-content:center;box-shadow:var(--sh-btn)}
+.c-vehicle-platepill{height:56px;box-sizing:border-box;display:flex;align-items:center;padding:0 5px;border-radius:28px;background:var(--c-card);box-shadow:var(--sh-btn)}
+
+.c-vehicle-main{flex:1;min-height:0}
+.c-v15{display:flex;flex-direction:column;gap:12px;overflow:auto}
+.c-v15-current{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:6px 14px;border:1px solid var(--c-line);border-radius:14px;background:var(--c-card);color:var(--c-action-ink)}
+.c-v15-current>span{display:flex;gap:8px;align-items:center;font-size:18px;font-weight:700}
+.c-v15 .c-plate-quick{flex:1;min-height:0}
+
+/* Footer */
+.c-vehicle-foot{height:64px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.c-vehicle-foot>.c-capsule,.c-vehicle-foot-left>.c-capsule{flex:none}
+.c-vehicle-foot-left{min-width:0;display:flex;align-items:center;gap:14px}
+.c-vehicle-foot-left p{margin:0;min-width:0;font-size:15px;font-weight:500;line-height:22px;color:var(--c-text2)}
+.c-vehicle-foot-note{margin:0;min-width:0;padding-left:8px;font-size:16px;font-weight:500;color:var(--c-text2)}
+.c-vehicle-error{align-self:flex-end;max-width:640px}
+
+/* Value box (C-V1 車号 / C-V6 分類番号) */
+.c-vehicle-value{height:150px;flex:none;box-sizing:border-box;background:var(--c-card);border:2.5px solid var(--c-action);border-radius:22px;padding:14px 20px 8px;display:flex;flex-direction:column;box-shadow:var(--sh-focus-ring)}
+.c-vehicle-value-head{display:flex;align-items:center;gap:10px}
+.c-vehicle-value-head{min-width:0}
+.c-vehicle-value-head label{font-size:20px;font-weight:800;line-height:30px;white-space:nowrap}
+.c-vehicle-badge{height:30px;box-sizing:border-box;padding:0 12px;border-radius:15px;background:var(--c-bg);color:var(--c-text-body);display:inline-flex;align-items:center;font-size:14px;font-weight:700;white-space:nowrap}
+.c-vehicle-badge[data-tone="action"]{background:var(--c-action-tint);color:var(--c-action-ink)}
+.c-vehicle-value input{margin-top:auto;width:100%;height:92px;box-sizing:border-box;border:0;padding:0;background:transparent;outline:none;text-align:right;color:var(--c-text);-webkit-text-fill-color:var(--c-text);font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:84px;font-weight:800;line-height:92px;letter-spacing:.04em}
+.c-vehicle-value input::placeholder{color:var(--c-disabled);-webkit-text-fill-color:var(--c-disabled);font-family:var(--f-body);font-size:40px;font-weight:700;letter-spacing:0}
+
+/* C-V1 車号 */
+.c-v1{display:grid;grid-template-columns:440px 1fr;gap:20px}
+.c-v1-left{min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+.c-v1-plate{height:110px;flex:none;display:flex;align-items:center;justify-content:center}
+.c-v1-options{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.c-v1-option{min-width:0;height:80px;box-sizing:border-box;border:0;border-radius:18px;background:var(--c-card);color:var(--c-text);padding:0 12px 0 14px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;text-align:left;box-shadow:var(--sh-card)}
+.c-v1-option-label{display:flex;align-items:baseline;gap:6px}
+.c-v1-option-label>span{font-size:17px;font-weight:700}
+.c-v1-option-label small{font-size:14px;font-weight:500;color:var(--c-text3)}
+.c-v1-option-value{max-width:100%;display:flex;align-items:center;gap:2px;font-size:17px;font-weight:700;color:var(--c-action)}
+.c-v1-option-value[data-set]{font-size:20px;color:var(--c-text)}
+.c-v1-option-value[data-set] svg{color:var(--c-disabled)}
+.c-v1-feature{height:64px;flex:none;box-sizing:border-box;border:0;border-radius:18px;background:var(--c-card);color:var(--c-text);padding:0 16px 0 18px;display:flex;align-items:center;gap:10px;text-align:left;box-shadow:var(--sh-card)}
+.c-v1-feature>span:first-child{flex:none;font-size:17px;font-weight:700}
+.c-v1-feature-value{flex:1;min-width:0;text-align:right;font-size:16px;font-weight:500;color:var(--c-text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-v1-feature>svg,.c-v3-row>svg{flex:none;color:var(--c-disabled)}
+.c-v1-right{min-width:0;display:flex;flex-direction:column;gap:12px}
+.c-v1-right>.c-keypad{flex:1}
+.c-v1-status{min-height:44px;flex:none;margin:0;box-sizing:border-box;padding:4px 14px;border-radius:14px;background:var(--c-card);display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500;line-height:20px;color:var(--c-text-body)}
+.c-v1-status>svg{flex:none;color:var(--c-action)}
+
+/* C-V2 候補 */
+.c-v2{display:flex;flex-direction:column;gap:14px}
+.c-vehicle-bar .c-navbar-title h1:has(.c-v2-title){display:flex;align-items:center;justify-content:center;gap:10px}
+.c-vehicle-bar .c-navbar-title .c-v2-title .c-num{font-size:22px;font-weight:800}
+.c-vehicle-bar .c-navbar-title .c-v2-count{height:24px;padding:0 10px;border-radius:12px;background:var(--c-tray);color:var(--c-text-feature);display:inline-flex;align-items:center;font-size:14px;font-weight:800}
+.c-v2-caption{height:76px;flex:none;box-sizing:border-box;background:var(--c-card);border-radius:20px;padding:0 22px;display:flex;flex-direction:column;justify-content:center;gap:2px;box-shadow:var(--sh-card)}
+.c-v2-caption p{margin:0;font-size:18px;font-weight:700;line-height:26px}
+.c-v2-caption p+p{font-size:14px;font-weight:500;line-height:20px;color:var(--c-text3)}
+/* Three cards fill the height; a fourth candidate scrolls (list region only). */
+.c-v2-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:100%;gap:16px;overflow:auto;overscroll-behavior:contain}
+.c-v2-card{min-width:0;box-sizing:border-box;border:0;border-radius:22px;background:var(--c-card);color:var(--c-text);padding:18px;display:flex;flex-direction:column;align-items:stretch;gap:14px;text-align:left;box-shadow:var(--sh-card)}
+.c-v2-card[data-none]{background:var(--c-none-card);border:2px dashed var(--c-ring);box-shadow:none}
+.c-v2-badge{align-self:flex-start;height:30px;box-sizing:border-box;padding:0 12px;border-radius:15px;background:var(--c-tray);color:var(--c-text-feature);display:inline-flex;align-items:center;gap:5px;font-size:14px;font-weight:800;white-space:nowrap}
+.c-v2-badge[data-tone="ok"]{padding-left:9px;background:var(--plate-ok-bg);color:var(--plate-ink)}
+.c-v2-badge[data-tone="missing"]{background:var(--c-amber-bg);color:var(--c-amber-ink);border:1.5px dashed var(--c-amber-edge)}
+.c-v2-plate,.c-v2-none{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.c-v2-none{flex-direction:column;gap:12px;text-align:center}
+.c-v2-none>span:last-child{font-size:16px;font-weight:500;line-height:24px;color:var(--c-text-body)}
+.c-v2-none b{font-weight:800;color:var(--c-text)}
+.c-v2-plus{width:64px;height:64px;border-radius:32px;background:var(--c-card);color:var(--c-text);display:flex;align-items:center;justify-content:center;box-shadow:var(--sh-btn)}
+.c-v2-use,.c-v2-skip{height:56px;flex:none;box-sizing:border-box;border-radius:28px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;font-weight:700}
+.c-v2-use{background:var(--c-action);color:var(--c-card);box-shadow:var(--sh-primary)}
+.c-v2-skip{background:var(--c-card);color:var(--c-action);border:1.5px solid var(--c-action-edge)}
+.c-v2-foot{justify-content:flex-start;gap:10px;padding-left:8px}
+.c-v2-foot>svg{flex:none;color:var(--c-action)}
+.c-v2-foot p{margin:0;font-size:16px;font-weight:500;color:var(--c-text-body)}
+
+/* C-V3 補足 */
+.c-v3{display:grid;grid-template-columns:400px 1fr;gap:20px}
+.c-v3-number{min-width:0;box-sizing:border-box;border:0;border-radius:24px;background:var(--c-card);color:var(--c-text);padding:20px 22px 22px;display:flex;flex-direction:column;gap:16px;text-align:left;box-shadow:var(--sh-card)}
+.c-v3-number-label{font-size:22px;font-weight:800;line-height:30px}
+.c-v3-plate{flex:1;display:flex;align-items:center;justify-content:center}
+.c-v3-change{height:56px;flex:none;border-radius:28px;background:var(--c-bg);color:var(--c-action);display:flex;align-items:center;justify-content:center;gap:4px;font-size:18px;font-weight:700}
+/* Missing plate fields are reminders here (C-V3 draws the empty かな in amber). */
+.c-v3-plate .japanese-plate .jp-slot{border:2px dashed var(--c-amber-edge);background:var(--c-amber-bg)}
+.c-v3-options{min-width:0;display:flex;flex-direction:column;gap:10px}
+.c-v3-options>p{margin:0;min-height:30px;padding:0 8px;display:flex;align-items:center;font-size:17px;font-weight:500;color:var(--c-text-body)}
+.c-v3-options ul{list-style:none;margin:0;padding:4px 0;background:var(--c-card);border-radius:22px;box-shadow:var(--sh-card)}
+.c-v3-options li{margin-left:20px;border-bottom:1px solid var(--c-line)}
+.c-v3-options li:last-child{border-bottom:0}
+.c-v3-row{width:100%;height:84px;box-sizing:border-box;border:0;background:none;color:var(--c-text);padding:0 16px 0 0;display:flex;align-items:center;gap:12px;text-align:left}
+.c-v3-row-label{flex:1;min-width:0;display:flex;flex-direction:column;font-size:18px;font-weight:700;line-height:24px}
+.c-v3-row-label[data-fixed]{flex:none}
+.c-v3-row-label small{font-size:14px;font-weight:700;line-height:20px;color:var(--c-amber-ink)}
+.c-v3-row-value{font-size:20px;font-weight:700}
+.c-v3-row-value.c-num{font-size:22px;font-weight:800}
+.c-v3-pick{height:48px;box-sizing:border-box;padding:0 18px 0 14px;border-radius:24px;background:var(--c-amber-bg);color:var(--c-amber-ink);border:1.5px dashed var(--c-amber-edge);display:flex;align-items:center;gap:6px;font-size:17px;font-weight:700;white-space:nowrap}
+.c-v3-row-feature{flex:1;min-width:0;text-align:right;font-size:18px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-v3-row-feature[data-empty]{color:var(--c-text3)}
+
+/* Picker heading (C-V4 / C-V5) */
+.c-vehicle-pick{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+.c-vehicle-pick-head{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding-left:8px}
+.c-vehicle-pick-head h2{margin:0;font-size:18px;font-weight:700;white-space:nowrap}
+.c-vehicle-count{min-width:32px;height:28px;box-sizing:border-box;padding:0 10px;border-radius:14px;background:var(--c-tray);font-size:16px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.c-vehicle-hint{flex:1;min-width:0;font-size:15px;font-weight:500;color:var(--c-text3)}
+.c-vehicle-clear{flex:none;height:52px;box-sizing:border-box;padding:0 22px 0 18px;border-radius:26px;background:var(--c-card);color:var(--c-text-body);border:1.5px solid var(--c-handle);display:flex;align-items:center;gap:6px;font-size:16px;font-weight:700;white-space:nowrap}
+
+/* Tiles chosen in a picker (C-V4〜V7) */
+.c-v4-names button[aria-pressed="true"],.c-v5-table button[aria-pressed="true"],.c-v6-presets button[aria-pressed="true"],.c-v7-colors button[aria-pressed="true"],.c-v7-types button[aria-pressed="true"]{background:var(--c-action-tint);color:var(--c-action-ink);box-shadow:var(--sh-selected)}
+
+/* C-V4 地名: 7 地方 tabs, names of the chosen one */
+.c-v4{display:flex;flex-direction:column;gap:14px}
+.c-v4-tabs{flex:none;background:var(--c-tray);border-radius:24px;padding:10px;display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+.c-v4-tabs button{min-width:0;height:60px;box-sizing:border-box;border:0;border-radius:18px;background:var(--c-card);color:var(--c-text);padding:0 4px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:17px;font-weight:700;line-height:20px;text-align:center;box-shadow:var(--sh-tab)}
+.c-v4-tabs button[aria-pressed="true"]{background:var(--c-action);color:var(--c-card);box-shadow:var(--sh-primary)}
+.c-v4-tabs svg{flex:none}
+.c-v4-names{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:68px;gap:12px;align-content:start;padding:2px 2px 8px}
+.c-v4-names button{min-width:0;height:68px;border:0;border-radius:18px;background:var(--c-card);color:var(--c-text);display:flex;align-items:center;justify-content:center;gap:6px;font-size:22px;font-weight:700;white-space:nowrap;box-shadow:var(--sh-card)}
+
+/* C-V5 かな: 42 kana as the gojuon table (column = consonant row) */
+.c-v5{display:flex;flex-direction:column}
+.c-v5-table{flex:1;min-height:0;background:var(--c-tray);border-radius:24px;padding:10px;display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,1fr);grid-template-columns:repeat(10,1fr);gap:8px}
+.c-v5-table button{min-width:0;min-height:0;border:0;padding:0;border-radius:18px;background:var(--c-card);color:var(--c-text);display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;box-shadow:var(--sh-key)}
+
+/* C-V6 分類番号 */
+.c-v6{display:grid;grid-template-columns:440px 1fr;gap:20px}
+.c-v6-left{min-width:0;display:flex;flex-direction:column;gap:12px}
+.c-v6-left h2{margin:0;height:24px;flex:none;padding:0 8px;font-size:16px;font-weight:700;line-height:24px;color:var(--c-text2)}
+.c-v6-presets{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(3,1fr);gap:10px}
+.c-v6-presets button{min-width:0;border:0;padding:0;border-radius:18px;background:var(--c-card);color:var(--c-text);display:flex;align-items:center;justify-content:center;gap:4px;font-size:26px;font-weight:800;box-shadow:var(--sh-card)}
+.c-v6-keys{min-width:0;background:var(--c-tray);border-radius:24px;padding:14px;display:flex;gap:18px}
+.c-v6-digits{flex:3;min-width:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:10px}
+.c-v6-digits .c-key[data-clear]{font-size:16px;letter-spacing:0;line-height:20px}
+.c-v6-letters{flex:2;min-width:0;display:flex;flex-direction:column;gap:8px}
+.c-v6-letters>span{height:22px;flex:none;padding-left:4px;font-size:15px;font-weight:700;line-height:22px;color:var(--c-text-body)}
+.c-v6-letters>div{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(5,1fr);gap:10px}
+.c-v6-letters .c-key{font-size:30px}
+
+/* C-V7 車の特徴: tags + the original sentence, kept */
+.c-v7{display:flex;flex-direction:column;gap:18px}
+.c-v7-summary{height:84px;flex:none;box-sizing:border-box;background:var(--c-card);border-radius:20px;padding:0 22px;display:grid;grid-template-columns:300px 1px 1fr;align-items:center;gap:22px;box-shadow:var(--sh-card)}
+.c-v7-summary>div{min-width:0;display:flex;flex-direction:column}
+.c-v7-summary small{font-size:14px;font-weight:700;line-height:20px;color:var(--c-text3)}
+.c-v7-summary strong{font-size:22px;font-weight:800;line-height:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-v7-rule{width:1px;height:52px;background:var(--c-line)}
+.c-v7-note{min-width:0;display:flex;flex-direction:column}
+.c-v7-note input{width:100%;height:44px;box-sizing:border-box;border:0;border-bottom:1.5px solid var(--c-line);border-radius:0;padding:0;background:transparent;color:var(--c-text);font-family:inherit;font-size:20px;font-weight:500;line-height:30px;outline:none;text-overflow:ellipsis}
+.c-v7-note input:focus{border-bottom-color:var(--c-action)}
+.c-v7-note input::placeholder{color:var(--c-text3)}
+.c-v7-colors{flex:none;display:flex;flex-direction:column;gap:8px}
+.c-v7-colors h2{margin:0;height:24px;padding-left:8px;font-size:17px;font-weight:700;line-height:24px;color:var(--c-text-feature)}
+.c-v7-colors>div{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+.c-v7-colors button{min-width:0;height:64px;border:0;border-radius:18px;background:var(--c-card);color:var(--c-text);padding:0 6px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:20px;font-weight:700;line-height:22px;text-align:center;box-shadow:var(--sh-btn)}
+.c-v7-colors svg{flex:none}
+.c-v7-swatch{flex:none;width:24px;height:24px;box-sizing:border-box;border-radius:12px;border:1.5px solid var(--sw-ring)}
+.c-v7-swatch[data-color="白"]{background:var(--c-card);border-color:var(--c-disabled)}
+.c-v7-swatch[data-color="銀"]{background:var(--sw-silver)}
+.c-v7-swatch[data-color="黒"]{background:var(--c-text)}
+.c-v7-swatch[data-color="青"]{background:var(--sw-blue)}
+.c-v7-swatch[data-color="赤"]{background:var(--sw-red)}
+.c-v7-swatch[data-color="緑"]{background:var(--sw-green)}
+.c-v7-swatch[data-color="黄"]{background:var(--sw-yellow)}
+.c-v7-types{flex:none;display:grid;grid-template-columns:3fr 2fr 2fr;gap:14px}
+.c-v7-types>div{min-width:0;background:var(--c-tray);border-radius:22px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.c-v7-types h3{margin:0;height:26px;padding-left:4px;font-size:16px;font-weight:700;line-height:26px;color:var(--c-text-feature);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-v7-types>div>div{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.c-v7-types>div>div[data-columns="3"]{grid-template-columns:repeat(3,1fr)}
+.c-v7-types button{min-width:0;height:76px;border:0;border-radius:18px;background:var(--c-card);color:var(--c-text);padding:0 4px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:17px;font-weight:700;line-height:20px;text-align:center;box-shadow:var(--sh-btn)}
+.c-v7-types svg{flex:none}

@@ -1,0 +1,44 @@
+{
+  "name": "scrap-metal-kaisha-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "会社しらべ — 法人番号・インボイス登録番号の検索（老板娘向けの独立フロント）。後端は注文システムの /api/company-lookup/* を使う",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "eslint src scripts",
+    "typecheck": "tsc -b --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "generate:municipalities": "node scripts/generate-municipalities.mjs"
+  },
+  "dependencies": {
+    "axios": "^1.7.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.2",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.2.0",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-unused-imports": "^4.4.1",
+    "jsdom": "^30.0.1",
+    "postcss": "^8.4.47",
+    "prettier": "^3.9.6",
+    "tailwindcss": "^3.4.0",
+    "typescript": "^5.5.0",
+    "typescript-eslint": "^8.65.0",
+    "vite": "^7.3.6",
+    "vitest": "^4.1.10"
+  }
+}

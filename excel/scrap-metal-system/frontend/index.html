@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <!-- 🔴 受付タブレット（/counter）のための全画面起動（2026-09-16）。
+         カウンターの iPad は「ホーム画面に追加」から起動し、ガイド付きアクセスで
+         この頁に固定して使う（裁定 28-4）。ただの Safari のタブで開くと
+         アドレスバーとタブバーで <b>約 105px</b> 取られ、横置き 1024×768 の柱が
+         768→663 になる —— 実測で<b>署名欄が 16% 切れた</b>（署名は法的な証跡なので
+         切れてはいけない）。この 1 行で、ホーム画面から起動したときだけ全画面になる。
+         ⚠️ 他の画面（PC の伝票入力など）はブラウザのタブで開くので影響を受けない。 -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="受付" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <title>金属スクラップリサイクル管理システム</title>
+    <!--
+      画面の書体は <html lang> で切り替わる（src/styles/index.css の --font-sans）。
+      React が起動してから直すと、初回の一瞬だけ別言語の字形が出てちらつくので、
+      CSS が効く前にここで確定させる。追随（言語を切り替えたとき）は
+      src/i18n/LanguageProvider.tsx が持つ —— 対応表は両方にある。
+
+      保存先は zustand persist の 'layout-settings'。読めない・壊れている・
+      知らない値はすべて既定（中文 = DEFAULT_LOCALE）へ倒す。
+    -->
+    <script>
+      (function () {
+        var lang = 'zh-CN';
+        try {
+          var saved = JSON.parse(localStorage.getItem('layout-settings') || '{}');
+          var locale = saved && saved.state && saved.state.locale;
+          if (locale === 'ja-JP') lang = 'ja';
+          else if (locale === 'en-US') lang = 'en';
+        } catch (e) {
+          /* 既定のまま */
+        }
+        // 外場の平板（/field）は自前で 4 言語を持つ。PC の既定（zh-CN）を名乗ると DT3 の Chrome が翻訳を勧め、
+        // 押されると画面が機械翻訳される（10-22 実機: 日→day・接続→Receive）。最初の描画の前に外場の言語＋translate="no"。
+        // 対応表は src/field/fieldLangStore.ts の FIELD_HTML_LANG と同じ。/field-work は PC の画面なので対象外
+        if (/^\/field(\/|$)/.test(location.pathname)) {
+          var field = { ja: 'ja', zh: 'zh-CN', en: 'en', vi: 'vi' };
+          var fl = 'ja';
+          try {
+            var v = localStorage.getItem('field-lang');
+            if (v && field.hasOwnProperty(v)) fl = v;
+          } catch (e) {
+            /* 既定のまま */
+          }
+          lang = field[fl];
+          document.documentElement.setAttribute('translate', 'no');
+        }
+        document.documentElement.lang = lang;
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

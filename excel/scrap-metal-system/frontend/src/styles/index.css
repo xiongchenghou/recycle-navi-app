@@ -1,0 +1,2726 @@
+@import './tokens.css'; /* 色の token は tokens.css（Excel 加載項と共用）。@import は先頭でないと効かない */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+
+/* ─── 言語ごとの書体（2026-09-17）──────────────────────────────────────────
+   <b>画面の言語と字形を一致させる</b>。切替の入口は `<html lang>` ただ一つ
+   （i18n/LanguageProvider が書く・初回は index.html のインライン script）。
+
+   ⚠️ なぜ言語ごとに分ける必要があるのか — 中日は同じ Unicode の漢字を共有するが
+   <b>字形が違う</b>（直・骨・今・化・海・真…）。さらに日本語フォントには簡体字
+   （专・业・买・卖・发・货・费…）が<b>そもそも無い</b>ので、中文画面を日本語フォントで
+   出すと、その字だけ別フォントへ落ちて 1 行の中で太さと大きさが揃わなくなる。
+   実測（2026-09-17）: 中文画面が使う 929 字のうち <b>252 字が脱落・378 字が日本語字形</b>、
+   合計 68% が正しく出ていなかった。大王の iPhone の「驾照 未复印」がこれ。
+
+   ⚠️ 1 つの書体名に賭けない — 同じ書体でも端末ごとに名前が違い、在ったり無かったりする。
+   PingFang SC は iPhone/iPad には必ず在るが、<b>検証機の Chromium では実測で不可用</b>
+   だった（拉丁字の幅が「存在しない書体」と完全一致）。各 OS の名前を並べて必ず当てる。
+
+   ⚠️ 中文・英文の並びの<b>末尾に日本語書体</b>を置いてあるのは、中文画面にも
+   <b>業務データ（日本語）</b>が出るから。中文書体に無い国字（辻・峠・働・込）をそこで拾う。
+   逆に、客が受け取る紙（印刷）は言語で動かしてはいけないので、`@media print` で
+   --font-ja に釘付けしてある（i18n/businessOutputIsolation.guard.test.ts と同じ口径）。 */
+:root {
+  /* 日本語。業務データと印刷の字形はこれが基準 */
+  --font-ja: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic Medium', 'Yu Gothic',
+             'Meiryo', 'Noto Sans JP', sans-serif;
+  /* 中文（DEFAULT_LOCALE が中文なので :root の既定はこちら） */
+  --font-sans: 'PingFang SC', 'Hiragino Sans GB', 'Heiti SC', 'Microsoft YaHei', '微软雅黑',
+               'Noto Sans SC', 'Hiragino Sans', 'Yu Gothic', sans-serif;
+}
+html[lang^="ja"] { --font-sans: var(--font-ja); }
+/* 金額の大きい数の専用書体（大王 2026-12-05「字体太小气了」→ 問答卡「Inter Tight 粗」・「旧的底部条也换成同样的字体」）。
+   OFL・文件と許諾文は src/assets/fonts。数字と ¥ , . − だけを受け持つ（unicode-range）ので和文は --font-sans のまま。
+   600 しか同梱しないので、使う所は font-weight: 600 にする（800 にすると擬似太字で滲む）。使う所: 右栏 .rail-co__big・底部条 .font-amount */
+@font-face {
+  font-family: "Amount Digits"; font-style: normal; font-weight: 600; font-display: swap;
+  src: url("../assets/fonts/inter-tight-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0030-0039, U+00A5, U+002C, U+002E, U+002D, U+2212, U+FFE5;
+}
+.font-amount { font-family: "Amount Digits", var(--font-sans); font-weight: 600; }
+html[lang^="en"] {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+               'Hiragino Sans', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', sans-serif;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: rgb(var(--layout-bg));
+  color: rgb(var(--text-primary));
+  transition: background-color 0.3s, color 0.3s;
+}
+
+/* Theme surfaces previously changed over 0/150/200/300ms independently, leaving
+   a visibly mixed light/dark frame. useLayoutStore adds this class for two frames
+   so every surface adopts the new palette together; ordinary UI motion then resumes. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+/* ─── Theme utility classes ───
+   旧 t-bg-* / t-text-* / t-border-* は Tailwind セマンティックトークン
+   (bg-surface-* / text-content-* / border-line-*) に全量移行済み。
+   t-divide / t-shadow のみ Tailwind に同等がないため残す。 */
+.t-divide > :not([hidden]) ~ :not([hidden]) { border-color: rgb(var(--border-color)); }
+.t-shadow    { box-shadow: 0 1px 3px 0 rgb(var(--shadow-color) / var(--shadow-opacity)), 0 1px 2px -1px rgb(var(--shadow-color) / var(--shadow-opacity)); }
+
+/* ─── Accent color utilities (light/dark aware) ─── */
+.accent-indigo-bg  { background-color: rgba(99, 102, 241, 0.08); }
+.accent-indigo     { color: #6366f1; }
+.accent-indigo-border { border-color: rgba(99, 102, 241, 0.2); }
+.dark .accent-indigo-bg  { background-color: rgba(129, 140, 248, 0.15); }
+.dark .accent-indigo     { color: #a5b4fc; }
+.dark .accent-indigo-border { border-color: rgba(129, 140, 248, 0.25); }
+
+.accent-emerald-bg  { background-color: rgba(16, 185, 129, 0.08); }
+.accent-emerald     { color: #059669; }
+.accent-emerald-border { border-color: rgba(16, 185, 129, 0.2); }
+.dark .accent-emerald-bg  { background-color: rgba(52, 211, 153, 0.15); }
+.dark .accent-emerald     { color: #6ee7b7; }
+.dark .accent-emerald-border { border-color: rgba(52, 211, 153, 0.25); }
+
+.accent-blue-bg  { background-color: rgba(0, 113, 227, 0.08); }
+.accent-blue     { color: #0066cc; }
+.accent-blue-border { border-color: rgba(0, 113, 227, 0.2); }
+.dark .accent-blue-bg  { background-color: rgba(41, 151, 255, 0.15); }
+.dark .accent-blue     { color: #5ab0ff; }
+.dark .accent-blue-border { border-color: rgba(41, 151, 255, 0.25); }
+
+.accent-amber-bg  { background-color: rgba(178, 80, 0, 0.1); }
+.accent-amber     { color: #9c4600; }
+.accent-amber-border { border-color: rgba(178, 80, 0, 0.25); }
+.dark .accent-amber-bg  { background-color: rgba(251, 191, 36, 0.15); }
+.dark .accent-amber     { color: #fbbf24; }
+.dark .accent-amber-border { border-color: rgba(251, 191, 36, 0.3); }
+
+/* 販売(SALE)の語彙。取引区分ボタン・取引履歴の販売徽章と同系（F8-B1）。
+   タブの状態色 modified(#ea580c) とは用途が別 — こちらは「取引の向き」、あちらは「保存状態」。 */
+.accent-orange-bg  { background-color: rgba(249, 115, 22, 0.12); }
+.accent-orange     { color: #b3360a; }
+.accent-orange-border { border-color: rgba(249, 115, 22, 0.3); }
+.dark .accent-orange-bg  { background-color: rgba(251, 146, 60, 0.18); }
+.dark .accent-orange     { color: #fb923c; }
+.dark .accent-orange-border { border-color: rgba(251, 146, 60, 0.35); }
+
+.accent-red-bg  { background-color: rgba(215, 0, 21, 0.08); }
+.accent-red     { color: #c20013; }
+.accent-red-border { border-color: rgba(215, 0, 21, 0.2); }
+.dark .accent-red-bg  { background-color: rgba(248, 113, 113, 0.15); }
+.dark .accent-red     { color: #fca5a5; }
+.dark .accent-red-border { border-color: rgba(248, 113, 113, 0.25); }
+
+.accent-green-bg  { background-color: rgba(36, 138, 61, 0.08); }
+.accent-green     { color: #1e7a35; }
+.accent-green-border { border-color: rgba(36, 138, 61, 0.2); }
+.dark .accent-green-bg  { background-color: rgba(74, 222, 128, 0.15); }
+.dark .accent-green     { color: #86efac; }
+.dark .accent-green-border { border-color: rgba(74, 222, 128, 0.25); }
+
+.accent-purple-bg  { background-color: rgba(137, 68, 171, 0.08); }
+.accent-purple     { color: #8944ab; }
+.accent-purple-border { border-color: rgba(137, 68, 171, 0.2); }
+.dark .accent-purple-bg  { background-color: rgba(192, 132, 252, 0.15); }
+.dark .accent-purple     { color: #d8b4fe; }
+.dark .accent-purple-border { border-color: rgba(192, 132, 252, 0.25); }
+
+.accent-cyan-bg     { background-color: rgba(6, 182, 212, 0.08); }
+.accent-cyan        { color: #0891b2; }
+.accent-cyan-border { border-color: rgba(6, 182, 212, 0.2); }
+.dark .accent-cyan-bg     { background-color: rgba(34, 211, 238, 0.15); }
+.dark .accent-cyan        { color: #67e8f9; }
+.dark .accent-cyan-border { border-color: rgba(34, 211, 238, 0.25); }
+
+.accent-teal-bg     { background-color: rgba(20, 184, 166, 0.08); }
+.accent-teal        { color: #0d9488; }
+.accent-teal-border { border-color: rgba(20, 184, 166, 0.2); }
+.dark .accent-teal-bg     { background-color: rgba(94, 234, 212, 0.15); }
+.dark .accent-teal        { color: #5eead4; }
+.dark .accent-teal-border { border-color: rgba(94, 234, 212, 0.25); }
+
+/* 銅(ブランドアクセント #d98e5f→#8c4a2b) — ログイン画面と同系 */
+.accent-copper-bg     { background-color: rgba(217, 142, 95, 0.12); }
+.accent-copper        { color: #a9613c; }
+.accent-copper-border { border-color: rgba(217, 142, 95, 0.25); }
+.dark .accent-copper-bg     { background-color: rgba(217, 142, 95, 0.15); }
+.dark .accent-copper        { color: #d98e5f; }
+.dark .accent-copper-border { border-color: rgba(217, 142, 95, 0.3); }
+
+/* Vertical/horizontal divider (replaces bg-gray-300 dark:bg-gray-600) */
+.t-divider-v { background-color: rgb(var(--border-strong)); }
+
+/* Thin divider line (replaces bg-gray-200 dark:bg-gray-600) */
+.t-divider-thin { background-color: rgb(var(--border-color)); }
+
+/* Small clear/close button (pill) — replaces bg-gray-100 dark:bg-gray-700 + hover variants */
+.t-btn-clear {
+  background-color: rgb(var(--hover-bg));
+}
+.t-btn-clear:hover {
+  background-color: rgb(var(--border-color));
+}
+
+/* Small gray circle button (x on popup badges) — replaces bg-gray-400 dark:bg-gray-500 */
+.t-btn-badge-x {
+  background-color: #9ca3af;
+}
+.dark .t-btn-badge-x {
+  background-color: #6b7280;
+}
+
+/* ─── SlipForm: Section visual hierarchy (light mode) ─── */
+:root {
+  --section-label: 5 150 105;         /* emerald-600 */
+  --section-label-sub: 16 185 129;    /* emerald-500 */
+  --field-label-bg: 236 253 245;      /* emerald-50 */
+  --calc-field-bg: 236 253 245;       /* emerald-50 */
+  --calc-field-text: 5 150 105;       /* emerald-600 */
+  --amount-field-bg: 236 253 245;     /* emerald-50 */
+  --amount-field-text: 4 120 87;      /* emerald-700 */
+  --active-row-bar: 16 185 129;       /* emerald-500 */
+}
+
+.dark {
+  --section-label: 110 231 183;       /* emerald-300 */
+  --section-label-sub: 52 211 153;    /* emerald-400 */
+  --field-label-bg: 16 185 129 / 0.1;
+  --calc-field-bg: 16 185 129 / 0.1;
+  --calc-field-text: 110 231 183;     /* emerald-300 */
+  --amount-field-bg: 16 185 129 / 0.1;
+  --amount-field-text: 167 243 208;   /* emerald-200 */
+  --active-row-bar: 52 211 153;       /* emerald-400 */
+}
+
+/* ─── Slip section colored bar (left border) ─── */
+.slip-section-bar-indigo {
+  border-left: 4px solid #6366f1;
+}
+.slip-section-bar-emerald {
+  border-left: 4px solid #10b981;
+}
+.dark .slip-section-bar-indigo {
+  border-left-color: rgba(129, 140, 248, 0.5);
+}
+.dark .slip-section-bar-emerald {
+  border-left-color: rgba(52, 211, 153, 0.5);
+}
+
+/* Section title capsule */
+.slip-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.slip-section-title-indigo {
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: white;
+}
+.slip-section-title-emerald {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: white;
+}
+/* dark mode: 半透明底 + 亮色文字，不刺眼 */
+.dark .slip-section-title-indigo {
+  background: rgba(99, 102, 241, 0.15);
+  color: #818cf8;
+}
+.dark .slip-section-title-emerald {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+}
+
+/* Field label icon badge (rounded square with color bg) */
+.slip-icon-badge {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.slip-icon-badge-blue {
+  background: rgba(59, 130, 246, 0.12);
+  color: #3b82f6;
+}
+.slip-icon-badge-green {
+  background: rgba(16, 185, 129, 0.12);
+  color: #10b981;
+}
+.slip-icon-badge-purple {
+  background: rgba(139, 92, 246, 0.12);
+  color: #8b5cf6;
+}
+.dark .slip-icon-badge-blue {
+  background: rgba(96, 165, 250, 0.1);
+  color: rgba(96, 165, 250, 0.7);
+}
+.dark .slip-icon-badge-green {
+  background: rgba(52, 211, 153, 0.1);
+  color: rgba(52, 211, 153, 0.7);
+}
+.dark .slip-icon-badge-purple {
+  background: rgba(167, 139, 250, 0.1);
+  color: rgba(167, 139, 250, 0.7);
+}
+
+/* Section step number badge */
+.slip-step-badge {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: white;
+  flex-shrink: 0;
+}
+
+/* Section step label */
+.slip-step-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: rgb(var(--section-label));
+}
+
+/* Field label — clean minimal
+   🔴 大王の裁定 2026-09-05「车号，车牌详细，以及后面的字都太小了，看不清楚」。
+   10px → 14px。併せて `uppercase` と `letter-spacing` を外した ——
+   **uppercase は日本語に効かず**（見出しは「顧客名」「車号」）、
+   0.12em の字間は 10px では読みにくさだけを増やしていた。 */
+.slip-field-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: rgb(var(--text-secondary));
+}
+
+/* Match count badge — minimal circle */
+.match-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #ef4444;
+  color: #fff;
+  line-height: 1;
+  animation: badge-in 0.2s ease-out;
+}
+@keyframes badge-in {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+
+/* ── 確定済み入力フィールド共通スタイル ── */
+
+/* 車号入力(値あり時) — 鮮やか緑 */
+.plate-no-input {
+  font-size: 1.75rem !important;
+  font-weight: 800 !important;
+  color: #047857 !important;
+  letter-spacing: 0.08em;
+}
+.dark .plate-no-input {
+  color: rgba(52, 211, 153, 0.85) !important;
+}
+
+/* 顧客名入力(値あり時) — 車号と統一の深緑 */
+.customer-name-input {
+  font-size: 1.75rem !important;
+  font-weight: 800 !important;
+  color: #065f46 !important;
+}
+.dark .customer-name-input {
+  color: rgba(110, 231, 183, 0.8) !important;
+}
+
+/* 確定済みフィールド背景 — 車号 & 顧客名共通 */
+.confirmed-field {
+  background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%) !important;
+  border-color: #34d399 !important;
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.1), 0 1px 4px rgba(16, 185, 129, 0.08);
+}
+.dark .confirmed-field {
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.25) 0%, rgba(6, 95, 70, 0.18) 100%) !important;
+  border-color: rgba(52, 211, 153, 0.6) !important;
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.1), 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+/* ふりがなバッジ — 白背景+緑ボーダーで高視認性 */
+.furigana-badge {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 17px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+.dark .furigana-badge {
+  background: rgba(6, 78, 59, 0.5);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+/* Calculated field (dust, net weight) */
+.slip-calc-field {
+  background-color: rgb(var(--calc-field-bg));
+  color: rgb(var(--calc-field-text));
+}
+
+/* Amount field */
+.slip-amount-field {
+  background-color: rgb(var(--amount-field-bg));
+  color: rgb(var(--amount-field-text));
+}
+
+/* Active row with data — persistent left bar */
+.slip-row-active-data {
+  box-shadow: inset 3px 0 0 0 rgb(var(--active-row-bar));
+}
+
+/* Header gradient for slip form (light) */
+.slip-header-gradient {
+  background: linear-gradient(to right, #f8fafc, #eff6ff);
+  border-left: 4px solid #3b82f6;
+}
+.dark .slip-header-gradient {
+  background: linear-gradient(to right, rgba(30, 41, 55, 0.5), rgba(30, 58, 138, 0.2));
+  border-left-color: #60a5fa;
+}
+
+/* Amount total gradient bar */
+.slip-amount-gradient {
+  background: linear-gradient(to right, #2563eb, #4338ca);
+}
+.dark .slip-amount-gradient {
+  background: linear-gradient(to right, #1e40af, #312e81);
+}
+
+/* Total amount highlight bg */
+.slip-total-highlight {
+  background: linear-gradient(to right, #eff6ff, #eef2ff);
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+.dark .slip-total-highlight {
+  background: linear-gradient(to right, rgba(30, 58, 138, 0.15), rgba(55, 48, 163, 0.15));
+}
+
+/* Table header column group underlines */
+.slip-th-weight { border-bottom: 2px solid #34d399 !important; }
+.slip-th-price  { border-bottom: 2px solid #60a5fa !important; }
+
+/* ─── Navigation Sidebar ─── */
+.nav-sidebar {
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 50%, #f8fafc 100%);
+  color: rgb(var(--text-primary));
+  border-right: 1px solid rgb(var(--border-color));
+}
+
+.dark .nav-sidebar {
+  background: linear-gradient(180deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+  color: white;
+  border-right: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+.nav-sidebar-h {
+  background: linear-gradient(90deg, #f8fafc 0%, #f1f5f9 50%, #f8fafc 100%);
+  color: rgb(var(--text-primary));
+  border-bottom: 1px solid rgb(var(--border-color));
+}
+
+.dark .nav-sidebar-h {
+  background: linear-gradient(90deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+  color: white;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+.nav-logo-area {
+  border-bottom: 1px solid rgb(var(--border-color));
+  background: rgba(0, 0, 0, 0.02);
+}
+
+.dark .nav-logo-area {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* Active nav item: left accent bar */
+.nav-item-active {
+  position: relative;
+}
+
+.nav-item-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 20%;
+  height: 60%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(180deg, #3b82f6, #6366f1);
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.4);
+}
+
+/* CTA pulse glow on hover */
+.nav-cta-btn {
+  position: relative;
+}
+
+.nav-cta-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.3s;
+  box-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
+}
+
+.nav-cta-btn:hover::after {
+  opacity: 1;
+}
+
+/* ─── メニューの巻く領域（components/nav/NavScroll） ───
+   棒は「見れば巻けると分かる」濃さ（地から 3:1 以上）で、席は常に取っておく
+   ＝組を開いて棒が現れても、文字も絵も 1px も動かない（裁定 111）。
+   ⚠️ `scrollbar-width` / `scrollbar-color` を裸で書かないこと。auto 以外にすると Chromium は
+   ::-webkit-scrollbar をまるごと無視し、Windows では 11px の棒が席を取る（旧い形がそうだった）。 */
+.nav-scroll {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.nav-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.nav-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.nav-scroll::-webkit-scrollbar-thumb {
+  background-color: #7b8794;
+  background-clip: padding-box;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.nav-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #56616e;
+}
+.dark .nav-scroll::-webkit-scrollbar-thumb {
+  background-color: #8593a8;
+}
+.dark .nav-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #b4bfcf;
+}
+/* 細い列（56px）: 右の 6px が棒の席。左に同じだけ空けて絵を真ん中に保つ */
+.nav-scroll--rail {
+  padding-left: 6px;
+}
+.nav-scroll--rail::-webkit-scrollbar {
+  width: 6px;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .nav-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #7b8794 transparent;
+  }
+}
+
+/* 続きがある側の端の影（場所を取らない・押下を奪わない） */
+.nav-scrollbox {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+}
+.nav-scrollbox__view {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.nav-scrollbox::before,
+.nav-scrollbox::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 24px;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.nav-scrollbox::before {
+  top: 0;
+  background: linear-gradient(to bottom, rgba(15, 23, 42, 0.16), transparent);
+}
+.nav-scrollbox::after {
+  bottom: 0;
+  background: linear-gradient(to top, rgba(15, 23, 42, 0.16), transparent);
+}
+.dark .nav-scrollbox::before {
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.5), transparent);
+}
+.dark .nav-scrollbox::after {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.5), transparent);
+}
+.nav-scrollbox[data-more-up]::before,
+.nav-scrollbox[data-more-down]::after {
+  opacity: 1;
+}
+
+/* ─── TabBar: hide scrollbar ───
+   タブ列は一行固定（56px）。ネイティブの横スクロールバーは Windows では場所を取るので、
+   タブが 5 枚を超えた瞬間に列が 56 → 67px へ跳ね、下の入力欄まで押し下げてしまう。
+   （macOS は overlay なので 0px。片方でしか確かめないと気づけない差。）
+   出したり消したりするくらいなら消す — 送る手段は縦ホイールの読み替え
+   （utils/tabTrackScroll）・タブのドラッグ・右端に貼り付く + ・「全部の注文」一覧がある。
+   ⚠️ `scrollbar-width` を **auto 以外**にすると Chromium は ::-webkit-scrollbar を
+   まるごと無視する。ここで両方書くのは**どちらも「隠す」で向きが同じ**だから成立する
+   保険（Chromium <121 と Safari は webkit 側、それ以外は標準側が効く）。
+   向きの違う指定（細くする等）を webkit 側に足すと、環境によって効いたり効かなかったり
+   するので混ぜないこと。 */
+.tab-scroll-hide {
+  scrollbar-width: none;
+}
+.tab-scroll-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* ─── Chrome-style tabs ─── */
+.chrome-tab {
+  margin-bottom: -1px;
+}
+
+.chrome-tab-active {
+  position: relative;
+  z-index: 10;
+}
+
+.chrome-tab-active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: white;
+}
+
+.dark .chrome-tab-active::after {
+  background: #111827;
+}
+
+/* ─── ProductSelector: Modal entrance animation ─── */
+.ps-modal {
+  animation: ps-enter 0.2s ease-out;
+}
+
+@keyframes ps-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ─── ProductSelector: CSS Columns masonry layout ───
+   列数は幅駆動の自動算出 (column-width)。画面が広いほど多列に展開し、
+   商品が増えても幅方向へ吸収する — 縦スクロールを増やさない */
+/* 🔴 **列は JS が分ける**（2026-09-19）。CSS の段組み（column-count）は塊を割れないので
+   「9 列」と言っても 7 列しか組まないことがあり、**それでも幅は 9 で割られる** ——
+   余った 2 列分がそのまま捨てられ、画面の右側が空いたまま札だけ最小まで縮んでいた。
+   どの塊がどの列へ入るかは `utils/productSelectorLayout.ts` が実測値から決め、
+   ここは列の器を並べるだけ。列数と幅は inline style で渡る。 */
+.ps-columns[data-rejected="true"] [data-ps-placeholder] {
+  /* 入らない落とし先（全部の列が満杯）。離すと元の場所へ飛び戻る */
+  border-color: rgba(239, 68, 68, 0.7);
+  background-color: rgba(239, 68, 68, 0.1);
+}
+.ps-columns {
+  display: grid;
+  column-gap: 0.75rem;
+  align-items: start;
+  height: 100%;
+}
+
+/* ─── AccountPickerPanel(科目ピッカー): ps-columns の縮小版。
+   27 科目 / 10 分類が 640px 面板で 2〜3 列に自然充填される ─── */
+.ap-columns {
+  columns: auto 13rem;
+  column-gap: 0.5rem;
+  column-fill: balance;
+}
+
+.ap-columns > * {
+  break-inside: avoid;
+}
+
+/* ─── ProductSelector: Thin scrollbars (≤6px) ─── */
+.ps-content,
+.ps-pinned,
+.ps-mobile {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.ps-content::-webkit-scrollbar,
+.ps-pinned::-webkit-scrollbar,
+.ps-mobile::-webkit-scrollbar {
+  width: 6px;
+}
+
+.ps-content::-webkit-scrollbar-track,
+.ps-pinned::-webkit-scrollbar-track,
+.ps-mobile::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ps-content::-webkit-scrollbar-thumb,
+.ps-pinned::-webkit-scrollbar-thumb,
+.ps-mobile::-webkit-scrollbar-thumb {
+  background: #e2e8f0;
+  border-radius: 3px;
+}
+
+.ps-content::-webkit-scrollbar-thumb:hover,
+.ps-pinned::-webkit-scrollbar-thumb:hover,
+.ps-mobile::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* 捲軸の暗色対 — light-only の取り零し(2026-08-08 V1 圆点便で収容) */
+.dark .ps-content,
+.dark .ps-pinned,
+.dark .ps-mobile {
+  scrollbar-color: #4b5563 transparent;
+}
+
+.dark .ps-content::-webkit-scrollbar-thumb,
+.dark .ps-pinned::-webkit-scrollbar-thumb,
+.dark .ps-mobile::-webkit-scrollbar-thumb {
+  background: #4b5563;
+}
+
+.dark .ps-content::-webkit-scrollbar-thumb:hover,
+.dark .ps-pinned::-webkit-scrollbar-thumb:hover,
+.dark .ps-mobile::-webkit-scrollbar-thumb:hover {
+  background: #6b7280;
+}
+
+/* ─── ProductSelector: Keyboard shortcut badges ─── */
+.ps-kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  background: white;
+  border: 1px solid rgba(203, 213, 225, 0.8);
+  border-radius: 4px;
+  font-family: 'SF Mono', 'Consolas', monospace;
+  font-size: 10px;
+  line-height: 1.6;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
+}
+
+/* 白鍵帽が暗面で浮く取り零し(同上) */
+.dark .ps-kbd {
+  background: #374151;
+  border-color: rgba(75, 85, 99, 0.8);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* ─── SearchHistoryDropdown: entrance animation ─── */
+@keyframes searchHistoryIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── Dashboard: card entrance animation ─── */
+@keyframes dashFadeInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.dash-card { animation: dashFadeInUp 0.5s ease-out both; }
+.dash-card:nth-child(1) { animation-delay: 0ms; }
+.dash-card:nth-child(2) { animation-delay: 80ms; }
+.dash-card:nth-child(3) { animation-delay: 160ms; }
+.dash-card:nth-child(4) { animation-delay: 240ms; }
+.dash-card:nth-child(5) { animation-delay: 320ms; }
+
+.dash-section { animation: dashFadeInUp 0.4s ease-out both; animation-delay: 300ms; }
+
+/* ─── 完了した伝票は「紙」になる（2026-08-08 大王の裁定） ───
+   それまでロックの表現は `pointer-events-none opacity-60` だけで、
+   入力欄の白い地色も枠線も残ったまま 40% 薄くなるだけだった。
+   これは最悪の組み合わせで、「編集できない」とは言っていないのに
+   **数字が読みにくくなる**。完了伝票を開く動機の多くは「読む」
+   （再印刷・金額確認）なのに、その用途を最も邪魔していた。
+
+   紙モードは逆に振る: **不透明度は戻してくっきり読ませ**、
+   代わりに入力欄の枠と地色を落として「もう入力欄ではない」と形で言う。
+   高さは --slip-input-h が決めているので、枠と地を透明にしても
+   **幾何は 1px も動かない** — 一屏契約（≥950px で従来と同一）を守れる。 */
+.slip-paper {
+  /* 紙の地。中性の極薄 tint のみで、新しい色相は足さない。
+     `!important`: この class は `bg-white dark:bg-gray-800` と**同じ要素**に乗る。
+     Tailwind の暗色 variant は `.dark .dark\:bg-gray-800`（class 2 個）に展開されるため
+     詳細度で勝てず、**明色では効くのに暗色だけ紙の地が出ない**という状態だった。 */
+  background-color: rgb(var(--card-alt) / 0.6) !important;
+}
+
+/* 🔴 ここで入力欄の地を透明にすると、明細の右に釘付けの金額（td[data-pin]）の下を潜る単価の欄が透けて見える。
+   編集中は入力欄が不透明の白なので潜った欄が隠れ、紙の間は隠れない —— 紙の間の目隠しは
+   下の「釘付け」節の `.slip-paper .entry-form__table td[data-pin]` の不透明の地が持つ（A 意見 #1460）。
+   ここの透明を変えるなら、そちらの地も一緒に見直す（守衛 slipPinnedAmount.guard.test.ts は文字列しか見ない） */
+/* checkbox・radio は外す: 地と枠を透明にすると白い勾と枠が紙に溶け、選んだかどうかが見えなくなる（A #1671 意見） */
+.slip-paper input:not([type="checkbox"]):not([type="radio"]),
+.slip-paper select,
+.slip-paper textarea,
+.slip-paper .slip-cell-box,
+.slip-paper .slip-calc-field,
+.slip-paper .slip-amount-field {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  /* 印字なので選択カーソルも出さない */
+  cursor: default;
+}
+
+/* 入力欄の文字は薄めない — ここが opacity-60 との決定的な違い */
+.slip-paper input:disabled,
+.slip-paper select:disabled,
+.slip-paper textarea:disabled {
+  color: rgb(var(--text-primary));
+  -webkit-text-fill-color: rgb(var(--text-primary));
+  opacity: 1;
+}
+
+/* 取引区分・支払方法の選択済みボタン。青は「押せる」の色（配色憲法①）なので、
+   もう押せない紙の上に青い塊が残っていると誘導が矛盾する。
+   選ばれている事実は字の濃さで示し、面の色は返上する。
+   **`.slip-cell-box` の中だけに限定する** — `.slip-paper button` と広く書くと、
+   ホバーでだけ現れるクリアボタン（opacity-0）まで表に出てしまう（実測で判明）。 */
+.slip-paper .slip-cell-box button {
+  background-color: transparent !important;
+  color: rgb(var(--text-primary)) !important;
+  font-weight: 700;
+}
+
+/* 例外: 品名セルの商品選択 ▼ は「値」ではなく操作子。
+   上の規則は「ボタンの文字がそのまま値である」トグル（仕入/販売・現金/月結/振込）
+   のために書いたものだが、この ▼ まで拾って **改修前(opacity-60)より目立つ方向へ**
+   格上げしてしまっていた。空行が並ぶと紙の上に押せない ▼ が縦に連なる。
+   備考の ▼ とモバイルの選択/× は JSX 側で描画ごと止めたが、ここは
+   `SlipForm.tsx` を他窓口が編集中のため CSS だけで揃える。
+   `visibility` なので幅 28px は保持され、幾何は動かない。 */
+/* title は三語化で「选择商品」「Pick a product」にもなる —— 日本語の文字列に頼らず data-testid で狙う（class 名で書くと、SlipForm.productOpenButton の守衛が釦の本体の規則を探すときにこちらを拾ってしまう）（同形の CSS 掃除・10-10） */
+.slip-paper .slip-cell-box button[title="商品選択"],
+.slip-paper .slip-cell-box [data-testid="slip-open-product-selector"] {
+  visibility: hidden;
+}
+
+/* 状態スタンプ。絶対配置なので**高さを 1px も消費しない**。
+   通常は下の完成済み実印素材を置く。ここは素材欠落時にも文字を読める最小フォールバック。 */
+.slip-stamp {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(-11deg);
+  border: clamp(3px, 0.28vw, 4px) solid currentColor;
+  border-radius: clamp(5px, 0.55vw, 8px);
+  padding: clamp(18px, 2vw, 24px) clamp(20px, 2.4vw, 32px);
+  opacity: 0.72;
+  mix-blend-mode: multiply;
+  line-height: 1;
+}
+
+.dark .slip-stamp {
+  opacity: 0.76;
+  /* multiply は暗い紙で沈み過ぎるため、暗色では元の色を保つ。 */
+  mix-blend-mode: normal;
+}
+
+.slip-stamp__label {
+  font-size: clamp(48px, 4.8vw, 64px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  -webkit-text-stroke: 0.45px currentColor;
+}
+
+.slip-stamp--long .slip-stamp__label {
+  font-size: clamp(28px, 3.25vw, 52px);
+  letter-spacing: 0.025em;
+}
+
+.slip-stamp--long {
+  padding-inline: clamp(12px, 1.8vw, 24px);
+}
+
+/* 採用原画をそのまま置く状態。画像自身に角度・枠・字間・断墨が入っているため、
+   CSS 側では二重に回転・装飾しない。 */
+.slip-stamp--asset {
+  width: min(calc(100% - 16px), 430px);
+  max-width: calc(100% - 16px);
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  opacity: 0.64;
+  filter: none;
+  mix-blend-mode: multiply;
+  transform: translate(-50%, -50%);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.slip-stamp--asset img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.dark .slip-stamp--asset {
+  opacity: 0.7;
+  filter: brightness(1.55) saturate(0.8);
+  mix-blend-mode: normal;
+}
+
+.slip-stamp__mode {
+  margin-top: clamp(5px, 0.65vw, 9px);
+  font-size: clamp(13px, 1vw, 15px);
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  line-height: 1;
+}
+
+/* ─── ConfirmDialog / Modal: entrance animation ─── */
+@keyframes dialogEnter {
+  from { opacity: 0; transform: scale(0.95) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.dialog-enter {
+  animation: dialogEnter 0.2s ease-out;
+}
+
+/* ─── 印紙代警告: slide in + glow ─── */
+@keyframes stampEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.95);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes stampGlow {
+  0%, 100% { box-shadow: 0 0 8px 2px rgba(239, 68, 68, 0.3); }
+  50% { box-shadow: 0 0 20px 6px rgba(239, 68, 68, 0.5); }
+}
+
+.stamp-warning {
+  animation: stampEnter 0.45s cubic-bezier(0.34, 1.2, 0.64, 1) both,
+             stampGlow 1.5s ease-in-out 0.45s infinite;
+}
+
+/* Low-specificity fallback: composed fields own their single focus outline. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+textarea,
+select {
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]), textarea, select):focus {
+  outline: 2px solid var(--field-focus-color, #356779);
+  outline-offset: 1px;
+}
+
+
+/* ─── CustomerSearchDropdown: thin scrollbar ─── */
+.customer-dropdown-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.customer-dropdown-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.customer-dropdown-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.customer-dropdown-scroll::-webkit-scrollbar-thumb {
+  background: #e2e8f0;
+  border-radius: 2px;
+}
+
+/* ─── iOS-style Toggle Switch ─── */
+.toggle-switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+.toggle-switch .toggle-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: rgb(var(--border-color));
+  transition: background 0.25s ease;
+  cursor: pointer;
+}
+.toggle-switch .toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  transition: transform 0.25s ease;
+}
+.toggle-switch input:checked + .toggle-track {
+  background: #10b981;
+}
+.toggle-switch input:checked + .toggle-track::after {
+  transform: translateX(20px);
+}
+
+/* ─── Field fill flash (顧客選択時の充填アニメーション) ─── */
+@keyframes fieldFillFlash {
+  0%   { box-shadow: inset 0 0 0 100px rgb(34 197 94 / 0.22); transform: scale(1.02); }
+  40%  { box-shadow: inset 0 0 0 100px rgb(34 197 94 / 0.08); transform: scale(1.0); }
+  100% { box-shadow: inset 0 0 0 100px transparent; transform: scale(1.0); }
+}
+.field-fill {
+  animation: fieldFillFlash 0.6s ease-out;
+}
+@keyframes fieldHoverPulse {
+  0%   { box-shadow: inset 0 0 0 100px rgb(34 197 94 / 0.15); }
+  50%  { box-shadow: inset 0 0 0 100px rgb(34 197 94 / 0.05); }
+  100% { box-shadow: inset 0 0 0 100px rgb(34 197 94 / 0.15); }
+}
+.field-hover-pulse:hover {
+  animation: fieldHoverPulse 1.2s ease-in-out infinite;
+}
+
+/* ─── Mobile scroll lock (for modals) ─── */
+.overflow-hidden-mobile {
+  overflow: hidden !important;
+  position: fixed !important;
+  width: 100% !important;
+}
+
+/* ─── Mobile responsive utilities ─── */
+@media (max-width: 767px) {
+  /* Better mobile touch scrolling */
+  .overflow-y-auto, .overflow-auto {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Touch-friendly targets */
+  .mobile-touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Modal responsive: full-width on mobile */
+  .modal-responsive {
+    width: calc(100vw - 32px) !important;
+    max-width: 100% !important;
+    margin-left: 16px !important;
+    margin-right: 16px !important;
+  }
+
+  /* ProductSelector: fullscreen on mobile */
+  .ps-modal {
+    inset: 0 !important;
+    border-radius: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    max-height: 100% !important;
+  }
+}
+
+/* ─── Safe area padding (notched phones) ─── */
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.safe-area-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* ─── Screen: hide print-only elements ─── */
+@media screen {
+  .print-only {
+    display: none !important;
+  }
+}
+
+/* ─── Print styles: A4三分割ミシン目用紙 ─── */
+@page {
+  size: 210mm 297mm;
+  /* Named business reports can supply their own paper margin; ordinary slip paper remains 0. */
+  margin: 0;
+}
+
+@media print {
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    overflow: hidden !important;
+    background: white !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* 全要素を visibility:hidden で隠す（display:none だと子孫を復元できない） */
+  body * {
+    visibility: hidden !important;
+  }
+
+  /* print-area とその子孫だけ表示 */
+  .print-area,
+  .print-area * {
+    visibility: visible !important;
+  }
+
+  /* print-area をページ左上に絶対配置 — ページ全面を埋める */
+  .print-area {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: white !important;
+    z-index: 999999 !important;
+  }
+
+  /* 各セクション */
+  .slip-section {
+    height: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .slip-section table {
+    border-collapse: collapse !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* ─── 仕入記録の印刷（第2便 ⑬）───────────────────────────────
+   後端 iText7 ではなくブラウザ印刷にした理由は `utils/purchaseMatrixPrint.ts` の Javadoc。
+   品目が 50 列を超えうる横長の表なので、改ページと縮尺はブラウザに任せる。
+
+   ⚠️ 上の伝票用 `@media print` は `body *` を visibility:hidden にして `.print-area` だけ
+   出す作りなので、**この規則より後には書けない**（後勝ちで全部消える）。
+   ここは伝票の規則より前に置き、`.purchase-matrix-print-root` が在るときだけ効かせる。 */
+@media print {
+  body:has(.purchase-matrix-print-root) * {
+    visibility: visible !important;
+  }
+  /* ナビ・ツールバー・操作子は紙に要らない */
+  body:has(.purchase-matrix-print-root) nav,
+  body:has(.purchase-matrix-print-root) aside,
+  .purchase-matrix-print-root button,
+  .purchase-matrix-print-root select,
+  .purchase-matrix-print-root input[type="search"] {
+    display: none !important;
+  }
+  /* 画面では高さを絞ってスクロールさせているが、紙では全行出す */
+  .purchase-matrix-print-root .overflow-auto {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  /* 表頭を各ページで繰り返す（数十行に及ぶ日別表で「何の列か」を見失わせない） */
+  .purchase-matrix-print-root thead {
+    display: table-header-group;
+  }
+  .purchase-matrix-print-root tfoot {
+    display: table-footer-group;
+  }
+  /* sticky は紙で意味を持たず、位置ずれの原因になるだけ */
+  .purchase-matrix-print-root .sticky {
+    position: static !important;
+  }
+}
+
+/* ─── ログイン/認証ページ入場アニメーション ─── */
+@keyframes login-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+.login-rise { animation: login-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.login-delay-1 { animation-delay: 0.08s; }
+.login-delay-2 { animation-delay: 0.16s; }
+.login-delay-3 { animation-delay: 0.26s; }
+@media (prefers-reduced-motion: reduce) {
+  .login-rise { animation: none; }
+}
+
+/* ─── 認証ページ「夜の相場板」(案B) ─── */
+.serif-jp { font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif; }
+/* 圧延銘板の刻印 — 社名頭2文字の巨大輪郭。飾りだが面積の主(だから他は静かに) */
+.engraving {
+  position: absolute;
+  left: -2%;
+  top: 2%;
+  font-size: clamp(280px, 34vw, 560px);
+  line-height: 0.9;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(217, 142, 95, 0.14);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ─── 銅印「仁」— 認証ページの署名要素(鋳造所の鋼印) ───
+   ロゴ画像が未設定のときの既定マーク。字は明朝で印章の風合いに */
+.copper-seal {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #e2a075 0%, #c07a4a 45%, #8c4a2b 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+    0 8px 22px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
+  font-weight: 700;
+  user-select: none;
+}
+/* 一度だけ流れる光沢 — 磨いた金属の顔 */
+.copper-seal::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.35) 50%, transparent 60%);
+  transform: translateX(-120%);
+  animation: seal-shine 1.8s ease-out 0.7s 1 both;
+}
+@keyframes seal-shine {
+  to { transform: translateX(120%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .copper-seal::after { animation: none; opacity: 0; }
+}
+
+/* ─── NewSlip 一屏自適応密度 ───
+   視口高 950px 以上 = 従来値そのまま（大画面は 1px も変えない）、
+   650px 以下 = 下限値（7 行品目が一画面に収まる）、その間は線形に連続変化。
+   f(vh) = 下限 + (上限-下限) × (vh - 650) / 300 を clamp + svh で表現
+
+   ⚠️ **条件は `min-width` だけでは足りず `min-height: 650px` も要る。**
+   以下 4 つの media は「密度追従はデスクトップのみ」（:1082 の注釈）が意図だが、
+   幅だけを「デスクトップ」の代名詞にしていたため、**横に倒した手機
+   （812×375）まで巻き込んでいた**。下限は「高さ 650px で 7 行」用に引いた値なので
+   375px では 15 個すべてが下限に張り付き、品名入力 26px・商品選択ボタン 28×26px と
+   いう指では狙えない姿になる（2026-08-17 実測）。
+   大王「我就是想横着开单」＝横向きは日常経路。高さを足すと**手機既定値へ落ちるだけ**で
+   新しい値は 1 つも作らない。PC は 650px 以上なので 1px も動かない（実測で照合済み）。 */
+/* ─── 押下寸法（タッチターゲット）───────────────────────────────────
+   大王の裁定 2026-08-16: **48px**（業界最低の 44 より広く取る。廃鉄場で手が
+   汚れていても、立ったまま片手でも押せること）。
+
+   ⚠️ この値は「もう一度規則を書く」ためのものではない。規則は以前から
+   CLAUDE.md に在り、遵守は約 10% だった。効くのは既定値そのものを直すことと、
+   機械で数えて落とすこと（`utils/touchTarget.ts`）の 2 つだけ。
+
+   使い方は `max-md:min-h-touch`（tailwind.config の minHeight.touch）。
+   **手機だけを持ち上げ、PC は従来のまま**にするのが約束
+   （950px 以上は 1px も変えない — newslip の一屏契約）。
+
+   ⚠️ `min-h-touch md:min-h-0` の対で書かないこと。`md:xxx-0` は「元に戻す」ではなく
+   **PC 側へ `min-height:0` を出力する**ので、呼び出し側の指定を後勝ちで打ち消す。
+   `max-md:` なら PC に宣言が 1 行も出ないので、原理的に起こらない。 */
+:root {
+  --touch-min: 48px;
+}
+
+:root {
+  /* モバイル(<768px)は従来値そのまま — 密度追従はデスクトップのみ */
+  --slip-input-h: 38px;        /* 品目行の表示セル/金額欄 (h-[38px]) */
+  --slip-input-py: 8px;        /* 品目行入力の縦 padding (py-2) */
+  --slip-cell-py: 6px;         /* テーブルセルの縦 padding (py-1.5) */
+  --slip-cust-input-h: 64px;   /* 車号/顧客名の大型入力 (h-16) */
+  --slip-gap: 12px;            /* カード間 gap (gap-3) */
+  --slip-card-pad: 16px;       /* 外枠/カード内 padding (p-4) */
+  --slip-totals-py: 12px;      /* 合計フッター縦 padding (py-3) */
+  --slip-total-font: 30px;     /* 合計金額フォント (text-3xl) */
+}
+@media (min-width: 768px) and (min-height: 650px) {
+  :root {
+    --slip-input-h: clamp(30px, 2.6667svh + 12.667px, 38px);
+    --slip-input-py: clamp(3px, 1.6667svh - 7.833px, 8px);
+    --slip-cell-py: clamp(1px, 1.6667svh - 9.833px, 6px);
+    --slip-cust-input-h: clamp(48px, 5.3333svh + 13.333px, 64px);
+    --slip-gap: clamp(6px, 2svh - 7px, 12px);
+    --slip-card-pad: clamp(8px, 2.6667svh - 9.333px, 16px);
+    --slip-totals-py: clamp(6px, 2svh - 7px, 12px);
+    --slip-total-font: clamp(22px, 2.6667svh + 4.667px, 30px);
+  }
+}
+
+/* テーブルヘッダ/カード見出しの縦 padding (py-2) — 同曲線で追従 */
+:root {
+  --slip-sec-py: 8px;
+}
+@media (min-width: 768px) and (min-height: 650px) {
+  :root {
+    --slip-sec-py: clamp(4px, 1.3333svh - 4.667px, 8px);
+  }
+}
+
+/* トップバー縦 padding (py-2.5) と金額セクション幅 (md:w-[680px]) の追従 */
+/*
+   ⚠️ **ここの値は手機専用**。下の `@media (min-width: 768px) and (min-height: 650px)` が
+   `--slip-btn-h` も `--remark-h` も丸ごと上書きするので、
+   ここを変えても **PC（一屏契約の対象＝950px 以上）は 1px も動かない**。
+
+   2026-08-17: 取引区分/支払方法のボタン 34px・備考 42px は指では狙えなかった。
+   大王の裁定「大優先、頁が長くて構わない」に従い、手機だけ 48px（`--touch-min`）へ。
+   一屏契約は PC の約束なので、手機が 1 画面を超えるのは違反ではない。
+
+   📌 media に `min-height` が付いた 2026-08-17 以降、**ここは縦向きだけでなく
+   横向き（812×375）の手機にも効く**。「手機専用」の射程が広がっただけで、
+   PC（高さ 650px 以上）が上書きされる関係は変わらない。 */
+:root {
+  --slip-topbar-py: 10px;
+  --slip-amount-w: 680px;
+  --slip-btn-h: var(--touch-min);
+  --slip-note-gap: 6px;
+  --slip-note-h: 16px;
+  --remark-h: var(--touch-min);
+}
+/* ⚠️⚠️ **`--slip-amount-w` は「幅」なので、高さの門に入れてはいけない。**
+   ここだけ別の media にしているのは事故の再発防止であって、書き忘れではない。
+
+   2026-08-17、密度追従の media 群へ一括で `and (min-height: 650px)` を足したとき、
+   **幅であるこれも巻き込んだ**。結果、横向き（956×440）で手機既定値 680px に落ち、
+   金額欄が 680px を占め、**隣の備考欄が `min-w-0` のまま 33px へ潰れた**
+   （要 117px。大王「左下角的式样出的问题」）。
+
+   ⚠️ さらに悪いことに、当時この危険を疑って測りはしたが
+   **「横溢れ 0」を根拠に棄却した**。備考欄は `min-w-0` を持つので
+   **溢れない・潰れる**。あの測定はこの失敗を構造的に検出できなかった。
+   → 「潰れ」を数える道具を `utils/squashedContent.ts` に用意した。
+
+   高さで密度を詰めるのは「縦に入るか」の話。**幅はその判断と無関係。** */
+@media (min-width: 768px) {
+  :root {
+    --slip-amount-w: clamp(480px, 42.5vw, 680px); /* 1600px 幅以上で従来の 680px */
+  }
+}
+@media (min-width: 768px) and (min-height: 650px) {
+  :root {
+    --slip-topbar-py: clamp(4px, 2svh - 9px, 10px);
+    --slip-btn-h: clamp(28px, 2svh + 15px, 34px);     /* 取引区分/支払方法ボタン (min-h-[34px]) */
+    --slip-note-gap: clamp(3px, 1svh - 3.5px, 6px);   /* 合計フッター備考段の行間 (gap-1.5) */
+    --slip-note-h: clamp(13px, 1svh + 6.5px, 16px);   /* 注記行の常駐高 (min-h-[1rem]) */
+    --remark-h: clamp(34px, 2.6667svh + 16.67px, 42px); /* 備考入力の高さ (h-[42px]) */
+  }
+}
+
+/* `.slip-hint`（低視口で合計フッターの補足文を畳む規則）はここに在ったが、
+   JSX のどこにも付いておらず一度も効いていなかったので撤去した（2026-08-08）。
+   低視口の逃がし弁が要るときは、この規則を復活させるのではなく
+   「高さの決まった常駐行に同居させる」型（印紙代注記 SlipForm.tsx 参照）を使うこと。 */
+
+/* ─── ProductSelector: 一画面自適応密度（視口高 650–950px 線形、≥950 は従来値） ─── */
+:root {
+  --ps-item-py: 10px;   /* 商品行の縦 padding (py-2.5) */
+  --ps-head-py: 10px;   /* 分類ヘッダの縦 padding (py-2.5) */
+  --ps-card-mb: 12px;   /* 分類カード間隔 (mb-3) */
+  --ps-item-fs: 13px;   /* 商品行フォント (text-[13px]) */
+  --ps-head-fs: 15px;   /* 分類ヘッダフォント (text-[15px]) */
+  --ps-content-pad: 12px; /* コンテンツ領域 padding (p-3) */
+  --ps-col-w: 14.5rem;  /* masonry 列幅 */
+}
+/* ⚠️ `--ps-col-w` も「幅」。`--slip-amount-w` と同じ理由で高さの門から出す。
+   被害は「段組みが太くなって列数が減る」程度だが、間違いの型は同じ。 */
+@media (min-width: 768px) {
+  :root {
+    --ps-col-w: clamp(194px, 12.6667svh + 111.67px, 232px);
+  }
+}
+@media (min-width: 768px) and (min-height: 650px) {
+  :root {
+    --ps-item-py: clamp(3px, 2.3333svh - 12.167px, 10px);
+    --ps-head-py: clamp(5px, 1.6667svh - 5.833px, 10px);
+    --ps-card-mb: clamp(6px, 2svh - 7px, 12px);
+    --ps-item-fs: clamp(11px, 0.6667svh + 6.667px, 13px);
+    --ps-head-fs: clamp(13px, 0.6667svh + 8.667px, 15px);
+    --ps-content-pad: clamp(6px, 2svh - 7px, 12px);
+  }
+}
+
+/* ─── ページ遷移エフェクト（各自が「外観設定」で選ぶ） ───
+   正本は src/utils/pageTransition.ts。id・時間・class 名の対応は
+   pageTransition.guard.test.ts が CSS のこの中身を読んで機械的に照合する。
+
+   ⚠️ 3つの規則。破ると静かに壊れる:
+
+   1) 正方向へはみ出さない。
+      動く枠の親（Layout.tsx の <main>）は overflow:auto なので、下・右へずらすと
+      可滚动区域が広がり、その数百 ms だけスクロールバーが出る。正好一屏の開単画面
+      （NewSlip.tsx の h-full 連鎖）ではそれが縦揺れになる。実測:
+        translateY(+10px) → scrollHeight 200→210  ✗
+        translateY(-10px) → 200 のまま            ✓
+        translateX(+26px) → scrollWidth  400→426  ✗
+        translateX(-26px) → 400 のまま            ✓
+        scale(0.985) ✓ / scale(1.02) ✗ / blur ✓（墨のはみ出しは数えられない）
+
+   2) animation-fill-mode を付けない。
+      遅延が無いので backwards は元々不要。付けなければ終了後に transform /
+      filter / clip-path が自動で none へ戻る。終端に残ると、その要素が
+      position:fixed の包含ブロックであり続け、portal 化していないモーダル
+      （components/ui/Modal.tsx の注記を参照）がずれ続ける。
+      ※ 上の .dash-card / .login-rise が both を付けているのは階段状の
+        animation-delay を持つため。遷移へ流用しないこと。
+
+   3) 色を足さない。遷移は「動き」であって「色」ではない（配色憲法）。 */
+
+@keyframes pt-fade  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pt-fall  { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pt-zoom  { from { opacity: 0; transform: scale(0.985); }      to { opacity: 1; transform: scale(1); } }
+@keyframes pt-slide { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes pt-blur  { from { opacity: 0; filter: blur(7px); }            to { opacity: 1; filter: blur(0); } }
+@keyframes pt-wipe  { from { opacity: 0.45; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+
+/* フリップだけ注意が要る: rotateX の透視投影は、手前へ倒れる下辺を「横に」広げる。
+   perspective(1200px) + rotateX(5deg) は実測で scrollWidth を +6px 押し出していた。
+   透視を遠くし scale(0.97) で内へ相殺してある（main 高さ 552 / 800 / 1000 / 1150px
+   の4条件で溢出ゼロを実測）。角度を上げるならこの相殺も必ず取り直すこと。 */
+@keyframes pt-flip {
+  from { opacity: 0; transform: perspective(2000px) rotateX(6deg) scale(0.97) translateY(-12px); }
+  to   { opacity: 1; transform: perspective(2000px) rotateX(0) scale(1) translateY(0); }
+}
+
+.pt-fade  { animation: pt-fade  160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.pt-fall  { animation: pt-fall  220ms cubic-bezier(0.22, 1, 0.36, 1); }
+.pt-zoom  { animation: pt-zoom  240ms cubic-bezier(0.22, 1, 0.36, 1); }
+.pt-slide { animation: pt-slide 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+.pt-blur  { animation: pt-blur  280ms cubic-bezier(0.22, 1, 0.36, 1); }
+.pt-wipe  { animation: pt-wipe  300ms cubic-bezier(0.22, 1, 0.36, 1); }
+.pt-flip  { animation: pt-flip  320ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* OS 側で「動きを減らす」が有効なら全部止める。
+   ここに列挙漏れがあると guard テストが落ちる。 */
+@media (prefers-reduced-motion: reduce) {
+  .pt-fade,
+  .pt-fall,
+  .pt-zoom,
+  .pt-slide,
+  .pt-blur,
+  .pt-wipe,
+  .pt-flip { animation: none; }
+}
+
+/* Order entry: stable identity area, readable seven-row worksheet and one settlement band.
+   Scope deliberately stops at this workspace; business state colours and paper mode stay intact. */
+.entry-workspace {
+  --entry-border: #d4dae0;
+  --entry-muted: #576574;
+  --entry-canvas: #edf0f2;
+  --entry-ink: #213140;
+  --entry-focus: #0071e3;
+  color: var(--entry-ink);
+}
+.dark .entry-workspace {
+  --entry-border: #3a4856;
+  --entry-muted: #afbdca;
+  --entry-canvas: #18212b;
+  --entry-ink: #e6edf3;
+  --entry-focus: #82b3ff;
+}
+.entry-tabbar { border-color: var(--entry-border); --tabbar-bg: rgb(var(--border-strong)); --new-tab-slot: 48px; }
+.entry-tab { border-radius: 6px 6px 0 0; box-shadow: none; }
+.entry-tab__title { letter-spacing: -.015em; }
+.entry-tab__select { min-width: 0; }
+.entry-tabbar__action { border-radius: 5px; }
+/* 新規タブの + はタブ軌道の中（最後のタブのすぐ右）に住む。タブは常に一行なので、
+   溢れたら sticky で**右端**に貼り付く — 何枚開いていても押せる。
+   下を流れるタブが透けないよう、軌道の地色を敷いておく。
+
+   ⚠️ **占有幅とスクロール余白は同じ変数から引く**。別々の数字で書くと、
+   片方だけ動かしたときに選んだタブの × が + の下に潜り込む（誰も赤くならない）。 */
+/* `overscroll-behavior-x` — 横に振り切ったスクロールを親へ流さない。
+   流すとブラウザの履歴手勢（戻る/進む）が出て、入力途中の伝票画面から飛ばされる。
+   同じ形は `.system-tab-track`（system-design.css）でも採っている。 */
+.entry-tabbar__tabs { scroll-padding-right: var(--new-tab-slot); overscroll-behavior-x: contain; }
+.entry-tabbar__new-tab { width: var(--new-tab-slot); background: var(--tabbar-bg, transparent); }
+/* 右にまだタブが残っているときだけ、+ の手前を地色へ溶かす。
+   スクロールバーを隠したので、「まだある」を伝えるものが他に無い。
+   印は JS が軌道に付ける（utils/tabTrackScroll の判定 1 本）。 */
+.entry-tabbar__new-tab::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: 0;
+  bottom: 0;
+  width: 16px;
+  background: linear-gradient(to right, transparent, var(--tabbar-bg, transparent));
+  opacity: 0;
+  transition: opacity 120ms ease;
+  pointer-events: none;
+}
+.entry-tabbar__tabs[data-more-right='true'] .entry-tabbar__new-tab::before { opacity: 1; }
+
+/* 両端の頁送り ‹ ›。絶対配置で流れに乗らない。隠れた分がある側だけ出る。
+   右は + のぶん内側（--new-tab-slot）に置く。下 6px はつまみに譲る。 */
+.entry-tabbar__page {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 30px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgb(var(--text-secondary));
+  background: var(--tabbar-bg, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease, color 120ms ease;
+}
+.entry-tabbar__page--left { left: 0; border-right: 1px solid rgb(var(--border-color)); }
+.entry-tabbar__page--right { right: var(--new-tab-slot); border-left: 1px solid rgb(var(--border-color)); }
+.entry-tabbar__tabs[data-more-left='true'] ~ .entry-tabbar__page--left,
+.entry-tabbar__tabs[data-more-right='true'] ~ .entry-tabbar__page--right { opacity: 1; pointer-events: auto; }
+.entry-tabbar__page:hover { color: rgb(var(--text-primary)); }
+.entry-tabbar__page:active { color: rgb(var(--text-primary)); background: rgb(var(--hover-bg)); }
+
+@media (prefers-reduced-motion: reduce) { .entry-tabbar__page { transition: none; } }
+
+/* 掴んで送るためのつまみ。
+   ネイティブの横スクロールバーは Windows で場所を取り、5 枚目で出た瞬間に
+   56px のタブ列が跳ねる。かといって隠すだけだと、鼠だけの人が「掴んで送る」手段を失う。
+   so: 場所を取らない（絶対配置の）つまみを自分で出す。
+
+   ⚠️ **既定では見せない。** 常駐させた版を本番へ出して大王に差し戻された
+   （2026-09-16「这个滑动条一直存在，太影响美观了」）。タブ列は一日中見ている面なので、
+   使っていない道具がそこに居座ってはいけない。鼠がタブ列に入ったときだけ出し、
+   離れたら消す（掴んでいる間は、鼠が外へ出ても出したまま）。 */
+.entry-tabbar__rail {
+  position: absolute;
+  left: 0;
+  right: var(--new-tab-slot);
+  /* 行の外へ 6px はみ出させ、境界線に跨らせる — タブの押下面と重ねない */
+  bottom: -6px;
+  height: 6px;
+  z-index: 11;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.entry-tabbar__track:hover .entry-tabbar__rail,
+.entry-tabbar__rail[data-dragging='true'] { opacity: 1; }
+.entry-tabbar__thumb {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+/* 当たり判定は 6px、見た目は 3px。行の外にあるので選択中タブの下線とも重ならない。 */
+.entry-tabbar__thumb::before {
+  content: '';
+  position: absolute;
+  inset: 1px 0 2px;
+  border-radius: 999px;
+  background: rgb(var(--text-tertiary) / 0.4);
+  transition: background-color 120ms ease, inset 120ms ease;
+}
+.entry-tabbar__thumb:hover::before,
+.entry-tabbar__thumb:active::before {
+  inset: 0 0 1px;
+  background: rgb(var(--text-secondary) / 0.75);
+}
+.entry-tabbar__thumb:active { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) {
+  .entry-tabbar__rail,
+  .entry-tabbar__thumb::before { transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-tabbar__new-tab::before { transition: none; }
+}
+.entry-tabbar__new-tab:hover { color: rgb(var(--text-primary)); }
+.entry-tabbar__new-tab:hover .entry-tabbar__new-tab__dot { background: rgb(var(--hover-bg)); }
+.entry-tabbar__new-tab:focus-visible {
+  outline: 2px solid var(--entry-focus);
+  outline-offset: -3px;
+}
+.entry-tab__close:focus-visible,
+.entry-tabbar__action:focus-visible,
+.entry-tab__select:focus-visible {
+  outline: 2px solid var(--entry-focus);
+  outline-offset: -3px;
+}
+.entry-form {
+  --slip-total-font: 32px;
+  --slip-amount-w: clamp(440px, 39vw, 600px);
+  font-size: 15px;
+}
+.entry-form__surface { background-color: var(--entry-canvas); }
+.entry-form__toolbar,
+.entry-form__customer,
+.entry-form .slip-section-items {
+  border-color: var(--entry-border);
+  border-radius: 7px;
+  box-shadow: none;
+}
+.entry-form__toolbar { gap: 12px; }
+.entry-form__toolbar button { font-size: 14px; }
+.entry-form__toolbar > div:first-child > div:first-child > div:first-child {
+  font-size: 12px;
+  color: var(--entry-muted);
+  letter-spacing: .03em;
+}
+.entry-form__toolbar > div:first-child > div:first-child > div:last-child { font-size: 18px; }
+.entry-form .slip-section-bar-indigo,
+.entry-form .slip-section-bar-emerald { border-left-width: 1px; }
+.entry-form .slip-section-title {
+  font-size: 14px;
+  font-weight: 650;
+  padding: 0;
+  letter-spacing: .015em;
+  color: var(--entry-ink);
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+.entry-form .slip-icon-badge {
+  background: none;
+  color: var(--entry-muted);
+  box-shadow: none;
+}
+.entry-form .slip-field-label { font-size: 14px; color: var(--entry-muted); }
+.entry-form__identity { align-items: flex-end; gap: 22px; }
+.entry-form__name { flex: 1; min-width: 0; max-width: 100%; }
+.entry-form__name-input { max-width: 100%; transition: width 150ms ease; }
+.entry-form__identity-actions { min-height: 30px; flex-wrap: wrap; width: max-content; max-width: 100%; }
+.entry-form__identity-actions button { font-size: 13px; min-height: 30px; }
+.entry-form__plate > label { min-height: 30px; }
+/* iPad へ渡す釦の上の見出し。左の入力欄の見出し行と同じ高さ・同じ下余白で揃える
+   （裁定 2026-09-18 案 A）。数値をここ 1 か所に置くのは、容器クエリで段が変わったとき
+   釦だけ取り残されて 3px ずれるのを防ぐため —— 下の段も同じ行に足してある。 */
+.entry-form__handoff-label { min-height: 30px; margin-bottom: 6px; }
+/* 入力区と動作区の境目。⚠️ 色は Tailwind の任意値で書かないこと ——
+   `bg-[var(--entry-border)]` も `bg-[color:var(--entry-border)]` も規則が生成されず、
+   <b>透明な線</b>になる（2026-09-18 に実測。1px なので画面では気付けない）。 */
+.entry-form__handoff-divider { width: 1px; background: var(--entry-border); }
+.entry-form__identity input[data-tour="customer-name"],
+.entry-form__identity .furigana-overlay { font-size: 24px; letter-spacing: -.02em; }
+.entry-form__identity input[data-tour="customer-name"] {
+  border-radius: 5px;
+  font-weight: 600;
+}
+/* Overlay and native input must have the same metrics for kana to stay over its name. */
+.entry-form__identity .furigana-overlay { font-weight: 600; }
+.entry-form .furigana-badge { font-size: 12px; }
+/* 表の地の字号も同じトークンから配る。⚠️ ここに数値を直書きすると、
+   容器クエリで段を足したとき td に直接載る文字（行番号など）だけが古い段に取り残される。 */
+.entry-form__table { font-size: var(--entry-cell-font, 16px); }
+.entry-form__table thead tr { background: var(--entry-canvas); }
+/* 表頭も高さ追従。650px 高（一屏の約束の下限）では従来の 13/11px へ戻り、
+   768px 以上で 14/12px に上がる。⚠️ 定数 14px にした版では、既に溢れている
+   1280×650 の溢れ量をさらに 3px 増やしていた — 苦しい画面を苦しくしない。 */
+.entry-form__table th {
+  font-size: clamp(13px, 0.758svh + 7.18px, 14px);   /* 768px高 → 13px、900px高 → 14px（cell-py と同じ折れ点） */
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--entry-muted);
+  vertical-align: middle;
+}
+.entry-form__table th span { font-size: clamp(11px, 0.758svh + 5.18px, 12px); }
+.entry-form__table th:nth-child(8) > span:last-child { display: block; }
+.entry-form__table td { border-color: var(--entry-border); }
+.entry-form__table tbody tr { transition: background-color 120ms ease; }
+/* ⚠️ .045 → .13（2026-09-16）。静止行に 0.07 の地色を敷いたことで、静止行のほうが
+   焦点色へ近づき、<b>行の強調が実効 1/4 まで痩せた</b>（静止行との対比 1.09 → 1.027）。
+   格子の中の青い outline は「どの枡か」を言うが、これは「どの行か」を言う合図で、
+   秤から目を戻した瞬間に一番要る情報。地色は消さずに、こちらを濃くして取り戻す。
+   .10 では 1.057 にしか戻らなかったので .13 まで上げた（実測 1.099 ＝ 地色を敷く前より僅かに強い）。
+   ⚠️ 静止行の 0.07 を下げて解決してはいけない — その 0.07 が「まだ打てない行」を
+   打てない顔にしている当の色。 */
+.entry-form__table tbody tr:focus-within { background-color: rgb(37 99 235 / .13); }
+/* ⚠️ 暗色は別の値が要る。`:focus-within` は地色を<b>置き換える</b>ので足し算ではない。
+   明色では slate の地を青が更に沈めて差が出るが、暗色では slate が地を<b>持ち上げる</b>ため
+   blue-600 では明度が上がらない（同じ .13 で対比 1.044 ＝ 明色の 1.101 の半分以下、
+   前の版で「弱すぎる」と却下した .10 より更に弱い）。一段明るい blue-500 にして揃える。 */
+.dark .entry-form__table tbody tr:focus-within { background-color: rgb(59 130 246 / .13); }
+/* 明細の字は画面で一番長く見つめる所なのに、頁の中で一番小さい部類だった
+   （車号 32px・合計 30px に対して 16px）。大きくしたいが、<b>上限は 2 つある</b>。
+
+   ① 幅の上限 — 列幅は `utils/slipItemColumns.ts` の予算書が <b>16px 基準</b>で
+      精密に割り付けてある（余裕は数 px）。字だけ大きくすると重量や金額が黙って切れる。
+      実測した上限（予算書の maxContent を実際に入れて測った）:
+        表 1324px（視口 1226/1366）… 16px まで。18px で総重量と単価が切れる
+        表 1402px（視口 1480）    … 18px まで。19px で切れ始める
+        表 1522px（視口 1600）    … 20px で切れない
+   ② 高さの上限 — 一屏の約束。容器に余りが無い画面では行高がそのまま頁高になる。
+      実測（1366×768、`.entry-form__surface` の溢れ）:
+        16px + cell-py 3px … 0px      18px + 2px … 0px
+        20px + 4px         … 46px ← 「印刷・記入出納帳」釦が画面外へ落ちる
+
+   ⚠️ <b>どちらか一方だけで決めてはいけない</b>。広くて低い画面（1920×768 など）は
+   ①だけ見ると 20px を許してしまう。だから両方を出して min() で小さいほうを採る。
+   2026-09-16 に①②とも 1440×900 だけで確かめて他所を壊した — 同じ轍を踏まないこと。 */
+.entry-form__table {
+  --entry-cell-font-w: 16px;                                   /* ①幅の上限。容器クエリで段を上げる */
+  --entry-cell-font-h: clamp(16px, 3.03svh - 7.27px, 20px);    /* ②高さの上限。768px高→16px、900px高→20px */
+  --entry-cell-font: min(var(--entry-cell-font-w), var(--entry-cell-font-h));
+}
+.entry-form__table input {
+  font-size: var(--entry-cell-font);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  border-radius: 4px;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.entry-form__table input:not(:disabled):focus,
+.entry-form__identity input:focus-visible {
+  border-color: var(--entry-focus);
+  box-shadow: 0 0 0 2px rgb(37 99 235 / .18);
+}
+.entry-form__table .slip-cell-box:focus-within { border-color: var(--entry-focus); }
+.entry-form__table .slip-calc-field,
+.entry-form__table .slip-amount-field {
+  color: var(--entry-ink);
+  background-color: rgb(100 116 139 / .07);
+  background-image: none;
+}
+.entry-form__table button:focus-visible { outline: 2px solid var(--entry-focus); outline-offset: -1px; }
+.entry-form__table tr:focus-within > td:first-child button { opacity: 1; }
+.entry-form__settlement { border-color: var(--entry-border); background: transparent; }
+.entry-form__remarks { gap: 7px; }
+.entry-form__remarks [class*="text-[10px]"],
+.entry-form__remarks [class*="text-[9px]"] { font-size: 12px; letter-spacing: 0; }
+.entry-form__remarks button { font-size: 13px; }
+.entry-form__remarks > div:last-child { min-height: 17px; line-height: 17px; }
+.entry-form__weight { width: 172px; padding-inline: 16px; }
+.entry-form__weight > div:first-child { font-size: 12px; letter-spacing: 0; color: var(--entry-muted); }
+.entry-form__amounts {
+  background-image: none;
+  background-color: #213747;
+  border-radius: 0 0 6px 0;
+  column-gap: 16px;
+  padding-inline: 18px;
+}
+.entry-form__amounts [class*="text-[10px]"] {
+  font-size: 12px;
+  letter-spacing: 0;
+  height: auto;
+  min-height: 17px;
+  line-height: 17px;
+  color: #d3dfe8;
+}
+.entry-form__amounts .drop-shadow-sm { filter: none; }
+@media (min-width: 768px) and (min-height: 650px) {
+  .entry-form {
+    --slip-card-pad: clamp(10px, 1.6svh, 16px);
+    --slip-cust-input-h: 52px;
+    --slip-input-h: 34px;
+    --slip-input-py: 5px;
+    /* 枡の間の隙間。広い画面では 4px（縦 8px）まで開けて、列の間（td の px-1 = 4px×2）と
+       同じ等間隔の網にする。詰めすぎると枡が縦につながって「列」に見え、行を追う目が
+       隣の行へ滑る（読み違いはそのまま金額の誤りになる）。
+       ⚠️ <b>定数にしてはいけない</b>。容器に余りがある画面（1440×900 等）では行高は表が
+       山分けして決めるのでこの値は総高に効かないが、<b>余りが無い画面では 1px ずつ
+       そのまま頁の高さに乗る</b>。4px 固定にした結果 1366×768 で 46px 溢れ、
+       主要釦が画面外へ落ちた（2026-09-16）。650px高→1.5px、768px高→2.8px、900px高→4px。 */
+    /* ⚠️ 下の折れ点は <b>768px 高</b>。650px に置いた版は「まだ 1 画面に入らない帯」
+       （650〜768）で既に太り始めていて、1280×720 で主釦「印刷・記入出納帳」の
+       下 19px が画面外へ出た（改動前は 4px）。余裕が生まれてから緩める。
+       768px高 → 1.5px（旧版と 1px も違わない）／900px高 → 4px。 */
+    --slip-cell-py: clamp(1.5px, 1.894svh - 13.05px, 4px);
+    --slip-sec-py: 6px;
+    --slip-topbar-py: 8px;
+    --slip-btn-h: 32px;
+  }
+  /* A readable row cannot collapse when a scan tray or a short viewport needs more room. */
+  .entry-form .slip-section-items { min-height: min-content; }
+  /* 🔴 contain: size —— 表の中身（7 行の全高）を区画の最小高へ持ち込まない。上が高くなっても画面が低くても、表が縮んで中で送り、
+     合計と「印刷・出納帳へ記入」を画面の外へ押し出さない（2026-10-10）。
+     下限は 148px（見出し 43 ＋ 2 行半・行そのものは潰れない）。以前の 312px（秤台条 ON は 240／224px）は、低い画面で足りない分を
+     頁ごとの送りに倒していた（1440×789＋下の菜单で 51px・1366×768 で 87px・2026-11-25 実測）。
+     大王 2026-11-25「允许上下滚动的只有明细部分啊」—— 送るのは明細の表だけ。余りのある画面は flex で伸びるので 1px も変わらない */
+  .entry-form__table-scroll { min-height: 148px; contain: size; }
+  .entry-form__customer { padding-block: 10px; }
+}
+/* 720px 高の帯。上の clamp が下限に貼りついてもなお主釦「印刷・記入出納帳」の下端が
+   折り目の下へ出る（2026-09-17 実測 1280×720: 空伝票で 4px、データ入りで 7px）。
+   ⚠️ <b>押せなくなるわけではない</b> —— `.entry-form__surface` が overflow-y:auto なので
+   14.5px スクロールすれば釦は画面内へ入る（実測）。直す理由は「一画面に収める」という
+   この頁の約束のほうで、危険度は低い。<b>「押せない」と書いた版は測り間違い</b>。
+   768px 高には 20px の余裕があるので（1366×768 実測 748/768）そちらは触らず、ここだけ削る。 */
+@media (min-width: 768px) and (max-height: 767px) {
+  .entry-form {
+    --slip-cell-py: 1px;
+    --slip-card-pad: 8px;
+    --slip-topbar-py: 6px;
+  }
+  /* この帯は表の器に下限を持たせない */
+  .entry-form__table-scroll { min-height: 0; contain: none; }
+  /* ↑ contain は外す: この帯は下限 0 で中身の高さに行を守らせている。contain: size を残すと上が高い時に表が 0px まで潰れた
+     （1280×720 実測・2026-10-10）。上の帯の「表が縮んで送る」はこの帯へ持ち込まない（従来どおり） */
+}
+/* 🔴 P0 A（2026-10-10）: 待認の三択の卡片（約 96px）を出している間だけ、明細表は内容の高さを譲って中でスクロールする。
+   普段の「読める行を潰さない」（上の min-height: min-content）は卡片の分だけ印刷釦を画面外へ押し出した
+   （1920×945・明細 7 行で 986px／画面 945px・実測）。決めれば卡片は消え、元の約束へ戻る。 */
+.entry-form--identity-pending .slip-section-items { min-height: 0; }
+.entry-form--identity-pending .entry-form__table-scroll { min-height: 148px; }
+@media (max-width: 767px) {
+  .entry-form__identity { gap: 12px; }
+  .entry-form__identity-actions { gap: 8px; flex-wrap: wrap; }
+  .entry-form__identity-actions button { min-height: var(--touch-min); }
+  .entry-form__weight { width: 100%; }
+  .entry-form__amounts { border-radius: 0 0 6px 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-workspace *, .entry-workspace *::before, .entry-workspace *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}
+
+.entry-form__customer-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.entry-form__actions .entry-form__save {
+  background: rgb(100 116 139 / .1);
+  border: 1px solid var(--entry-border);
+  color: var(--entry-ink);
+  box-shadow: none;
+}
+.entry-form__actions .entry-form__save:hover:not(:disabled) { background: rgb(100 116 139 / .18); }
+
+.entry-form__remarks .text-indigo-400 { color: var(--entry-muted); }
+
+/* Latin tabular numerals have a separate face from Japanese names, including the yen sign. */
+.entry-form__table input:not([data-col="0"]),
+.entry-form__table .slip-calc-field {
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+@media (min-width: 768px) and (max-width: 1359px) {
+  .entry-form__body { padding-inline: 10px; }
+}
+
+/* Approved scheme 2: one continuous worksheet, followed by a single confirmation area. */
+.entry-workspace {
+  --entry-canvas: #f3f4f5;
+  --entry-border: #cdd3da;
+  --entry-ink: #1d2935;
+  --entry-muted: #52606e;
+  --entry-focus: #235ac6;
+}
+.dark .entry-workspace {
+  --entry-canvas: #17212b;
+  --entry-border: #3b4855;
+  --entry-ink: #e6edf3;
+  --entry-muted: #b1bdc9;
+  --entry-focus: #82b3ff;
+}
+.entry-form { --slip-gap: 8px; --slip-note-gap: 3px; --slip-total-font: 32px; }
+.entry-form__body { gap: 8px; container: entry-body / inline-size; }
+.entry-form__customer { border-radius: 5px; padding: 6px 16px; container: entry-customer / inline-size; }
+.entry-form__identity { gap: 18px; }
+.entry-form__identity-actions, .entry-form__plate > label, .entry-form__handoff-label { min-height: 26px; margin-bottom: 3px; }
+.entry-form__identity-actions button { min-height: 26px; }
+.entry-form__items-heading { min-height: 38px; padding: 4px 12px; background: #fff; gap: 10px; }
+.dark .entry-form__items-heading { background: #202c38; }
+/* 大秤の行き先と来源の字（裁定 215）。outline と絶対配置なので表は 1px も動かない（裁定 111） */
+.entry-form__table input[data-scale-target] { outline: 3px solid #0071e3; outline-offset: -3px; box-shadow: 0 0 0 4px rgb(0 113 227 / .18); }
+/* 格の預填（裁定 238〔仮番〕）が出ている間は格の元の字（placeholder の 0.0・0）を隠す。打てば印が外れて元に戻る。光標は見せる */
+.entry-form__table input[data-scale-ghost] { color: transparent; caret-color: #0071e3; }
+.entry-form__table input[data-scale-ghost]::placeholder { color: transparent; }
+/* 来源の胶囊「秤」「複」（D 草稿 Gn96tUfX5TjsiT8LPHp64r）。数字の左端に付く・絶対配置で数字／kg／× は動かない。
+   right は ScaleEntryLayer が実際の字体で測って入れる（--scale-pill-right）。狭い格は 6px の点・それも入らなければ title だけ */
+.entry-form__table [data-scale-src]::before {
+  content: attr(data-scale-src); position: absolute; top: 50%; right: var(--scale-pill-right, 32px); transform: translateY(-50%);
+  z-index: 1; pointer-events: none; box-sizing: border-box;
+  height: 17px; min-width: 20px; padding: 0 4px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; line-height: 17px; text-align: center;
+  background: rgb(0 113 227 / .10); color: #0062c4;
+}
+.entry-form__table [data-scale-kind="copy"]::before,
+.entry-form__table [data-scale-kind="edited"]::before { background: rgb(110 110 115 / .12); color: #6e6e73; }
+.entry-form__table [data-scale-pill="dot"]::before {
+  content: ''; min-width: 0; width: 6px; height: 6px; padding: 0; background: #0071e3;
+}
+.entry-form__table [data-scale-pill="dot"][data-scale-kind="copy"]::before,
+.entry-form__table [data-scale-pill="dot"][data-scale-kind="edited"]::before { background: #8e8e93; }
+.entry-form__table [data-scale-pill="none"]::before { content: none; }
+.dark .entry-form__table [data-scale-src]::before { background: rgb(10 132 255 / .20); color: #64b0ff; }
+.dark .entry-form__table [data-scale-kind="copy"]::before,
+.dark .entry-form__table [data-scale-kind="edited"]::before { background: rgb(152 152 157 / .20); color: #aeaeb2; }
+.dark .entry-form__table [data-scale-pill="dot"]::before { background: #0a84ff; }
+.dark .entry-form__table [data-scale-pill="dot"][data-scale-kind="copy"]::before,
+.dark .entry-form__table [data-scale-pill="dot"][data-scale-kind="edited"]::before { background: #98989d; }
+.entry-form__items-heading > span:nth-child(2) { font-size: 12px; color: var(--entry-muted); }
+.entry-form__toolbar {
+  flex: 1; min-width: 0; padding: 0; gap: 10px;
+  border: 0; border-radius: 0; background: transparent;
+}
+.entry-form__toolbar > div:first-child { gap: 10px; }
+/* 🔴 1180 幅未満は見出しの行を詰める（大王 2026-11-08・英語 1100 幅で「+ Garbage」が 42px 切れていた実測）。
+   右の釦の組は 224＋122＋120＋100（ゴミの席は言語で変えない 100px 固定）＝566px＋間で、窓の幅に関係なく要る。
+   詰めるのは窓の幅だけで決まる余白: 件数の席 80→76・見出しの左右 12→8・見出しの間 10→6・帯の左右 16→8・帯の間 16→8・
+   釦の間 8→4（計 −56px）。状態では変えない（裁定 111）。
+   件数の席 76px は「12件入力済み」（12px）が収まる幅（64px では「1件入力済み」でも 4px 切れた）。
+   11-08 実測（ja/zh/en）: 1100 幅で「+ Garbage」切れ 0・伝票番号の席と釦の組の間に英語 19px／日中 34px 残る */
+@media (min-width: 768px) and (max-width: 1179.98px) {
+  .entry-form .entry-form__items-heading { padding-left: 8px; padding-right: 8px; column-gap: 6px; }
+  .entry-form .entry-form__row-count { width: 4.75rem; }
+  .entry-form .entry-form__toolbar { padding-left: 8px; padding-right: 8px; column-gap: 8px; }
+  .entry-form .entry-form__toolbar-actions { column-gap: 4px; }
+}
+.entry-form__toolbar > div:first-child > div:first-child { display: flex; align-items: baseline; gap: 7px; }
+.entry-form__toolbar > div:first-child > div:first-child > div:last-child { font-size: 15px; font-weight: 650; }
+.entry-form__toolbar > div:first-child > span { border-radius: 3px; padding: 3px 8px; font-size: 12px; }
+.entry-form__toolbar button { font-size: 12px; }
+/* 品目明細の帯を高く・字を大きく（大王 10-24 D 草稿 24j8BZnLy2A21gzReSSxi1 で認可・1920×1080 の実測が基準）。
+   帯 28→48px・一般の字 12→15px・「品目明細」と伝票番号 18px／800。代わりに 7 行の明細は 1 行 2px ほど低くなる。
+   1680px 未満は今のまま: 英語＋札が全部出た最悪の場合、1640 では 1 段に収まり 1600 では 2 段へ折れた（実測）。
+   折れると下の明細が押し下がる（裁定 111）ので、余裕を見て 1680 から効かせる
+   11-07 方案 A（大王問答卡・D 草稿 YJV4ZUANQkSnHW85GLiUaF）: 見出しは折り返さない固定の席に作り直した。初期行数・背景色・明暗は ☰ へ移し、
+   それらの寸法の規則（label・最後の組の 36×36）は消した —— 最後の組は今は ✂・行を追加の組なので、残すと釦を 36px に潰す */
+@media (min-width: 1680px) {
+  .entry-form__items-heading > .slip-section-title { font-size: 18px; font-weight: 800; }
+  .entry-form__items-heading > .slip-section-title > svg { width: 18px; height: 18px; }
+  .entry-form__items-heading > span:nth-child(2) { font-size: 15px; }
+  .entry-form__toolbar { min-height: 48px; }
+  .entry-form__toolbar button { font-size: 15px; }
+  .entry-form__toolbar > div:first-child > div:first-child > div:first-child { font-size: 15px; }
+  .entry-form__toolbar > div:first-child > div:first-child > div:last-child { font-size: 18px; font-weight: 800; }
+  .entry-form__toolbar [role='status'] > span { font-size: 15px; padding: 5px 15px; }
+  .entry-form__toolbar > div:first-child > button { font-size: 14px; padding: 5px 15px; }
+  .entry-form__toolbar [data-testid='force-print-slipno'] { font-size: 15.5px; padding: 3px 10px; }
+  .entry-form__toolbar > div:nth-child(2) > span { font-size: 15px; }
+  .entry-form__toolbar [data-testid='slip-add-item-row'] { height: 36px; padding: 0 18px; font-size: 16.5px !important; }
+}
+.entry-form__table input:not(:focus) { border-color: transparent; box-shadow: none; }
+.entry-form__table .slip-cell-box { border-color: transparent; border-radius: 2px; background: transparent; box-shadow: none; }
+.entry-form__table input:not(:disabled):not(:focus):hover { border-color: var(--entry-border); background-color: rgb(100 116 139 / .04); }
+.entry-form__table td + td { border-left: 1px solid rgb(100 116 139 / .12); }
+.entry-form__table td:nth-child(7), .entry-form__table td:nth-child(9) { background: rgb(100 116 139 / .04); }
+/* 🔴 金額と行末の「消す」は右へ釘付け（大王 2026-11-08 問答卡「金额钉在右边」・utils/slipPinnedColumns.ts）。
+   表が器より広い間（1366 幅で 24px・1100 幅で 153px 巻ける）も金額は右に見えたまま。
+   sticky の格は下を潜る格を隠すので<b>不透明の地</b>が要る。格そのものに色を塗ると行の色（hover・焦点・
+   未単価・選択…tr の側に 10 通り近くある）を全部写す羽目になるので、<b>tbody に不透明の地</b>を置く:
+   Chromium は表の各部の地を格ごとに描くので、sticky の格は「tbody の地＋その行の色」を連れて動く
+   （行の色は自動で付いてくる）。tbody の地は下に元から在った色と同じなので、見た目は変わらない。
+   影は巻き残しがある間だけ（data-pin-shadow・usePinShadow）。位置・影のどれも他を 1px も動かさない（裁定 111） */
+/* 地は明細カードの色を inherit で 3 段降ろす（器・表は元は透明＝見た目は同じ。☰ の背景色・暗色もそのまま付いてくる） */
+.entry-form__table-scroll, .entry-form__table, .entry-form__table tbody { background-color: inherit; }
+/* 🔴 ロック（印刷済＝.slip-paper）のカードの地は<b>半透明</b>（rgb(card-alt / .6)）。sticky の格は
+   tbody の地を連れて動かない（A 実測 #1460 二度目: tbody を不透明にしても 1100 幅で金額「99899900」と
+   「¥999 /kg」が重なった。編集中に重ならないのは入力欄が不透明の白だから）。なので<b>釘付けの格そのもの</b>に
+   不透明の地を塗る: 「カードの下の地（.entry-form__surface＝--entry-canvas）にカードの色を 60% 重ねた色」＝
+   紙の間の見た目と同じ色。紙の間は tr に色が無い（行の色を失わない）。金額の列の薄い灰（td:nth-child(9)）は
+   上に重ねて残す。器・表は紙の間は透明に戻す（半透明を 3 段重ねない＝前と同じ濃さ） */
+.slip-paper .entry-form__table-scroll, .slip-paper .entry-form__table { background-color: transparent; }
+.slip-paper .entry-form__table td[data-pin] { background-color: color-mix(in srgb, rgb(var(--card-alt)) 60%, var(--entry-canvas)); }
+.slip-paper .entry-form__table td[data-pin='amount'] { background-image: linear-gradient(rgb(100 116 139 / .04), rgb(100 116 139 / .04)); }
+.entry-form__table [data-pin] { position: sticky; z-index: 2; }
+/* 欄の ✕（CellClearButton・z-10）は格の外の重なりに出ると、巻き残しの間に釘付けの金額の左枠の上へ描かれる
+   （A 意見 #1460・1366 幅）。✕ の z を欄の中に閉じ込める（この枠の中は入力・単位・✕ だけで、浮き層は無い） */
+.entry-form__table td:not([data-pin]) .group\/cell { isolation: isolate; }
+/* 表頭の行の地は格へ降りてこない（実測: 単価の見出しが金額の見出しの下から透けた）ので th には直接塗る。表頭は状態で色が変わらない */
+.entry-form__table thead th[data-pin] { background-color: var(--entry-canvas); }
+.entry-form__table [data-pin='amount'] { right: var(--entry-pin-amount-right, 32px); }
+.entry-form__table [data-pin='clear'] { right: 0; }
+.entry-form__table-scroll[data-pin-shadow] [data-pin='amount'] { box-shadow: -6px 0 6px -4px rgb(15 23 42 / .18); }
+.dark .entry-form__table-scroll[data-pin-shadow] [data-pin='amount'] { box-shadow: -6px 0 6px -4px rgb(0 0 0 / .5); }
+.entry-form__table .slip-calc-field, .entry-form__table .slip-amount-field { background: transparent; border: 1px solid transparent; box-shadow: none; }
+/* A flat grid must still preserve the existing tare-exceeds-gross warning. */
+.entry-form__table .slip-cell-box.border-red-500\/40 { background: rgb(239 68 68 / .1); border-color: rgb(239 68 68 / .4); }
+.entry-form__table input:disabled { opacity: 1; }
+.entry-form__table-scroll { container-type: inline-size; container-name: entry-worksheet; }
+.entry-form__table input:not(:disabled):focus { background: var(--color-surface-card, #fff); }
+.dark .entry-form__table input:not(:disabled):focus { background: #283543; }
+.entry-form__settlement { border: 1px solid var(--entry-border); border-radius: 5px; background: #fff; container: entry-settlement / inline-size; }
+.dark .entry-form__settlement { background: #202c38; }
+.entry-form__preferences { border-bottom: 1px solid var(--entry-border); }
+.entry-form__remarks { padding: 7px 12px 4px; border-right: 0; }
+.entry-form__payment-options { min-width: 0; gap: 8px 16px; }
+.entry-form__payment-options > div { max-width: 100%; flex-wrap: wrap; }
+.entry-form__payment-options button { white-space: nowrap; }
+.entry-form__weight { width: 150px; padding: 7px 12px; border: 0; justify-content: flex-start; }
+.entry-form__weight > div:last-child { font-size: 20px; min-width: 0 !important; }
+.entry-form__checkout { display: flex; align-items: stretch; min-width: 0; }
+.entry-form__amount-wrap { flex: 0 0 43%; min-width: 490px; }
+.entry-form .entry-form__amounts {
+  width: 100%; height: 88px; min-height: 88px; padding: 10px 16px;
+  display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 1.35fr);
+  grid-template-rows: 1fr 1fr; column-gap: 12px; row-gap: 2px;
+  background: transparent; border-radius: 0; color: var(--entry-ink);
+}
+.entry-form__amounts > div:nth-child(1), .entry-form__amounts > div:nth-child(3) {
+  grid-column: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+}
+.entry-form__amounts > div:nth-child(1) { grid-row: 1; align-self: end; }
+.entry-form__amounts > div:nth-child(3) { grid-row: 2; align-self: start; }
+.entry-form__amounts > div:nth-child(5) { grid-column: 2; grid-row: 1 / -1; }
+.entry-form__amounts > .w-px { display: none; }
+.entry-form__amounts > div:only-child { grid-column: 1 / -1; grid-row: 1 / -1; display: block; align-self: center; }
+.entry-form__amounts .text-xl, .entry-form__amounts .drop-shadow-sm {
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.entry-form__amounts .text-white { color: var(--entry-ink); }
+.entry-form__amounts [class*="text-[10px]"] { color: var(--entry-muted); font-weight: 500; font-size: 12px; }
+.entry-form__amounts .text-xl { font-size: 18px; font-weight: 600; }
+.entry-form__amounts button:not(:disabled) { min-height: 22px; margin-block: -2px; border-bottom: 1px dotted currentColor; }
+.entry-form__amounts button:not(:disabled):hover,
+.entry-form__amounts button:focus-visible { color: var(--entry-focus); }
+/* 確定した販売伝票（disabled）の「税(10%)」に hover すると、暗い合計帯の頃の disabled:hover:text-orange-100/90（0,3,0）が
+   白い地の上で効いて字が消えていた（1.13:1）。押せない釦は hover で色を変えない（同形の CSS 掃除・10-10） */
+.entry-form__amounts button:disabled:hover { color: inherit; }
+.entry-form__amounts button:focus-visible { outline: 2px solid var(--entry-focus); outline-offset: 2px; }
+.entry-form__amounts > .w-px { background: var(--entry-border); }
+.entry-form__amounts .text-yellow-300, .entry-form__amounts .text-yellow-200 { color: #965a08; }
+.entry-form__amounts .text-red-300, .entry-form__amounts .text-red-200\/80 { color: #b91c1c; }
+.dark .entry-form__amounts .text-yellow-300, .dark .entry-form__amounts .text-yellow-200 { color: #f5cf79; }
+.dark .entry-form__amounts .text-red-300, .dark .entry-form__amounts .text-red-200\/80 { color: #fca5a5; }
+.entry-form__actions { flex: 1; min-width: 0; padding: 9px 14px; column-gap: 8px; row-gap: 5px; align-content: center; }
+.entry-form__actions button { min-height: 38px; font-size: 14px; box-shadow: none; border-radius: 4px; }
+/* 最高指示 111: 言うことが無い（空）ときも 1 行ぶんの席を取る。刷り直しの合図が出た瞬間に釦が下がらない */
+.entry-form__action-summary { flex: 0 0 100%; display: flex; justify-content: flex-end; gap: 8px; color: var(--entry-muted); font-size: 12px; line-height: 18px; min-height: 18px; }
+.entry-form__action-summary strong { font-weight: 500; color: var(--entry-ink); }
+.entry-form__execute > button:first-child { border-radius: 4px 0 0 4px; font-size: 15px; padding: 8px 14px; }
+.entry-form__execute > button:nth-child(2) { border-radius: 0 4px 4px 0; padding-inline: 10px; }
+.entry-form__actions .entry-form__save { padding: 8px 12px; }
+.entry-form__action-popover { max-height: min(430px, 70svh); overflow-y: auto; }
+.entry-form__action-popover button { min-height: 36px; }
+.entry-form__action-popover [role="switch"] { font-size: 14px; }
+.entry-form__actions button:focus-visible { outline: 2px solid var(--entry-focus); outline-offset: 3px; }
+/* The actual worksheet width matters: a wide monitor with a side navigation may still be narrow. */
+@container entry-worksheet (min-width: 1472px) {
+  .entry-form__table { --slip-input-h: 40px; --entry-cell-font-w: 18px; }
+  /* ⚠️ 表頭を定数に戻さないこと。14px 固定の版は、既に溢れている低い画面
+     （1480×650 実測 89px）をさらに押していた。上限は clamp 側が持っている。 */
+  .entry-form__dust-rate { width: 84px; }
+}
+/* ⚠️ しきい値は `utils/slipItemColumns.ts` の `FONT_STEPS` と<b>同じ値</b>にすること
+   （テストが index.css を読んで一致を強制する）。出どころは「表が
+   TABLE_MIN_WIDTH_PX × n まで広がれば全列が同時に足りる」= 1308×1.25 = 1635。
+   ⚠️ ここを下げると、その段で<b>金額以外の列</b>が静かに切れる。1520 にしていた版では
+   実データの総重量 `15536.0` が `15536.` になっていた。 */
+@container entry-worksheet (min-width: 1635px) {
+  .entry-form__table { --entry-cell-font-w: 20px; }
+}
+/* ⚠️ ここから下は<b>下向きの段</b>。しきい値は `utils/slipItemColumns.ts` の
+   `FONT_STEPS_DOWN` と同じ値にすること（テストが index.css を読んで一致を強制する）。
+
+   出どころ: 16px の列幅予算は容器 1308px 要る。1366px 幅（容器 1284 実測）では 24px 足りないが、
+   大王の「横スクロールは飲む、切り捨てるほうが困る」に従い<b>16px は据え置く</b>（許容 24px。
+   2026-11-08 に 12px から改めた: 品名の一覧釦 40×40＋4 を予算が 28 と数えていたのを正したため。
+   金額と行末の消去釦は右に留めてあるので横スクロール中も金額は見える）。
+   それより狭い所は、<b>横スクロールを出さずに収まる最大の字号</b>を選ぶ:
+   15px→容器 1264 / 14px→1217 / 13px→1171（固定部分を縮めない式・品名 316 で引き直し）。
+
+   これが無いと 1280×720 で容器 1202 に対し表が 1294 になり、<b>93px はみ出して金額列が切れる</b>
+   （2026-09-17 実測）。13px を下限にして、それ未満は横スクロールを受け入れる。
+   ⚠️ 狭いほうの段は<b>narrower を後に</b>書くこと（同特異度なので後勝ち）。 */
+@container entry-worksheet (max-width: 1283px) {
+  .entry-form__table { --entry-cell-font-w: 15px; }
+}
+@container entry-worksheet (max-width: 1263px) {
+  .entry-form__table { --entry-cell-font-w: 14px; }
+}
+@container entry-worksheet (max-width: 1216px) {
+  .entry-form__table { --entry-cell-font-w: 13px; }
+}
+@container entry-settlement (min-width: 1100px) {
+  .entry-form__remarks { display: grid; grid-template-columns: 220px minmax(0, 1fr); column-gap: 16px; align-items: start; }
+  .entry-form__remarks > div:first-child { gap: 10px; }
+  .entry-form__remarks > div:last-child { grid-column: 1 / -1; }
+  .entry-form__remarks > div:nth-child(2) { gap: 8px 16px; }
+  .entry-form__remarks > div:nth-child(2) > div { gap: 7px; }
+  .entry-form__remarks button { padding-inline: 9px; }
+  .entry-form__remarks button.min-w-\[100px\] { min-width: 90px; }
+}
+@media (min-width: 768px) and (min-height: 650px) {
+  .entry-form { --slip-cust-input-h: 48px; --slip-card-pad: 10px; --slip-sec-py: 5px; --slip-totals-py: 8px; }
+  .entry-form__customer { padding-block: 6px; }
+}
+@container entry-settlement (max-width: 1099px) {
+  /* Weight shares the remarks line, leaving the full second line for payment controls. */
+  .entry-form__preferences { display: grid; grid-template-columns: minmax(0, 1fr) var(--entry-weight-col, 180px); padding: 7px 12px 4px; gap: 6px 16px; }
+  .entry-form__remarks { display: contents; }
+  .entry-form__remarks > div:first-child { grid-column: 1; align-self: center; max-width: 480px; }
+  .entry-form__payment-options { grid-column: 1 / -1; }
+  .entry-form__remarks > div:last-child { grid-column: 1 / -1; }
+  .entry-form__weight { grid-column: 2; grid-row: 1; padding: 0; }
+}
+@container entry-settlement (max-width: 949px) {
+  .entry-form__checkout { flex-wrap: wrap; }
+  .entry-form__amount-wrap { flex: 1 1 100%; min-width: 0; }
+  .entry-form__actions { border-top: 1px solid var(--entry-border); }
+}
+@container entry-customer (max-width: 800px) {
+  .entry-form__identity { flex-wrap: wrap; }
+  .entry-form__name { flex-basis: 100%; }
+}
+@container entry-body (max-width: 800px) {
+  .entry-form__items-heading { flex-wrap: wrap; }
+  .entry-form__toolbar { flex-basis: 100%; }
+  .entry-form__toolbar > div:first-child { flex-wrap: wrap; }
+}
+@container entry-settlement (max-width: 540px) {
+  .entry-form__preferences { display: flex; flex-direction: column; }
+  .entry-form__remarks { display: flex; padding: 0; }
+  .entry-form__weight { width: 100%; padding-block: 5px; }
+  .entry-form .entry-form__amounts { height: auto; min-height: 126px; grid-template-columns: 1fr 1fr; }
+  .entry-form__amounts > div:nth-child(1), .entry-form__amounts > div:nth-child(3) { display: block; grid-row: 1; align-self: start; }
+  .entry-form__amounts > div:nth-child(3) { grid-column: 2; }
+  .entry-form__amounts > div:nth-child(5) { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 767px) {
+  .entry-form__customer { padding: 12px; }
+  .entry-form__identity { align-items: stretch; }
+  .entry-form__name-input { width: 100% !important; transition: none; }
+  .entry-form__identity-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; gap: 6px 8px; }
+  .entry-form__identity-actions > label { grid-column: 1 / -1; }
+  .entry-form__identity-actions > span { min-width: 0; }
+  .entry-form__identity-actions > button,
+  .entry-form__identity-actions > span > button { width: 100%; min-width: 0; margin-left: 0; white-space: normal; text-align: left; }
+  /* The current order must remain identifiable alongside six 44px actions. */
+  .entry-form__items-heading { flex-wrap: wrap; }
+  .entry-form__toolbar { flex-basis: 100%; }
+  .entry-form__toolbar > div:first-child { flex-wrap: wrap; }
+  .entry-form__identity-actions button, .entry-form__actions button { min-height: 44px; }
+  .entry-form__weight { width: 100%; }
+  .entry-form__action-summary { justify-content: flex-start; flex-wrap: wrap; }
+  .entry-form__actions { justify-content: flex-start; }
+  .entry-form .entry-form__amounts { height: auto; min-height: 126px; grid-template-columns: 1fr 1fr; }
+  .entry-form__amounts > div:nth-child(1), .entry-form__amounts > div:nth-child(3) { display: block; grid-row: 1; align-self: start; }
+  .entry-form__amounts > div:nth-child(3) { grid-column: 2; }
+  .entry-form__amounts > div:nth-child(5) { grid-column: 1 / -1; grid-row: 2; }
+  .entry-form__action-popover { right: 0; max-width: calc(100vw - 40px); }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   受付タブレット（V93 便 3）の画面転換
+   ------------------------------------------------------------------
+   大王 2026-09-15:「加一些像apple网站一样的画面转场，动效」。
+   Apple の面の出方は<b>派手な移動ではなく、短い上昇＋淡入</b>で、
+   減速の効いた曲線（cubic-bezier(0.32,0.72,0,1) —— iOS のシート）を使う。
+   要素を少しずつ<b>ずらして</b>出すと、視線が上から下へ自然に流れる。
+
+   🔴 客の前で動く画面なので 3 つだけ守る:
+     ① 600ms より長くしない —— 待たされていると感じる。
+        ⚠️ <b>段差込みの最後の要素で測る</b>（遅延 + 本体の長さ）。本体だけ見て
+        「520ms だから守っている」と読むと、5 段目は 280+520=800ms で規則を破っている
+        （2026-09-16 に実際に破っていた。刻みを 70→40ms・本体を 520→440ms にして
+         160+440=<b>600ms ちょうど</b>へ。⚠️ 一度「刻みだけ下げて 680ms」で直したつもりに
+         なっており、680>600 なのに「①に収まる」と注釈が言い切っていた ——
+         <b>自分の規則に対する誤った合格判定</b>のほうが、80ms の遅れより害が大きい）
+     🔴 <b>契約の「520ms」は 1 つの数ではない（2026-09-16 に書き分けた）</b>。
+        実装は目的ごとに 4 つ持っており、曲線は全て cubic-bezier(0.32,0.72,0,1) で共通:
+          ・面の入場 `.counter-face-in` <b>180ms・透明度だけ</b>（精修 v2 ⑨・2026-11-03。以前は 440ms＋16px）＋ 段差 40ms×4（最後の要素で 340ms）
+          ・下から出る面 `.counter-sheet-up` 420ms（移動距離が 100% なので入場より短く）
+          ・席を離れたときの覆い `.counter-veil-in` 320ms（淡入だけ）
+        <b>「契約は 520ms」と読んで面の入場を伸ばさないこと</b> —— 520 に戻すと段差込みで
+        160+520 = 680ms になり、上の ① を破る。数が 2 か所で食い違ったままだと、
+        次の人がどちらを正とするか判らない。
+     ② 横に飛ばさない —— 次に何処を見ればよいか判らなくなる
+     ③ 「動きを減らす」設定を尊重する（乗り物酔い・前庭障害の実害）
+   ══════════════════════════════════════════════════════════════ */
+
+/* 精修 v2 ⑨（大王 11-03）: 面の入場は<b>透明度だけ・180ms</b>（以前は 16px 下から 440ms）。位置を動かさないので
+   入れ替わりの途中に下の物が押されて見えることも無い。段差込みの最後でも 160+180 = 340ms で ① に収まる */
+@keyframes counterFaceIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes counterSheetUp {
+  from { opacity: 0; transform: translateY(100%); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* 180ms（精修 v2 ⑨）。160（5 段目の遅延）+ 180 = 340ms で上の ① に収まる。 */
+.counter-face-in {
+  animation: counterFaceIn 180ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+/* 見出し → 副文 → 主役 → 釦 の順に 40ms ずつ遅らせる。
+   ⚠️ 40 は 5 段でも 160+440 = <b>600ms</b> で上の ① に収まるための数（2026-09-16 に
+   70ms から下げた。70 だと 5 段目が 800ms かけて現れ、客がいちばん早く見つけたい釦が、
+   いちばん最後に、いちばん遅く出ていた）。
+   段差の意図（視線が上から下へ流れる）は 40ms でも十分に効く。 */
+.counter-stagger-1 { animation-delay:   0ms; }
+.counter-stagger-2 { animation-delay:  40ms; }
+.counter-stagger-3 { animation-delay:  80ms; }
+.counter-stagger-4 { animation-delay: 120ms; }
+/* 5 段目。いまの使い手は<b>端末登録の面の主釦</b>だけ（裁定 71-7 で「係員を呼ぶ」が
+   消えた後に残った唯一の 5 段目）。付け忘れると、その釦だけが最初から濃くそこに在る */
+.counter-stagger-5 { animation-delay: 160ms; }
+
+/* ══════════════ 明細を待っている間の骨格（裁定 71-10・2026-09-20） ══════════════
+   🔴 <b>輪は回さない</b>（大王「回る輪は素人くさい」）。表頭は本物、行だけ灰の帯にして
+   「ここに表が出る」を先に見せる —— 空の表を出すと客は「0 円で終わった」と読む。
+
+   帯は<b>光が右から左へ走る</b>。行ごとに 150ms 遅らせてあるので、客の目には
+   「係員が上から 1 行ずつ打っている」ように映る（大王 2026-09-20:
+   一隠一顕では足りない・客が待たされている気にならない形にしたい）。
+   ⚠️ 濃さの差は 2 段だけ（#e5e5e5 ⇄ 白 85%）。派手にすると 50cm 先の客には「点滅」に見える。 */
+@keyframes counterSkeletonSweep {
+  0%   { background-position: 180% 0; }
+  72%  { background-position: -80% 0; }
+  100% { background-position: -80% 0; }
+}
+/* 走査光とは別に、地の灰そのものがゆっくり息をする（大王「很淡很慢」） */
+@keyframes counterSkeletonBreath {
+  0%, 100% { background-color: #e5e5e5; }
+  50%      { background-color: #eeeeee; }
+}
+.counter-skeleton {
+  background-color: #e5e5e5;
+  background-image: linear-gradient(90deg,
+    rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0) 30%,
+    rgba(255, 255, 255, .85) 50%,
+    rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0) 100%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: counterSkeletonSweep 1.9s ease-in-out infinite,
+             counterSkeletonBreath 3.2s ease-in-out infinite;
+}
+/* ⚠️ 端末が「動きを減らす」設定なら止める。止めても<b>意味は失われない</b>
+   （帯が在ること自体が「まだ来ていない」を言っている） */
+@media (prefers-reduced-motion: reduce) {
+  .counter-skeleton { animation: none; }
+}
+
+.counter-sheet-up {
+  animation: counterSheetUp 420ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* 席を離れたときの覆い。<b>淡入だけ</b>（上へ動かさない）——
+   50〜60cm の距離で全面 768×1024 の白が一瞬で入ると閃光のように見える。 */
+@keyframes counterVeilIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.counter-veil-in {
+  animation: counterVeilIn 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* 🔴 画面から出さない殻（2026-09-16）。
+   横置き 1024×768 で「進む釦」が折り目の下へ落ちないよう、
+   面の高さを端末の<b>可視領域</b>に固定する。はみ出す分は主役（表・証件枠・署名欄）の
+   中だけをスクロールさせる —— 困った客ほど、下に隠れた釦は押せない。
+   svh = iOS の URL バー等を差し引いた実際に見える高さ。未対応の端末のために vh を先に置く。
+   ⚠️ `overscroll-behavior: none` —— これが無いと、箱の端まで来た指がゴムバンドで
+   版面ごと引っ張り、離すまでいちばん下の釦が画面の外に居る。
+   ⚠️ ソフトキーボードは svh を縮めない。キーボード中の高さは
+   `CounterTabletPage` の `useVisibleHeight()` がインライン style で上書きする。 */
+/* 🔴 `padding-bottom: env(safe-area-inset-bottom)`（2026-09-16）。
+   `index.html` は `viewport-fit=cover` を指定しており、`100svh` は安全領域を<b>含む</b>ので、
+   これが無いと柱のいちばん下 20px（横置き iPad の実測値）がホームインジケータの帯と重なる。
+   そこに座っているのは各面の<b>いちばん下の釦</b>（裁定 71-7 より前は 4 枚とも
+   「係員を呼ぶ」だった）—— そこがシステムのスワイプ領域に重なると、iPadOS が
+   最初の押下を吸って「押したのに何も起きない」がその釦にだけ起きる。柱の持ち分は 663→643 になるので、同じ便で署名 canvas を
+   490px（高さ 168）へ落として相殺してある。 */
+.counter-shell {
+  height: 100vh;
+  height: 100svh;
+  padding-bottom: env(safe-area-inset-bottom);
+  overscroll-behavior: none;
+  /* 掌が二度触れても頁を拡大しない（指でなぞる・つまむのは残る） */
+  touch-action: manipulation;
+}
+
+/* 🔴 受付端末では文字を選ばせない・長押しの選字メニューを出さない（大王 2026-10-10 動画）。
+   署名中に掌が右上の「English」を長押しし、選択の取っ手（淡い青）と選字メニュー（コピー・調べる…）が出た。
+   署名欄だけを止めても頁頭・同意文・釦は止まらないので、器の全体で止める。
+   ⚠️ 入力欄（電話・氏名の打ち直し）だけはカーソルと選択が要るので戻す。守衛 counterShellNoSelect.guard.test.ts */
+.counter-shell,
+.counter-shell * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.counter-shell input,
+.counter-shell textarea,
+.counter-shell [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* 主役の箱の下端 24px を白へ溶かす（2026-09-16）。明細 7 行のうち 2 行ぶんしか
+   見えていないのに「続きがある」合図が 1 つも無く、切れた行がちょうど
+   罫線の位置で終わって「ここで明細は終わり」と読めていた。
+   ⚠️ 見せ方であって出どころではない —— 件数は副文（`details.count`）が数で言う。
+   🔴 <b>掛けるかどうかは実寸で決める</b>（`shouldFadeBottom`・`FaceLayout` が測る）。
+   常時掛けていた頃は、①溢れていない便でも「続きがある」と言い ②スクロールし切っても
+   薄いまま（＝金額のいちばん大きい最終行が永久に半透明）だった。 */
+.counter-scroll-fade {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%);
+}
+
+/* 完了の面の ✓（G4）: 円を 0.55 秒で描き、✓ を 0.35 秒で引く（計 0.9 秒）。
+   「動きを減らす」では描き終わった姿（offset 0）だけ —— 下の reduce 節 */
+@keyframes counterDoneDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.counter-done-ring { stroke-dashoffset: 0; animation: counterDoneDraw 550ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+.counter-done-tick { stroke-dashoffset: 0; animation: counterDoneDraw 350ms cubic-bezier(0.32, 0.72, 0, 1) 550ms both; }
+
+/* 押した瞬間だけ少し沈む。Apple の釦と同じ「触れた手応え」。
+   精修 v2 ⑧（大王 11-03）: 全頁同じ一套 —— 0.1 秒・2% 縮む・色が一段深くなる（iPad に hover は無いので「押した一瞬」だけ）。
+   縮みと明るさだけで寸法は変えない（隣は 1px も動かない・裁定 111） */
+.counter-press {
+  touch-action: manipulation;
+  transition: transform 100ms cubic-bezier(0.32, 0.72, 0, 1),
+              filter 100ms cubic-bezier(0.32, 0.72, 0, 1),
+              box-shadow 100ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.counter-press:active:not(:disabled) { transform: scale(0.98); filter: brightness(0.92); }
+
+/* 受付平板の釦: 指で押した焦点の枠は出さない。キーボードの焦点（:focus-visible）は残す（Codex #891 P2）。
+   ⚠️ 実機の iPad はタップ後も focus-visible と見なして青枠を描いた —— 本命は焦点を外す blurAfterTap（utils/counterTapFocus.ts）。ここは補助 */
+.counter-shell button:focus:not(:focus-visible) { outline: none; }
+
+/* ══════════════════ 待たせている間の合図（2026-09-17・大王の指摘①）══════════════════
+   大王:「読み取り中…这几个字太白，而且没有正在处理等待的漂亮的动画效果」。
+
+   それまでの合図は `text-neutral-400` の 5 文字 1 つだけで、
+   ①白地でも映像の上でも読めない ②動いていないので「止まった」と「働いている」の
+   区別が付かない、の 2 つが同時に起きていた。客が最初にすることは<b>もう一度押す</b>で、
+   押せない釦（disabled）なので何も起きず、そこで手が止まる。
+
+   🔴 派手にしない（大王:「別做成花哨的、做成让人安心地知道机器在干活」）。
+   出すのは 2 つだけ:
+     ① 枠の中を上から下へ 1 本の光が通る —— <b>読み取り機そのものの動き</b>で、
+        説明が要らない。1 往復 1.6s（速いと焦らせる・遅いと止まって見える）
+     ② 字の横で輪が回る —— 光の帯は映像の上だと見えにくい端末があるので、
+        <b>字と同じ下敷きの上</b>にもう 1 つ置く（合図が 1 つだと機種で消える）
+   ⚠️ 「動きを減らす」設定では両方止める。字は太字のまま残るので合図は消えない。 */
+
+/* ══════════════════ 読み取り中の演出（大王 2026-10-17「就这个，交去做」・D 草稿 v2）══════════════════
+   2026-09-17 の「上から下へ 1 本の光」を、草稿 v2 の一式に置き換えた:
+     ② 読み取り中 —— 証件の窓の外を暗く・四隅の青が息をする・白青の光が上下に往復（片道 1.7s）、
+        光が一度通った所に淡い青の点（「もう見た」）。結果が返るまで続ける（1 秒でも 6 秒でも）
+     ③ 読めた —— 白く一閃（0.5s）・四隅が緑になって 6px 内へ・緑の丸に ✓ を描く
+   ⚠️ 進度（百分率・棒）は出さない（読み取りの口は進度を返さない）。読めなかった便は ✓ を出さず従来どおり。
+   ⚠️ 全部 `pointer-events-none` の上に載せる —— 枠はカメラを開き直す手勢の受け皿（既存の護り）。
+   ⚠️ 段の判断は `utils/counterScanFace.ts` の `scanFx`。ここは見せ方だけ。 */
+
+/* 証件の窓。外を暗くするのは影（窓の外へ 9999px）—— 枠が overflow:hidden なので枠の内側だけが暗くなる */
+.counter-scan-win {
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.38);
+  animation: counterScanDim 500ms ease-out;
+}
+@keyframes counterScanDim {
+  from { box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0); }
+}
+
+/* 四隅。読み取り中は青で息をし、読めたら緑で 6px 内へ寄る */
+.counter-scan-cn {
+  position: absolute;
+  width: 15%;
+  height: 20%;
+  border: 0 solid #2997ff;
+  filter: drop-shadow(0 0 8px rgba(41, 151, 255, 0.85));
+  transition: border-color 300ms, transform 450ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  animation: counterScanBreathe 1400ms ease-in-out infinite;
+}
+.counter-scan-cn--tl { left: -3px; top: -3px; border-width: 5px 0 0 5px; border-top-left-radius: 14px; }
+.counter-scan-cn--tr { right: -3px; top: -3px; border-width: 5px 5px 0 0; border-top-right-radius: 14px; }
+.counter-scan-cn--bl { left: -3px; bottom: -3px; border-width: 0 0 5px 5px; border-bottom-left-radius: 14px; }
+.counter-scan-cn--br { right: -3px; bottom: -3px; border-width: 0 5px 5px 0; border-bottom-right-radius: 14px; }
+@keyframes counterScanBreathe {
+  50% { filter: drop-shadow(0 0 16px rgba(41, 151, 255, 1)); }
+}
+.counter-scan-win[data-fx='READ_OK'] .counter-scan-cn {
+  border-color: #34c759;
+  filter: drop-shadow(0 0 10px rgba(52, 199, 89, 0.9));
+  animation: none;
+}
+.counter-scan-win[data-fx='READ_OK'] .counter-scan-cn--tl { transform: translate(6px, 6px); }
+.counter-scan-win[data-fx='READ_OK'] .counter-scan-cn--tr { transform: translate(-6px, 6px); }
+.counter-scan-win[data-fx='READ_OK'] .counter-scan-cn--bl { transform: translate(6px, -6px); }
+.counter-scan-win[data-fx='READ_OK'] .counter-scan-cn--br { transform: translate(-6px, -6px); }
+
+/* 光の帯。器（窓と同じ高さ）ごと 0 → 100% → 0 と動かすので、芯は常に器の上端に居ればよい。
+   ⚠️ 片道 1700ms・往復 3400ms。下の点の面（1700ms）と<b>同じ時間・同じ緩急</b>にしてある ——
+   片方だけ変えると、光の後ろに点が付いて来なくなる。 */
+.counter-scan-beam {
+  position: absolute;
+  inset: 0;
+  animation: counterScanBeam 3400ms ease-in-out infinite;
+}
+@keyframes counterScanBeam {
+  0%   { transform: translateY(0); }
+  50%  { transform: translateY(100%); }
+  100% { transform: translateY(0); }
+}
+.counter-scan-beam__core {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  top: -2px;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #bfe0ff 12%, #fff 50%, #bfe0ff 88%, transparent);
+  box-shadow: 0 0 10px 3px rgba(41, 151, 255, 0.95), 0 0 32px 10px rgba(41, 151, 255, 0.45);
+}
+/* 光の尾は進む向きの後ろ側。下りは上に、上りは下に（芯を軸に裏返す） */
+.counter-scan-beam__tail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 70px;
+  max-height: 40%;
+  background: linear-gradient(to top, rgba(41, 151, 255, 0.42), transparent);
+  transform-origin: bottom;
+  animation: counterScanTail 3400ms linear infinite;
+}
+@keyframes counterScanTail {
+  0%, 49.99% { transform: scaleY(1); }
+  50%, 100% { transform: scaleY(-1); }
+}
+
+/* 光が一度通った所に残る淡い青の点。最初の下りと同じ 1700ms で上から開き、あとは開いたまま */
+.counter-scan-dots {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background-image:
+    radial-gradient(rgba(140, 200, 255, 0.55) 1px, transparent 1.4px),
+    linear-gradient(rgba(41, 151, 255, 0.10), rgba(41, 151, 255, 0.18));
+  background-size: 12px 12px, 100% 100%;
+  clip-path: inset(0);
+  animation: counterScanDots 1700ms ease-in-out;
+}
+@keyframes counterScanDots {
+  from { clip-path: inset(0 0 100% 0); }
+  to   { clip-path: inset(0); }
+}
+
+/* 読めた札の下敷き。白い字と 4.4:1（草稿の #34c759 は 2.2:1 で字が溶ける）。字は 30px 太字＝大きい字の基準 3:1 を満たす */
+.counter-scan-ok-plate { background-color: #248a3d; }
+
+/* 撮った瞬間の白い一閃（読めた便だけ） */
+.counter-scan-flash {
+  background: #fff;
+  opacity: 0;
+  animation: counterScanFlash 500ms ease-out;
+}
+@keyframes counterScanFlash {
+  from { opacity: 0.75; }
+  to   { opacity: 0; }
+}
+
+/* 読めた印。丸が弾んで現れ、✓ を描く。
+   ⚠️ 丸は #2a9d47（白い ✓ と 3.5:1。草稿の #34c759 だと 2.2:1 で ✓ が溶ける）。四隅の緑は暗幕の上なので #34c759 のまま */
+.counter-scan-check {
+  animation: counterScanPop 450ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.counter-scan-check circle { fill: #2a9d47; }
+.counter-scan-check path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 60;
+  stroke-dashoffset: 0;
+  animation: counterScanDraw 400ms ease-out 200ms backwards;
+}
+@keyframes counterScanPop {
+  from { opacity: 0; transform: scale(0.6); }
+}
+@keyframes counterScanDraw {
+  from { stroke-dashoffset: 60; }
+}
+
+@keyframes counterSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* 字の横の輪。1 回転 900ms —— 秒針より少し速い程度で、急かさない */
+.counter-spin {
+  animation: counterSpin 900ms linear infinite;
+}
+
+/* 受付 iPad「お取引の内容」の明細の青い太枠（11-01 草稿 LfGLrJ 方案 D）。箱の内側に重ねる影なので場所を取らない（裁定 111）。
+   入った時と PC が送り直した時だけ内側へ 2 回光る（0.8s × 2 ≈ 1.6 秒）。その後は止まって枠だけ残る。
+   太さは 11-24 明細の見た目改善 G（大王）で 3→2px —— 枠が表より目立っていた */
+.counter-details-look {
+  box-shadow: inset 0 0 0 2px #0071e3;
+  animation: counterDetailsLook 800ms ease-in-out 2;
+}
+@keyframes counterDetailsLook {
+  0%, 100% { box-shadow: inset 0 0 0 2px #0071e3, inset 0 0 0 0 rgba(0, 113, 227, 0); }
+  50% { box-shadow: inset 0 0 0 2px #0071e3, inset 0 0 0 12px rgba(0, 113, 227, 0.3); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .counter-details-look,
+  .counter-face-in,
+  .counter-sheet-up,
+  .counter-veil-in,
+  .counter-scan-win,
+  .counter-scan-cn,
+  .counter-scan-beam,
+  .counter-scan-beam__tail,
+  .counter-scan-dots,
+  .counter-scan-flash,
+  .counter-scan-check,
+  .counter-scan-check path,
+  .counter-spin {
+    animation: none;
+  }
+  /* 動きを減らす設定では光は止まって窓の上端に居る。働いている合図は「読み取り中…」の字と見出しが持つ */
+  .counter-scan-cn { transition: none; }
+  .counter-press { transition: none; }
+  .counter-done-ring, .counter-done-tick { animation: none; }
+  .counter-press:active:not(:disabled) { transform: none; }
+}
+
+/* ─── 紙の書体は言語で動かさない（2026-09-17）─────────────────────────────
+   画面の書体は `<html lang>` で切り替わるが、<b>客が受け取る紙は日本語で固定</b>。
+   中文画面のまま印刷して簡体字形の伝票が出る、という事故を塞ぐ。
+   `utils/printPdf.ts`（伝票）は後端 iText7 の PDF なのでそもそも CSS を通らないが、
+   `utils/purchaseMatrixPrint.ts`（仕入記録）は<b>ブラウザ印刷</b>で body の書体を継ぐ。
+
+   ⚠️ ここは書体だけを扱う。上の伝票用 `@media print` が持つ visibility の段取りには
+   触れないので、この位置（最後尾）で問題ない。 */
+@media print {
+  html, body,
+  .print-area, .print-area *,
+  .purchase-matrix-print-root, .purchase-matrix-print-root * {
+    font-family: var(--font-ja) !important;
+  }
+}
+
+/* 商品選択の拖拽: 写しが「抬く」動き（macOS Dock の手本・2026-09-20）。
+   scale と影だけを動かす（位置は dnd-kit が指に付けて動かす）。 */
+.ps-drag-lift {
+  animation: ps-lift 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  will-change: transform, box-shadow;
+}
+@keyframes ps-lift {
+  from { transform: scale(1);    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+  to   { transform: scale(1.05); box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.04); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-drag-lift { animation: none; transform: none; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2); }
+}
+
+/* 「明細を送る」: 客が明細の頁で待っている（Q-20260926-21）。光の輪がゆっくり広がる（点滅はしない） */
+@keyframes counterPushRing {
+  0% { box-shadow: 0 0 0 0 rgba(0, 113, 227, 0.55); }
+  70% { box-shadow: 0 0 0 9px rgba(0, 113, 227, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 113, 227, 0); }
+}
+.counter-push-waiting { animation: counterPushRing 1.6s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .counter-push-waiting { animation: none; box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.45); }
+}
+
+/* 🔴 知らせ（sonner）を触屏の下の導航の上へ（Q-20260927-13・#411 査読 A）。
+   触屏では Layout がサイドバーを隠し、下に 64px の導航を固定で出す（TOUCH_NAV_ONLY と<b>同じ媒体条件</b>）。
+   知らせは PC 用に左下（サイドバーの右）へ置いたので、そのままだと導航に被る —— 導航＋安全域＋間の上へ上げ、
+   左はサイドバーが無いので 16px。sonner は --offset-* を style 属性に入れるので !important で上書きする。
+   判断は CSS だけ（JS の matchMedia は使わない・Layout.tsx の約束） */
+@media not ((min-width: 768px) and (pointer: fine)) {
+  [data-sonner-toaster] {
+    --offset-bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 12px) !important;
+    --mobile-offset-bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 12px) !important;
+    --offset-left: 16px !important;
+  }
+}
+
+.counter-profile-screen button:disabled { cursor: not-allowed; }
+
+/* ── 品名の「一覧を開く」釦（大王 2026-10-06 方案 A・草稿 8dqYzizWMjb98t8zvFusyD）──
+   20px の折れ線 chevron を 40×40 の角丸釦に。行高が 3/5/7 行どれでも釦は同じ大きさで縦中央（self-center）。
+   平時 #4b5563 → 悬停 #eff6ff/#0071e3 → 一覧が開いている間 #dbeafe/#0066cc＋180° 回転（180ms）。
+   「動きを減らす」設定では回さない。 */
+.entry-product-open {
+  flex: none;
+  align-self: center;
+  width: 40px;
+  height: 40px;
+  margin-right: 4px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #4b5563;
+  cursor: pointer;
+  transition: background-color .12s, color .12s, transform .08s;
+}
+.entry-product-open svg {
+  width: 20px;
+  height: 20px;
+  transition: transform .18s cubic-bezier(.2, .8, .2, 1);
+}
+.entry-product-open:hover:not(:disabled) { background: #eff6ff; color: #0071e3; }
+.entry-product-open:active:not(:disabled) { transform: scale(.94); }
+.entry-product-open[aria-expanded="true"] { background: #dbeafe; color: #0066cc; }
+.entry-product-open[aria-expanded="true"] svg { transform: rotate(180deg); }
+.entry-product-open:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; }
+.entry-product-open:disabled { cursor: not-allowed; color: #9ca3af; }
+.dark .entry-product-open { color: #d1d5db; }
+.dark .entry-product-open:hover:not(:disabled) { background: rgb(96 165 250 / .15); color: #93c5fd; }
+.dark .entry-product-open[aria-expanded="true"] { background: rgb(96 165 250 / .25); color: #bfdbfe; }
+.dark .entry-product-open:disabled { color: #6b7280; }
+@media (prefers-reduced-motion: reduce) {
+  .entry-product-open, .entry-product-open svg { transition: none; }
+}
+/* 矮い画面（高さ 900px 未満＝13〜15 寸ノート・1366×768・1280×720・iPad 横）では 32px に。
+   7 行・5 行のときの行の中身の高さは 36〜40px 前後しかなく、40px の釦だと行ごとに 5〜9px 伸びて
+   一屏からあふれる（A の指摘・実測 2026-10-06）。27 寸の柜台 PC（1920×945）は従来の 40px のまま。 */
+@media (max-height: 899px) {
+  .entry-product-open { width: 32px; height: 32px; margin-right: 2px; border-radius: 8px; }
+}
+
+/* ─── 商品選択: 品目を別の分類の見出しへ運んだときの見出し（D v6）
+   止めている間は点線＋下の 3px の線が 0.3 秒で伸びる。伸び切る（＝armed）と実線に変わる。 */
+.ps-hd-hv { outline: 2px dashed #0071e3; outline-offset: -2px; position: relative; }
+.ps-hd-hv::after {
+  content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: #0071e3;
+  animation: ps-hd-arm 0.3s linear forwards;
+}
+.ps-hd-armed { outline: 3px solid #0071e3; outline-offset: -3px; }
+@keyframes ps-hd-arm { to { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .ps-hd-hv::after { animation: none; width: 100%; } }
+.ps-flash { animation: ps-flash 1.4s ease-out; }
+@keyframes ps-flash { 0% { box-shadow: 0 0 0 4px #0071e3; } 100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); } }
+@media (prefers-reduced-motion: reduce) { .ps-flash { animation: none; } }
+
+/* 現金日結 ④ STEP 1「印紙代を取り出す」: 枠だけ脈打つ（文字は薄くしない・大王 2026-10-18 草稿 v2） */
+@keyframes cashStampPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0); }
+  50% { box-shadow: 0 0 0 5px rgba(217, 119, 6, 0.28); }
+}
+.cash-stamp-pulse { animation: cashStampPulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .cash-stamp-pulse { animation: none; } }
+
+/* ─── 原生の checkbox / radio を素のまま出さない（②b・大王 11-01「原生控件＝没用心」） ───
+ * 全画面の素の checkbox・radio を 1 か所で同じ見た目（唯一の青 #0071e3・角丸・押した印）にそろえる。
+ * :where() で詳細度 0 —— 呼び出し側の h-4 w-4 / mt-1 / .toggle-switch input（隠し）などは今までどおり勝つ。
+ * 寸法・位置は原生のときと同じ枠で描くだけで、隣を動かさない（裁定 111）。
+ */
+:where(input[type="checkbox"], input[type="radio"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border: 1.5px solid rgb(134 134 139);
+  border-radius: 4px;
+  background-color: #fff;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 80% 80%;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background-color 120ms, border-color 120ms, box-shadow 120ms;
+}
+:where(input[type="radio"]) { border-radius: 9999px; }
+:where(input[type="checkbox"], input[type="radio"]):hover:not(:disabled) { border-color: #0071e3; }
+:where(input[type="checkbox"], input[type="radio"]):focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; }
+:where(input[type="checkbox"]):checked {
+  border-color: #0071e3;
+  background-color: #0071e3;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+:where(input[type="checkbox"]):indeterminate {
+  border-color: #0071e3;
+  background-color: #0071e3;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+/* 圓点は background-image で描く（box-shadow で描くと開単頁の `.entry-form input:focus { box-shadow: none }` に消される・Codex #1671 指摘） */
+:where(input[type="radio"]):checked {
+  border-color: #0071e3;
+  background-color: #fff;
+  background-image: radial-gradient(circle, #0071e3 0 3.5px, transparent 4px);
+}
+:where(input[type="checkbox"], input[type="radio"]):disabled { cursor: not-allowed; opacity: .45; }
+.dark :where(input[type="checkbox"], input[type="radio"]) { border-color: rgb(152 152 157); background-color: rgb(44 44 46); }
+.dark :where(input[type="checkbox"]):checked,
+.dark :where(input[type="checkbox"]):indeterminate { border-color: #0a84ff; background-color: #0a84ff; }
+.dark :where(input[type="radio"]):checked { border-color: #0a84ff; background-image: radial-gradient(circle, #0a84ff 0 3.5px, transparent 4px); }

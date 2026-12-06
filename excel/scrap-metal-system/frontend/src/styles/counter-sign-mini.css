@@ -1,0 +1,97 @@
+/*
+ * 署名枠の上の小窓のお手本（D 草稿 AFxPsojMqiX3E3KrDQnMCB・大王 2026-10-27）。
+ * 🔴 枠の上に浮いた層（pointer-events: none）。署名の canvas には描かない（裁定 3）・頁の物を動かさない（裁定 111）。
+ * 一回 4.0 秒（SIGN_MINI_TOTAL_MS）: 現れる 0.25 秒（6.25%）→ 書く 3.1 → 止まる 0.25 → 消える 0.4 秒（90%〜）。
+ * 受付平板は浅色固定の頁なので色は直書き。
+ */
+.counter-sign-mini-anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* 置き場は画面の座標（left/top は signMiniPlace・body へ portal）。枠の親の overflow で切れないように */
+.counter-sign-mini {
+  position: fixed;
+  z-index: 30;
+  width: 330px;
+  height: 116px;
+  box-sizing: border-box;
+  border: 1px solid #e5e5ea;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  pointer-events: none;
+  animation: csmShow 4s linear 1 forwards;
+}
+
+/* 枠を指す小さな矢印 */
+.counter-sign-mini::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 14px;
+  height: 14px;
+  border-right: 1px solid #e5e5ea;
+  border-bottom: 1px solid #e5e5ea;
+  background: #ffffff;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.counter-sign-mini__label {
+  position: absolute;
+  left: 12px;
+  top: 6px;
+  color: #8e8e93;
+  font-size: 13px;
+}
+
+.counter-sign-mini__baseline {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 90px;
+  border-top: 1px dotted #d1d1d6;
+}
+
+.counter-sign-mini__ink {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+/* 指先・ペン先の位置に置く 0×0 の点。指は灰色の小さな丸、ペンは小さなペンの絵 */
+.counter-sign-mini__cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+.counter-sign-mini__cursor[data-kind="finger"]::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgb(142 142 147 / 60%);
+  border-radius: 50%;
+  background: rgb(142 142 147 / 35%);
+  box-sizing: border-box;
+}
+.counter-sign-mini__cursor svg {
+  position: absolute;
+  left: -2px;
+  top: -24px;
+}
+
+@keyframes csmShow { 0% { opacity: 0; } 6.25%, 90% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 動きを減らす設定: 書き終えた名前を出したまま、4 秒で親が外す */
+@media (prefers-reduced-motion: reduce) {
+  .counter-sign-mini { animation: none; }
+}

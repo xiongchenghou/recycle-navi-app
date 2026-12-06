@@ -1,0 +1,8 @@
+{
+  "buildCommand": "npm run build:field",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/field", "destination": "/field/index.html" },
+    { "source": "/field/((?!assets(?:/|$))[^.]*)", "destination": "/field/index.html" }
+  ]
+}

@@ -1,0 +1,327 @@
+package com.scrapmetalrecycling.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.itextpdf.kernel.pdf.PdfDocument;
+import com.itextpdf.kernel.pdf.PdfReader;
+import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor;
+import com.scrapmetalrecycling.dto.CurrentActor;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.SimpleDriverDataSource;
+import org.springframework.transaction.support.TransactionTemplate;
+import com.scrapmetalrecycling.support.SharedPostgresContainer;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import javax.imageio.ImageIO;
+import javax.sql.DataSource;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.text.Normalizer;
+import java.time.LocalDate;
+import java.util.Base64;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+/** 隔離 PostgreSQL・合成画像。外部 OCR だけを替え、実署名保存・紙の中身・再読書込みを見る。 */
+@Testcontainers(disabledWithoutDocker = true)
+@DisplayName("署名した証明書版を本人確認書まで保持する（実 DB）")
+class CounterSignedSourceIntegrationTest {
+    @Container static final PostgreSQLContainer<?> PG = SharedPostgresContainer.empty("postgres:15-alpine");
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static DataSource ds;
+    private static JdbcTemplate jdbc;
+    private static TransactionTemplate tx;
+    private UUID session, device;
+    private long customer, intake, slip;
+    private byte[] image;
+    private String sha, display;
+
+    @BeforeAll static void database() {
+        ds = new SimpleDriverDataSource(new org.postgresql.Driver(), PG.getJdbcUrl(), PG.getUsername(), PG.getPassword());
+        Flyway.configure().dataSource(ds).locations("classpath:db/migration").load().migrate();
+        jdbc = new JdbcTemplate(ds);
+        tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
+    }
+
+    @BeforeEach void fixture() throws Exception {
+        jdbc.execute("TRUNCATE counter_sessions,counter_devices,counter_signatures,customer_id_document_intake,slips,customers CASCADE");
+        device = UUID.randomUUID(); session = UUID.randomUUID();
+        image = png(20, 12); sha = IdDocumentOcrService.sha256Of(image);
+        customer = jdbc.queryForObject("INSERT INTO customers(name,address,plate_no,customer_kind) VALUES ('合成人物','合成住所','8888','INDIVIDUAL') RETURNING id", Long.class);
+        intake = jdbc.queryForObject("INSERT INTO customer_id_document_intake(side,doc_type,doc_no,expires_on,mime,byte_size,sha256,image_bytes,source,ocr_status,ocr_json,created_at) "
+                + "VALUES ('FRONT','運転免許証','TEST-DOC-ORIGINAL','2030-01-01','image/png',?,?,?,'COUNTER','DONE',?,CURRENT_TIMESTAMP) RETURNING id",
+                Long.class, image.length, sha, image, "{\"name\":\"合成人物\",\"address\":\"合成住所\",\"birthDate\":\"1980-04-01\"}");
+        jdbc.update("INSERT INTO counter_devices(id,device_name,kind,code_salt,code_hash,code_lookup,status,issued_at,issued_by) VALUES (?,'合成端末','PRIMARY',?,?,?,'ACTIVE',CURRENT_TIMESTAMP,'合成管理者')",
+                device, "s".repeat(32), "h".repeat(64), UUID.randomUUID().toString().replace("-", "") + "0".repeat(32));
+        ObjectNode d = JSON.createObjectNode().put("mode", "PURCHASE");
+        d.set("partySelection", JSON.createObjectNode().put("kind", "INDIVIDUAL"));
+        CounterTransactionProfileService.seed(jdbc, d, customer, "8888"); display = d.toString();
+        jdbc.update("INSERT INTO counter_sessions(id,device_id,operator_id,operator_name,pc_tab_key,plate_no,customer_id,intake_id,step,status,display_json,created_at,updated_at,expires_at) "
+                + "VALUES (?,?,1,'合成担当','tab','8888',?,?,'SIGNATURE','IN_PROGRESS',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP+interval '1 hour')",
+                session, device, customer, intake, display);
+        slip = jdbc.queryForObject("INSERT INTO slips(slip_no,transaction_date,customer_id,customer_name,plate_no,operator_name,total_net_weight,total_amount,tax_amount,slip_type,status,payment_method,created_at) "
+                + "VALUES (90641,CURRENT_TIMESTAMP,?,'取引CUSTOM名','8888','合成担当',10,1000,91,'PURCHASE','SAVED','CASH',CURRENT_TIMESTAMP) RETURNING id", Long.class, customer);
+    }
+
+    @Test @DisplayName("署名行へサービス端の証明書版を控える・client 偽造版を採用しない")
+    void signatureStoresServerSourceNotClientForgery() throws Exception {
+        ObjectNode forged = (ObjectNode) JSON.readTree(display);
+        forged.set("serverSignedSource", JSON.createObjectNode().put("doc_type", "CLIENT-FORGERY"));
+        forged.set("storedFrontAdoption",JSON.createObjectNode().put("samePerson",true).put("sourceDocumentId",999));
+        sign(forged.toString());
+        JsonNode saved = JSON.readTree(jdbc.queryForObject("SELECT display_json FROM counter_signatures WHERE session_id=?", String.class, session));
+        assertThat(saved.path("serverSignedSource").path("id").asLong()).isEqualTo(intake);
+        assertThat(saved.path("serverSignedSource").path("doc_type").asText()).isEqualTo("運転免許証");
+        assertThat(saved.path("serverSignedSource").path("imageDigest").asText()).isEqualTo(sha);
+        assertThat(saved.path("serverSignedSource").path("ocr").path("address").asText()).isEqualTo("合成住所");
+        assertThat(saved.has("storedFrontAdoption")).isFalse();
+        assertThat(saved.path("serverSignedSource").has("storedFrontAdoption")).isFalse();
+    }
+
+    @Test @DisplayName("同じ画像でも後日の OCR・種別・期限を原署名に混ぜない")
+    void confirmationUsesFrozenMetadataNotCurrentOcr() throws Exception {
+        sign(display); linkAndLedger();
+        jdbc.update("UPDATE customer_id_document_intake SET doc_type='在留カード',expires_on='2040-02-02',ocr_json='{\"address\":\"LATER-OCR\",\"notes\":\"永住者\"}' WHERE id=?", intake);
+        String paper = text(new HonninKakuninPdfService(jdbc).render(slip, "合成印刷者").pdf());
+        assertThat(paper).contains("運転免許証", "令和12年1月1日").doesNotContain("在留カード", "LATER-OCR", "令和22年2月2日", "取引CUSTOM名");
+    }
+
+    @Test @DisplayName("原画像が無い摘要不一致は不可核として明示し、現在画像を刷らない")
+    void changedMediaIsExplicitlyUnverifiable() {
+        sign(display); linkAndLedger();
+        jdbc.update("UPDATE customer_id_document_intake SET image_bytes=?,sha256=? WHERE id=?", new byte[]{1,2,3}, "1".repeat(64), intake);
+        assertThatThrownBy(() -> new HonninKakuninPdfService(jdbc).render(slip, "合成印刷者"))
+                .isInstanceOf(CustomerIdDocumentService.IdDocumentException.class)
+                .hasMessageContaining("署名");
+    }
+
+    @Test @DisplayName("旧無来源版の署名は明示互換のまま確認書を作れる")
+    void legacySignatureWithoutFrozenSourceIsStillPrintable() throws Exception {
+        sign(display); linkAndLedger();
+        jdbc.update("UPDATE counter_signatures SET display_json='{}' WHERE session_id=?", session);
+        jdbc.update("UPDATE counter_sessions SET display_json='{}' WHERE id=?", session);
+        assertThat(text(new HonninKakuninPdfService(jdbc).render(slip, "合成印刷者").pdf())).contains("運転免許証");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false,false", "true,false", "true,true"})
+    @DisplayName("新読・旧写し・旧無控えとも添付画像を本日 iPad 読取と偽らず、提示記録を変えない")
+    void attachedImageCaptionDoesNotInventScanDate(boolean reused, boolean legacy) throws Exception {
+        if (reused) {
+            // 既存の旧写し経路の実 intake。新採用 API の同人判断や出示を偽造しない。
+            jdbc.update("UPDATE customer_id_document_intake SET attached_customer_id=?,attached_at=CURRENT_TIMESTAMP-interval '2 days',attached_by_name=?,created_at=CURRENT_TIMESTAMP-interval '2 days' WHERE id=?",
+                    customer,CounterSessionService.REUSED_FRONT_MARK,intake);
+        }
+        sign(display); linkAndLedger();
+        if (legacy) {
+            jdbc.update("UPDATE counter_signatures SET display_json='{}' WHERE session_id=?",session);
+            jdbc.update("UPDATE counter_sessions SET display_json='{}' WHERE id=?",session);
+        }
+        var before=jdbc.queryForMap("SELECT id_doc_presented_on,antique_check_method,theft_law_check FROM slip_legal_ledger WHERE slip_id=?",slip);
+        var paper=new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者");
+        assertThat(paper.intakeId()).isEqualTo(intake);
+        assertThat(text(paper.pdf())).contains("運転免許証").doesNotContain("この取引に添付された証明書画像", "当たらない", "入力：")
+                .doesNotContain("この取引のとき iPad で読み取った画像");
+        assertThat(jdbc.queryForMap("SELECT id_doc_presented_on,antique_check_method,theft_law_check FROM slip_legal_ledger WHERE slip_id=?",slip))
+                .isEqualTo(before);
+    }
+
+    @Test @DisplayName("署名後でも有効 DONE の retry は NOOP、壊れた DONE の原地再読は拒む")
+    void signedRetryCannotOverwriteOriginalButValidDoneRemainsNoop() {
+        sign(display);
+        IdDocumentOcrService ocr = mock(IdDocumentOcrService.class);
+        CounterIntakeOcrViewService view = new CounterIntakeOcrViewService(jdbc, mock(CustomerIdDocumentAuditService.class), ocr);
+        CurrentActor actor = new CurrentActor(1L, "test", "合成担当", "OPERATOR", Set.of());
+        assertThat(tx.execute(s -> view.retry(intake, session, sha, actor)).ocrStatus()).isEqualTo("DONE");
+        verifyNoInteractions(ocr);
+        jdbc.update("UPDATE customer_id_document_intake SET ocr_json='{broken' WHERE id=?", intake);
+        assertThatThrownBy(() -> tx.execute(s -> view.retry(intake, session, sha, actor)))
+                .isInstanceOf(CustomerIdDocumentService.IdDocumentException.class);
+        assertThat(jdbc.queryForObject("SELECT ocr_status FROM customer_id_document_intake WHERE id=?", String.class, intake)).isEqualTo("DONE");
+        verify(ocr, never()).scheduleIntakeCopyAfterCommit(anyLong());
+    }
+
+    @Test @DisplayName("未署名の受付控えは実取引で DONE、会社マスタ種別を補完しない")
+    void unsignedReceiptOcrCommitsDoneWithoutFillingCustomerMasterType() {
+        jdbc.update("UPDATE customers SET id_document_type=NULL WHERE id=?", customer);
+        jdbc.update("UPDATE customer_id_document_intake SET attached_customer_id=?,attached_at=?,ocr_status='PENDING' WHERE id=?", customer, java.time.LocalDateTime.now(), intake);
+        IdDocumentOcrClient client = mock(IdDocumentOcrClient.class);
+        when(client.isConfigured()).thenReturn(true);
+        when(client.extractOriented(anyList(), anyString())).thenReturn(Optional.of(
+                new IdDocumentOcrClient.OcrFields("合成読取人物", "合成読取住所", "1980-04-01", "SYNTHETIC-DOC", "2030-01-01", "運転免許証", true, null)));
+        var reader = new IdDocumentOcrService(jdbc, client, Runnable::run, true, 1568, 20_000_000, false);
+        reader.scheduleIntakeCopyAfterCommit(intake);
+        verify(client).extractOriented(anyList(), anyString());
+        assertThat(jdbc.queryForObject("SELECT ocr_status FROM customer_id_document_intake WHERE id=?", String.class, intake)).isEqualTo("DONE");
+        assertThat(jdbc.queryForObject("SELECT id_name FROM customer_id_document_intake WHERE id=?", String.class, intake)).isEqualTo("合成読取人物");
+        assertThat(jdbc.queryForObject("SELECT id_document_type FROM customers WHERE id=?", String.class, customer)).isNull();
+        assertThat(reader.intakeInFlight(intake)).isFalse();
+    }
+
+    @Test @DisplayName("署名引用後の非同期 OCR 成功書込も拒む（元の metadata を保持）")
+    void asynchronousResultCannotChangeSignedIntake() {
+        sign(display);
+        jdbc.update("UPDATE customer_id_document_intake SET ocr_status='PENDING' WHERE id=?", intake);
+        IdDocumentOcrClient client = mock(IdDocumentOcrClient.class);
+        when(client.isConfigured()).thenReturn(true);
+        var fields = new IdDocumentOcrClient.OcrFields("別人", "別住所", "1990-01-01", "NEW", "2040-01-01", "在留カード", true, null, null, null, null);
+        when(client.extractOriented(anyList(), anyString())).thenReturn(Optional.of(fields));
+        when(client.extract(any(), anyString())).thenReturn(Optional.of(fields));
+        new IdDocumentOcrService(jdbc, client, Runnable::run, true, 1568, 20_000_000, false).run(IdDocumentOcrService.Target.INTAKE, intake);
+        assertThat(jdbc.queryForObject("SELECT doc_type FROM customer_id_document_intake WHERE id=?", String.class, intake)).isEqualTo("運転免許証");
+        assertThat(jdbc.queryForObject("SELECT ocr_status FROM customer_id_document_intake WHERE id=?", String.class, intake)).isEqualTo("PENDING");
+    }
+
+    @Test @DisplayName("無効 OCR の SKIPPED 書込も署名参照を変えない")
+    void disabledOcrCannotRewriteSignedStatus() {
+        sign(display);
+        new IdDocumentOcrService(jdbc, mock(IdDocumentOcrClient.class), Runnable::run, false, 1568, 20_000_000, false).run(IdDocumentOcrService.Target.INTAKE, intake);
+        assertThat(jdbc.queryForObject("SELECT ocr_status FROM customer_id_document_intake WHERE id=?", String.class, intake)).isEqualTo("DONE");
+    }
+
+    @Test @DisplayName("通常の再撮影は新 ID、旧受付の確認書と旧画像を変えない")
+    void rescanCreatesIndependentIntake() throws Exception {
+        sign(display); linkAndLedger();
+        long other = jdbc.queryForObject("INSERT INTO customer_id_document_intake(side,mime,byte_size,sha256,image_bytes,source,ocr_status,created_at) VALUES ('FRONT','image/png',?,?,?,'COUNTER','PENDING',CURRENT_TIMESTAMP) RETURNING id",
+                Long.class, image.length, sha, image);
+        assertThat(other).isNotEqualTo(intake);
+        assertThat(new HonninKakuninPdfService(jdbc).render(slip, "合成印刷者").intakeId()).isEqualTo(intake);
+        assertThat(jdbc.queryForObject("SELECT sha256 FROM customer_id_document_intake WHERE id=?", String.class, intake)).isEqualTo(sha);
+    }
+
+    @Test @DisplayName("続きの伝票も同じ実署名の控えを刷り、後日の種類を混ぜない")
+    void continuationUsesOriginalSignatureSource() throws Exception {
+        sign(display); linkAndLedger();
+        long child=jdbc.queryForObject("INSERT INTO slips(slip_no,transaction_date,customer_id,customer_name,plate_no,operator_name,total_net_weight,total_amount,tax_amount,slip_type,status,payment_method,created_at) "
+                + "VALUES (90642,CURRENT_TIMESTAMP,?,'合成人物','8888','合成担当',10,1000,91,'PURCHASE','SAVED','CASH',CURRENT_TIMESTAMP) RETURNING id",Long.class,customer);
+        tx.executeWithoutResult(s -> {
+            jdbc.update("INSERT INTO counter_session_slips(session_id,slip_id,seq,attached_at) VALUES (?,?,2,CURRENT_TIMESTAMP)",session,child);
+            new SlipLegalLedgerService(jdbc).upsertFor(child,SlipLegalLedgerService.Origin.WEB,"合成担当");
+        });
+        jdbc.update("UPDATE customer_id_document_intake SET doc_type='在留カード' WHERE id=?",intake);
+        HonninKakuninPdfService pdf=new HonninKakuninPdfService(jdbc);
+        assertThat(text(pdf.render(slip,"合成印刷者").pdf())).contains("運転免許証").doesNotContain("在留カード");
+        assertThat(text(pdf.render(child,"合成印刷者").pdf())).contains("運転免許証").doesNotContain("在留カード");
+    }
+
+    @Test @DisplayName("署名時の既存 server seed 控えも互換読取し、現在 metadata を使わない")
+    void existingServerSeedSourceIsExplicitCompatibility() throws Exception {
+        sign(display); linkAndLedger();
+        jdbc.update("UPDATE counter_signatures SET display_json='{}' WHERE session_id=?",session);
+        jdbc.update("UPDATE customer_id_document_intake SET doc_type='在留カード' WHERE id=?",intake);
+        assertThat(text(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf())).contains("運転免許証").doesNotContain("在留カード");
+    }
+
+    @Test @DisplayName("署名源の結合が壊れたら旧互換へ黙って退かない")
+    void invalidSignatureBindingDoesNotFallBack() throws Exception {
+        sign(display); linkAndLedger();
+        ObjectNode ink=(ObjectNode)JSON.readTree(jdbc.queryForObject("SELECT display_json FROM counter_signatures WHERE session_id=?",String.class,session));
+        ((ObjectNode)ink.path("serverSignedSource")).put("signatureId",UUID.randomUUID().toString());
+        jdbc.update("UPDATE counter_signatures SET display_json=? WHERE session_id=?",ink.toString(),session);
+        assertThatThrownBy(() -> new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者"))
+                .isInstanceOf(CustomerIdDocumentService.IdDocumentException.class);
+    }
+
+    @Test @DisplayName("受付の現在預かりが切替済でも署名源の旧 ID は凍結したまま")
+    void repointedSessionDoesNotUnprotectItsOriginalSource() throws Exception {
+        sign(display);
+        long other=jdbc.queryForObject("INSERT INTO customer_id_document_intake(side,mime,byte_size,sha256,image_bytes,source,ocr_status,created_at) VALUES ('FRONT','image/png',?,?,?,'COUNTER','PENDING',CURRENT_TIMESTAMP) RETURNING id",Long.class,image.length,sha,image);
+        jdbc.update("UPDATE counter_sessions SET intake_id=?,display_json='{}' WHERE id=?",other,session);
+        // Legacy import may pretty-print JSON. The reference search must not depend on its whitespace.
+        JsonNode saved=JSON.readTree(jdbc.queryForObject("SELECT display_json FROM counter_signatures WHERE session_id=?",String.class,session));
+        jdbc.update("UPDATE counter_signatures SET display_json=? WHERE session_id=?",JSON.writerWithDefaultPrettyPrinter().writeValueAsString(saved),session);
+        new IdDocumentOcrService(jdbc,mock(IdDocumentOcrClient.class),Runnable::run,false,1568,20_000_000,false).run(IdDocumentOcrService.Target.INTAKE,intake);
+        assertThat(jdbc.queryForObject("SELECT ocr_status FROM customer_id_document_intake WHERE id=?",String.class,intake)).isEqualTo("DONE");
+    }
+
+    @Test @DisplayName("维护向き修正も署名引用の合成 intake は対象外・回転させない")
+    void orientationRepairExcludesSignedOriginal() {
+        sign(display);
+        IdDocumentOrientationRepair repair=new IdDocumentOrientationRepair(ds,bytes -> 180);
+        assertThat(repair.inventory().inverted()).isEmpty();
+        assertThatThrownBy(() -> repair.apply(1)).isInstanceOf(IllegalStateException.class);
+        assertThat(jdbc.queryForObject("SELECT image_bytes FROM customer_id_document_intake WHERE id=?",byte[].class,intake)).containsExactly(image);
+    }
+
+    @ParameterizedTest @ValueSource(booleans={false,true})
+    @DisplayName("OCR 成功/失敗の通信中に署名が成立したら、同じ行錠で待って旧源を変えない")
+    void resultArrivingDuringSignatureCannotRaceTheReferenceCheck(boolean failure) throws Exception {
+        jdbc.update("UPDATE customer_id_document_intake SET ocr_status='PENDING' WHERE id=?",intake);
+        // Preserve the legacy unseeded/manual signing path: it can sign before an async OCR finishes.
+        jdbc.update("UPDATE counter_sessions SET display_json='{}' WHERE id=?",session);
+        CountDownLatch providerEntered=new CountDownLatch(1), providerRelease=new CountDownLatch(1);
+        CountDownLatch signatureWritten=new CountDownLatch(1), signatureCommit=new CountDownLatch(1);
+        IdDocumentOcrClient client=mock(IdDocumentOcrClient.class);
+        when(client.isConfigured()).thenReturn(true);
+        when(client.extractOriented(anyList(),anyString())).thenAnswer(invocation -> {
+            providerEntered.countDown();
+            if(!providerRelease.await(5,TimeUnit.SECONDS)) throw new IllegalStateException("test provider timeout");
+            return failure ? Optional.empty() : Optional.of(new IdDocumentOcrClient.OcrFields("別人","別住所","1990-01-01","NEW","2040-01-01","在留カード",true,null,null,null,null));
+        });
+        try(var threads=Executors.newFixedThreadPool(2)) {
+            var writer=threads.submit(() -> new IdDocumentOcrService(jdbc,client,Runnable::run,true,1568,20_000_000,false).run(IdDocumentOcrService.Target.INTAKE,intake));
+            assertThat(providerEntered.await(5,TimeUnit.SECONDS)).isTrue();
+            var signing=threads.submit(() -> tx.executeWithoutResult(s -> {
+                sign("{}"); signatureWritten.countDown();
+                try {if(!signatureCommit.await(5,TimeUnit.SECONDS)) throw new IllegalStateException("test signature timeout");}
+                catch(InterruptedException interrupted) {Thread.currentThread().interrupt();throw new IllegalStateException(interrupted);}
+            }));
+            try {
+                assertThat(signatureWritten.await(5,TimeUnit.SECONDS)).isTrue();
+                providerRelease.countDown();
+                assertThatThrownBy(() -> writer.get(300,TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            } finally {providerRelease.countDown();signatureCommit.countDown();}
+            signing.get(5,TimeUnit.SECONDS);writer.get(5,TimeUnit.SECONDS);
+        } finally {providerRelease.countDown();signatureCommit.countDown();}
+        assertThat(jdbc.queryForObject("SELECT doc_type FROM customer_id_document_intake WHERE id=?",String.class,intake)).isEqualTo("運転免許証");
+        assertThat(jdbc.queryForObject("SELECT ocr_status FROM customer_id_document_intake WHERE id=?",String.class,intake)).isEqualTo("PENDING");
+    }
+
+    private void sign(String clientDisplay) {
+        tx.executeWithoutResult(s -> new CounterSignatureService(jdbc).save(new CounterSignatureService.SaveCommand(
+                session, device, Base64.getEncoder().encodeToString(image), "[[1,2,3]]", 20, 12, 3, 1, 500, false, "TOUCH", 1000L, clientDisplay, null)));
+    }
+    private void linkAndLedger() {
+        tx.executeWithoutResult(s -> {
+            jdbc.update("UPDATE counter_sessions SET slip_id=?,status='COMPLETED',submitted_at=CURRENT_TIMESTAMP,signed_at=CURRENT_TIMESTAMP,collected_at=CURRENT_TIMESTAMP,submitted_json='{\"declared\":{}}' WHERE id=?", slip, session);
+            jdbc.update("INSERT INTO counter_session_slips(session_id,slip_id,seq,attached_at) VALUES (?,?,1,CURRENT_TIMESTAMP)", session, slip);
+            new CounterSignatureService(jdbc).attachToSlip(session, slip);
+            new SlipLegalLedgerService(jdbc).upsertFor(slip, SlipLegalLedgerService.Origin.WEB, "合成担当");
+        });
+    }
+    private static byte[] png(int w, int h) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB), "png", out);
+        return out.toByteArray();
+    }
+    private static String text(byte[] bytes) throws Exception {
+        try (PdfDocument doc = new PdfDocument(new PdfReader(new ByteArrayInputStream(bytes)))) {
+            StringBuilder out = new StringBuilder();
+            for (int i=1; i<=doc.getNumberOfPages(); i++) out.append(PdfTextExtractor.getTextFromPage(doc.getPage(i))).append('\n');
+            return Normalizer.normalize(out, Normalizer.Form.NFKC);
+        }
+    }
+}

@@ -1,0 +1,8 @@
+{
+  "date": "2026-11-23",
+  "area": "scale",
+  "visible": true,
+  "ja": "皮重を入れた後、同じ重さのままなら大秤の催促が止まり、灰色で「同じ計量」と出ます",
+  "zh": "皮重填好后秤上还是同一重量，大秤不再催按 F8，卡片变灰写「同一次称重」",
+  "en": "After the tare is entered, the same scale reading no longer prompts F8; the card turns grey"
+}

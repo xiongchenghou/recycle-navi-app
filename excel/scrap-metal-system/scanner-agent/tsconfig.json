@@ -1,0 +1,30 @@
+{
+  // ビルド用。dist/ を吐く。テストとフィクスチャは含めない（typecheck 側が見る）。
+  //
+  // package.json に "type": "module" を置いていないので module: node16 は CommonJS を出す。
+  // これは意図した選択で、理由は3つ:
+  //   1. scripts/*.ps1 の場所を __dirname から解決する（ESM の import.meta.url →
+  //      file:// URL は Windows のドライブレター・UNC パスで壊れやすい）
+  //   2. NSSM は AppDirectory 付きで node.exe dist\main.js を起動する。CJS は cwd と
+  //      スクリプトパスの関係に鈍感で、ESM より事故りにくい
+  //   3. 既存の CJS 経路を維持。PDF.js の ESM は伝票の描画時だけ dynamic import する
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "node16",
+    "moduleResolution": "node16",
+    "outDir": "dist",
+    "rootDir": "src",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "sourceMap": true,
+    "declaration": false,
+    "types": ["node"]
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/**/__fixtures__/**"]
+}

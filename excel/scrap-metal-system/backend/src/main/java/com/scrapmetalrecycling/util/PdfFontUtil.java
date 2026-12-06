@@ -1,0 +1,98 @@
+package com.scrapmetalrecycling.util;
+
+import com.itextpdf.kernel.font.PdfFont;
+import com.itextpdf.kernel.font.PdfFontFactory;
+import com.itextpdf.layout.element.Paragraph;
+import com.itextpdf.layout.element.Text;
+import lombok.extern.slf4j.Slf4j;
+
+import java.io.File;
+
+/**
+ * PDF用日本語フォントローダー（共有ユーティリティ）
+ *
+ * 優先順位:
+ *   1. クラスパス同梱の NotoSansCJKjp-Regular.otf
+ *   2. OS別のシステムフォント
+ *   3. iText font-asian の HeiseiMin-W3（最終フォールバック）
+ *
+ * PdfFont はドキュメント間で共有できないため、呼び出しごとに新規生成する。
+ */
+@Slf4j
+public final class PdfFontUtil {
+
+    private PdfFontUtil() {
+    }
+
+    public static PdfFont loadJapaneseFont() {
+        try {
+            byte[] fontBytes = PdfFontUtil.class.getResourceAsStream("/fonts/NotoSansCJKjp-Regular.otf")
+                    .readAllBytes();
+            return PdfFontFactory.createFont(fontBytes, "Identity-H");
+        } catch (Exception e) {
+            log.warn("Classpath font load failed: {}", e.getMessage());
+        }
+
+        String[] systemFontPaths = {
+            "/usr/share/fonts/google-noto-cjk/NotoSansCJKjp-Regular.otf",
+            "C:/Windows/Fonts/msyh.ttc,0",
+            "C:/Windows/Fonts/meiryo.ttc,0",
+        };
+        for (String path : systemFontPaths) {
+            String filePath = path.contains(",") ? path.substring(0, path.indexOf(",")) : path;
+            if (new File(filePath).exists()) {
+                try {
+                    return PdfFontFactory.createFont(path, "Identity-H");
+                } catch (Exception e) {
+                    log.debug("Font load failed: {} - {}", path, e.getMessage());
+                }
+            }
+        }
+
+        try {
+            return PdfFontFactory.createFont("HeiseiMin-W3", "UniJIS-UCS2-H");
+        } catch (Exception e) {
+            throw new RuntimeException("No font available for PDF generation", e);
+        }
+    }
+
+    /**
+     * 太字フォント。<b>読めなければ null を返す</b>（例外を投げない）。
+     *
+     * <p><b>なぜ足したか。</b> このリポジトリには長らく Regular しか無く、伝票では
+     * {@code setBold()} が5箇所で使われていた。iText の合成ボールドは実装上
+     * {@code setTextRenderingMode(FILL_STROKE)} ＋ {@code setLineWidth(fontSize/30)} で
+     * <b>細い字の輪郭を線でなぞって太らせる</b>もので、画数の多い漢字は内側の白が埋まってつぶれる。
+     * 大王「書体が高級でない」（2026-08-17）の実測された原因の一つ。</p>
+     *
+     * <p>⚠️ <b>Regular と非対称なのは意図的。</b> {@link #loadJapaneseFont()} は
+     * null を返せない（フォントが無ければ紙が出ない）ので3段フォールバック＋最後は例外。
+     * こちらは<b>「合成ボールドへ降格する」という劣化先が在る</b>ので classpath だけを見て、
+     * 駄目なら null を返す。OS フォントを探しても jar に同梱している以上ヒットする経路が無い。</p>
+     */
+    public static PdfFont loadJapaneseBoldFont() {
+        try {
+            byte[] fontBytes = PdfFontUtil.class.getResourceAsStream("/fonts/NotoSansCJKjp-Bold.otf")
+                    .readAllBytes();
+            return PdfFontFactory.createFont(fontBytes, "Identity-H");
+        } catch (Exception e) {
+            log.warn("太字フォントが読めないので合成ボールドへ落とす: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * 太字にする。実フォントが在ればそれを使い、無ければ従来どおり合成ボールド。
+     *
+     * <p>⚠️ <b>両方を掛けない。</b> 実フォントに {@code setBold()} を重ねると二重に太り、
+     * 直そうとした症状（にじみ・つぶれ）が悪化する。</p>
+     */
+    public static Paragraph emphasize(Paragraph p, PdfFont bold) {
+        return bold != null ? p.setFont(bold) : p.setBold();
+    }
+
+    /** {@link #emphasize(Paragraph, PdfFont)} の Text 版（行の中で値だけ太らせるとき） */
+    public static Text emphasize(Text t, PdfFont bold) {
+        return bold != null ? t.setFont(bold) : t.setBold();
+    }
+}

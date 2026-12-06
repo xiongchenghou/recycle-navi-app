@@ -1,0 +1,15 @@
+{
+  "fixture": "catalog-publication-v1.json",
+  "purpose": "Wire v1 compatibility evidence only; values are not production credentials or an approved production price publication.",
+  "rawBodyUtf8Bytes": 4123,
+  "rawBodySha256": "6bd8915689abb515a716a8e3637a92678eb9e2cc075301ebe634b201376ad27d",
+  "catalogChecksum": "sha256:05fdd3bb7309a7e7cf79479fd660c7840834f2f2c1141cd082ec8fa60278456b",
+  "headers": {
+    "x-jinwa-event-id": "11111111-1111-4111-8111-111111111111",
+    "x-jinwa-timestamp": "1788217200",
+    "x-jinwa-key-id": "web-order-primary",
+    "x-jinwa-signature": "v1=62b721ac2bfa6bfa59aff9cf48dc493d4d1c3a6a6ba13d0dbce7e5a979edfecb"
+  },
+  "testSecret": "test-internal-catalog-secret-at-least-32-characters",
+  "warning": "This is an intentionally public non-production test key. Never replace it with a real secret in Git."
+}

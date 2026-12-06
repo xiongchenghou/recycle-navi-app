@@ -1,0 +1,8 @@
+{
+  "date": "2026-11-19",
+  "area": "slip",
+  "visible": true,
+  "ja": "車牌詳細で「以前の登録」を 1 回押すと、地域・分類番号・かなが 3 つまとめて入ります",
+  "zh": "车牌详情里点一下「以前登记过」的那一组，地域、分类号、假名一次全部填好",
+  "en": "Plate details: tap a previous entry to fill region, class number and kana at once"
+}

@@ -1,0 +1,1008 @@
+/* Approved entry-only density; handlers, calculation and warning colours are unchanged. */
+.entry-form--compact {
+  --entry-type-solid: #147947; --entry-type-ink: #0c693c;
+  --entry-type-tint: #edf9f2; --entry-type-border: #9bccb1;
+}
+.entry-form--compact[data-entry-slip-type='SALE'] {
+  --entry-type-solid: #b6530a; --entry-type-ink: #97410a;
+  --entry-type-tint: #fff4e8; --entry-type-border: #e6b78b;
+}
+.dark .entry-form--compact { --entry-type-ink: #9de5b6; --entry-type-tint: #173927; --entry-type-border: #4f9369; }
+.dark .entry-form--compact[data-entry-slip-type='SALE'] { --entry-type-ink: #ffc98f; --entry-type-tint: #462d19; --entry-type-border: #a26b34; }
+.entry-form--compact .entry-form__body { border-inline-start: 3px solid var(--entry-type-solid); }
+.entry-form--compact .entry-form__type-context {
+  position: sticky; top: 0; z-index: 20; flex-shrink: 0;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px 16px;
+  min-height: 28px; padding: 3px 10px; border-bottom: 1px solid var(--entry-type-border);
+  background: var(--entry-type-tint); color: var(--entry-type-ink); font-size: 13px; line-height: 20px;
+}
+.entry-form--compact .entry-form__type-context strong { font-weight: 750; }
+.entry-form--compact .entry-form__type-context span { overflow-wrap: anywhere; }
+.entry-form--compact .entry-type-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding-inline: 10px; }
+.entry-form--compact [data-type-selected] { width: 16px; height: 16px; flex-shrink: 0; order: -1; }
+.entry-form--compact [data-payment-selected] { width: 13px; height: 13px; flex-shrink: 0; }
+.entry-form--compact .entry-form__customer {
+  --entry-card-py: 8px; --entry-card-px: 16px; --entry-card-after-top: 0px;
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: var(--entry-card-py) var(--entry-card-px);
+}
+.entry-form--compact .entry-form__financial-choice { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; }
+.entry-form--compact .entry-form__financial-choice .entry-form__customer-heading { position: static; width: auto; height: auto; flex-direction: row; align-items: center; justify-content: flex-start; margin: 0; gap: 10px; padding: 0; }
+.entry-form--compact .entry-form__financial-choice .entry-form__section-label { font-size: 13px; }
+.entry-form--compact .entry-type-switch button[data-slip-type='PURCHASE'][aria-pressed='true'] { background: #147947; border-color: #147947; color: #fff; }
+.entry-form--compact .entry-type-switch button[data-slip-type='SALE'][aria-pressed='true'] { background: #b6530a; border-color: #b6530a; color: #fff; }
+.entry-form--compact .entry-form__payment-choice { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.entry-form--compact .entry-form__payment-choice > span { color: var(--entry-muted); font-size: 13px; }
+.entry-form--compact .entry-form__payment-choice button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 38px; font-size: 14px; padding: 6px 12px; }
+.entry-form--compact .entry-form__payment-choice button[aria-pressed='true'] { color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35); }
+.entry-form--compact .entry-form__payment-choice button[aria-pressed='true'] { background: var(--entry-type-solid); }
+.entry-form--compact .entry-form__payment-choice button[data-payment-method='MONTHLY'][aria-pressed='true'] { background: #a65a08; }
+.entry-form--compact .entry-form__payment-choice button[data-payment-method='TRANSFER'][aria-pressed='true'] { background: #0f6471; }
+.entry-form--compact .entry-form__payment-choice button[data-payment-method='PAY_LATER'][aria-pressed='true'] { background: #7341b5; }
+.entry-form--compact[data-entry-slip-type='SALE'] .entry-form__payment-choice button[aria-pressed='true'] { background: var(--entry-type-solid); }
+/* 🔴 裁定表 2026-10-01「仕入は緑・販売は橙、選択中の現金は青」: 選択中の現金だけは取引区分の色（買取＝緑）に
+   染めず青にする。同じ緑だと「買取」と「現金」が見分けられない —— それがこの裁定の目的。
+   販売は全ロック（振込固定）なので現金が選択中になることは無いが、同じ規則を当てておく */
+.entry-form--compact .entry-form__payment-choice button[data-payment-method='CASH'][aria-pressed='true'] { background: #0071e3; }
+.entry-form--compact .entry-form__counter-strip { order: -1; margin: 0; }
+/* 🔴 最高指示 111: 重量計は「見出し＋値」を常に 1 行。値が 4〜5 桁へ伸びても折り返して底部条を 16px 押し上げない
+   （2026-10-24 D 実測: 8,632.5 kg で 32→60px・明細 7 行が各 2px 縮んだ）。列幅は「見出し（中文 4 字）＋ 99,000.0 kg」が
+   20px で入る 180px（実測 48+8+122）。それでも溢れる（英語の見出し・複数単位）ときは見出し→値の順に「…」で縮め、全文は title */
+.entry-form--compact { --entry-weight-col: 180px; }
+.entry-form--compact .entry-form__weight { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: min(var(--entry-weight-col), 100%); }
+.entry-form--compact .entry-form__weight > div:first-child { flex: 0 1000 auto; min-width: 2em; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entry-form--compact .entry-form__weight > div:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 単位が 2 つ以上（kg＋台・本）は字を 1 段下げて「98,999.9 kg · 999 本」まで列に収める（10-24 A 実測: 20px では 173px 要って件数が「…」に食われた）。
+   字号は単位の数だけで決め、桁数では変えない —— 打っている最中に字が跳ねない。単位が増えるのは行の品目を変えたときだけ。
+   単位名と「·」は text-sm（14px 固定）だと字を下げても縮まないので、この 2 つだけ数字の字号に比例させる（10-24 本物の頁で実測:
+   2 単位 15px で 144/148px・3 単位 11px で 144/148px。件数が 4 桁〈1,200 本〉の 2 単位だけは「…」になり title で全文） */
+.entry-form--compact .entry-form__weight > div:last-child[data-unit-count='2'] { font-size: 15px; }
+.entry-form--compact .entry-form__weight > div:last-child[data-unit-count='3'] { font-size: 11px; }
+.entry-form--compact .entry-form__weight > div:last-child:not([data-unit-count='1']) span span { font-size: 0.7em; margin-left: 0.15em; }
+.entry-form--compact .entry-form__weight > div:last-child:not([data-unit-count='1']) span[aria-hidden] { margin: 0 0.25em; }
+/* 上限超過の赤い一行は index.css の 20px を受け継いで 1400 幅で「上限超過（99t）」157/148px・英語 205/148px と切れていた（10-24 本物の頁で実測）。
+   14px で日中 110px・英語 144px に収まる。高さは 32px の値より低いので底部条は伸びない */
+.entry-form--compact .entry-form__weight > div:last-child[data-weight-overflow] { font-size: 14px; }
+.entry-form--compact .entry-form__checkout {
+  display: grid;
+  grid-template-columns: minmax(100px, .7fr) minmax(300px, 1.7fr) minmax(380px, 2fr);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.entry-form--compact .entry-form__execution-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 7px;
+  font-size: 13px;
+}
+.entry-form--compact .entry-form__execution-identity > span:last-child { margin-left: 0; }
+.entry-form--compact .entry-form__execution-identity > span[data-slip-type] { grid-row: 1 / span 2; }
+.entry-form--compact .entry-form__execution-identity > span:not([data-slip-type]) { grid-column: 2; }
+.entry-form--compact .entry-form__amount-wrap { min-width: 0; width: auto; }
+.entry-form--compact .entry-form__amounts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(112px, 1fr);
+  grid-template-rows: auto auto;
+  gap: 2px 12px;
+  width: 100%;
+  height: auto;
+  min-height: 62px;
+  padding: 0;
+}
+.entry-form--compact .entry-form__amounts > .entry-form__subtotal,
+.entry-form--compact .entry-form__amounts > .entry-form__tax {
+  grid-column: 2;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.entry-form--compact .entry-form__amounts > .entry-form__subtotal { grid-row: 1; align-self: end; }
+.entry-form--compact .entry-form__amounts > .entry-form__tax { grid-row: 2; align-self: start; }
+.entry-form--compact .entry-form__amounts > .entry-form__total {
+  grid-column: 1; grid-row: 1 / span 2; text-align: left; min-width: 0;
+}
+.entry-form--compact .entry-form__amounts .text-xl { font-size: 14px; font-weight: 500; }
+.entry-form--compact .entry-form__total > .text-white:not(.text-yellow-300):not(.text-yellow-200):not(.text-red-300):not(.line-through) {
+  color: #245bca;
+}
+.dark .entry-form--compact .entry-form__total > .text-white:not(.text-yellow-300):not(.text-yellow-200):not(.text-red-300):not(.line-through) {
+  color: #95bdff;
+}
+.entry-form--compact .entry-form__total > .font-extrabold {
+  font-size: clamp(23px, 2.1vw, 32px); letter-spacing: -.025em; filter: none;
+}
+.entry-form--compact .entry-form__actions { padding: 0; gap: 5px 8px; }
+.entry-form--compact .entry-form__action-summary { font-size: 12px; gap: 6px; overflow-wrap: anywhere; }
+.entry-form--compact .entry-form__actions button { min-height: 40px; }
+.entry-form--compact .entry-form__execute > button:first-child,
+.entry-form--compact .entry-form__execute > button:nth-child(2) { background: #245bca; }
+.entry-form--compact .entry-form__execute > button:hover { background: #194baf; }
+.entry-form--compact .entry-form__execute > button[aria-expanded='true'] { background: #194baf; }
+/* 🔴 実行釦（打印・記入出納帳）は明るい頁でも上の青。#1855 で黒 #111 にしたが大王 11-24「打印按钮怎么给我弄成黑色的了…原来蓝色的不挺好的吗」で青へ戻した。黒へ戻さない（守り: orderToolsCss.guard.test.ts） */
+.entry-form--compact .entry-form__execute > button:nth-child(2) { min-width: 40px; }
+.entry-form--compact .entry-form__execute > button:nth-child(2) > span { display: none; }
+.entry-form--compact .slip-type-badge[data-slip-type='PURCHASE'],
+.entry-shell .entry-tab .slip-type-badge[data-slip-type='PURCHASE'] {
+  color: #194d94; background: #e8f1ff; border-color: #86ace9;
+}
+.dark .entry-form--compact .slip-type-badge[data-slip-type='PURCHASE'],
+.dark .entry-shell .entry-tab .slip-type-badge[data-slip-type='PURCHASE'] {
+  color: #bfdbfe; background: #243d60; border-color: #6088c0;
+}
+.entry-form.entry-form--compact .entry-form__execution-identity > .slip-type-badge[data-slip-type] {
+  background: var(--entry-type-solid); border-color: var(--entry-type-solid); color: #fff;
+}
+/* Pay for the thin context strip with outer whitespace, not smaller input fields. */
+@media (min-width: 768px) {
+  .entry-form--compact .entry-form__body { padding-block: 2px; row-gap: 4px; }
+  .entry-form--compact .entry-form__type-context { min-height: 24px; padding-block: 1px; }
+}
+/* 🔴 左下の知らせ（toast）が「合計金額」を覆う件（大王 2026-10-07 の画面）。toast は左下の 372px
+   （= sonner の幅 356 + 余白 16）を占める。金額帯の左端が
+   それより右になるよう、左の列（顧客名）に下限を置く。幅が足りる時だけ（372+300+600+余白＝1100px 超。狭い時は従来の 3 列／下の 2 列版が受け持つ）。
+   サイドバーの幅も toast の位置も同じ分だけ動くので、左列の下限は固定でよい。
+   金額の計算・表示値には触れない（置き場所だけ） */
+@container entry-settlement (min-width: 1331px) {
+  .entry-form--compact .entry-form__checkout {
+    grid-template-columns: minmax(372px, .7fr) minmax(300px, 1.7fr) minmax(600px, 2fr);
+  }
+  /* 🔴 合計金額（含税）は<b>右</b>へ（大王 2026-10-07「金额还在左下方吗」）: [顧客名] [税抜・消費税] [合計金額＝右寄せ、右の釦群の左に寄り添う]。
+     帯の中の 2 列を入れ替えるだけ（高さ・行は変えない）。右の列は文字を右揃えにする */
+  .entry-form--compact .entry-form__amounts { grid-template-columns: max-content minmax(0, 1fr); }   /* 税抜・消費税は中身の幅（「うち消費税」を折り返さない＝高さを増やさない） */
+  .entry-form--compact .entry-form__amounts > .entry-form__subtotal,
+  .entry-form--compact .entry-form__amounts > .entry-form__tax { grid-column: 1; }
+  .entry-form--compact .entry-form__amounts > .entry-form__total { grid-column: 2; text-align: right; }
+}
+@container entry-settlement (max-width: 1000px) {
+  .entry-form--compact .entry-form__checkout { grid-template-columns: minmax(0, 1fr) minmax(300px, 2fr); }
+  .entry-form--compact .entry-form__actions { grid-column: 1 / -1; }
+}
+@media (max-width: 767px) {
+  .entry-form--compact .entry-form__customer { --entry-card-py: 12px; --entry-card-px: 12px; gap: 8px; }
+  .entry-form.entry-form--compact .entry-form__identity { flex-wrap: nowrap; }
+  .entry-form.entry-form--compact .entry-form__identity .entry-form__plate { width: 100%; min-width: 0; }
+  .entry-form.entry-form--compact .entry-form__identity .entry-form__name { position: relative; inset: auto; width: 100%; min-width: 0; flex: none; }
+  .entry-form--compact .entry-form__financial-choice { gap: 12px; }
+  .entry-form--compact .entry-form__financial-choice .entry-form__customer-heading { width: 100%; }
+  .entry-form--compact .entry-form__payment-choice { flex: 1 0 100%; gap: 6px; }
+  .entry-form--compact .entry-form__payment-choice > .slip-cell-box { display: flex; flex: 1 0 100%; width: 100%; }
+  .entry-form--compact .entry-form__payment-choice button { min-height: 48px; flex: 1; padding: 8px 6px; font-size: 15px; }
+  .entry-form--compact .entry-form__payment-choice input { min-height: 48px; max-width: 100%; }
+  .entry-form--compact .entry-form__checkout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 8px 12px; padding: 10px 12px; }
+  .entry-form--compact .entry-form__execution-identity { display: flex; flex-wrap: wrap; gap: 5px 7px; width: 100%; }
+  .entry-form--compact .entry-form__execution-identity strong { flex: 0 0 100%; }
+  .entry-form--compact .entry-form__execution-identity > span:not([data-slip-type]) { flex-shrink: 0; }
+  .entry-form--compact .entry-form__amounts { min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 3px; }
+  .entry-form--compact .entry-form__amounts > .entry-form__total { grid-column: 1; grid-row: 1; text-align: right; }
+  .entry-form--compact .entry-form__amounts > .entry-form__subtotal { grid-column: 1; grid-row: 2; }
+  .entry-form--compact .entry-form__amounts > .entry-form__tax { grid-column: 1; grid-row: 3; }
+  .entry-form--compact .entry-form__amounts .text-xl { font-size: 12px; }
+  .entry-form--compact .entry-form__amounts :is(.entry-form__subtotal, .entry-form__tax) > div:first-child { font-size: 11px; letter-spacing: 0; }
+  .entry-form--compact .entry-form__total > .font-extrabold { font-size: clamp(24px, 7vw, 30px); }
+  .entry-form--compact .entry-form__actions { display: grid; grid-column: 1 / -1; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px; }
+  .entry-form--compact .entry-form__action-summary { grid-column: 1 / -1; justify-content: flex-start; }
+  .entry-form--compact .entry-form__actions :is(.entry-form__save) { padding: 8px; min-height: 48px; font-size: 14px; }
+  .entry-form--compact .entry-form__save svg { display: none; }
+  .entry-form--compact .entry-form__execute { width: auto; min-width: 0; }
+  .entry-form--compact .entry-form__execute > button:first-child { min-height: 48px; padding: 8px; font-size: 14px; }
+  .entry-form--compact .entry-form__execute > button:nth-child(2) { min-width: 48px; padding: 8px; }
+  .entry-form--compact .entry-form__execute > button:nth-child(2) > span { display: none; }
+  .entry-form--compact .entry-form__actions > div:not(.entry-form__execute):not(.entry-form__action-summary) { grid-column: 1 / -1; }
+  .entry-form--compact .entry-form__remarks > div:first-child { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+  .entry-form__action-popover button { min-height: 48px; }
+}
+
+/* The view-only panel overlays the right side rather than changing worksheet width. */
+.entry-status-button {
+  display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 32px;
+  padding: 5px 9px; border: 1px solid #86ace9; border-radius: 5px;
+  background: #e8f1ff; color: #194d94; font-size: 12px; text-align: left;
+}
+.entry-status-button strong { flex-shrink: 0; font-weight: 650; }
+.entry-status-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entry-status-button[data-tone='paused'] { border-color: #c59852; background: #fff8e9; color: #80521a; }
+/* 暗色でも「終わった」は灰色。下の .dark .entry-status-button（同じ詳細度・後）に青へ戻されていた（同形の CSS 掃除・10-10） */
+.entry-status-button[data-tone='ended'], .dark .entry-status-button[data-tone='ended'] { border-color: rgb(var(--border-strong)); background: rgb(var(--card-alt)); color: rgb(var(--text-secondary)); }
+.entry-status-button:focus-visible { outline: 2px solid #245bca; outline-offset: 2px; }
+.dark .entry-status-button { border-color: #6088c0; background: #243d60; color: #bfdbfe; }
+.dark .entry-status-button[data-tone='paused'] { border-color: #bd9459; background: #3d321e; color: #f5cf79; }
+.entry-form--compact .entry-session-compact { padding: 5px 8px; gap: 6px; }
+.entry-status-overlay > [role='presentation'] { justify-content: flex-end; }
+.entry-status-overlay .system-modal {
+  width: min(440px, 100%); height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0;
+  border-left: 1px solid rgb(var(--border-strong)); display: flex; flex-direction: column;
+}
+.entry-status-overlay .system-modal__header { flex-shrink: 0; }
+.entry-status-details-body { padding: 16px; overflow-y: auto; overscroll-behavior: contain; min-height: 0; overflow-wrap: anywhere; }
+.entry-status-details-body [data-testid='counter-changes-card'] { margin-top: 0; }
+.entry-status-details-body [data-testid='counter-changes-card'] > div { flex-wrap: wrap; }
+.entry-status-details-body [data-testid='counter-changes-card'] table { flex-basis: 100%; table-layout: fixed; width: 100%; }
+.entry-status-details-body [data-testid='counter-changes-card'] th,
+.entry-status-details-body [data-testid='counter-changes-card'] td { overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .entry-status-button { min-height: 48px; font-size: 13px; }
+  .entry-status-button span { max-width: 140px; }
+  .entry-status-details-body [data-testid='counter-changes-ok'] { min-height: 48px; }
+  .entry-status-details-body [data-testid='counter-strip-signature-thumb'] { min-width: 48px; min-height: 48px; }
+}
+
+/* ── 第 10 版（大王 2026-10-05 採用）: PC の交易条 ──────────────────────────
+   取引区分・支払方法・現在の向きを客のカードの上に 1 本で。色は従来の令牌（買取＝緑／販売＝橙・
+   `--entry-type-*`）をそのまま使う。右端寄りの `[data-slot="whole-tax"]` は 1.4 の整単税別钮の置き場で、
+   買取（空）でも常に 183px 取る（買取／販売で右の胶囊の位置を同じにする・大王 2026-10-24）。最後に `[data-slot="order-tools"]`（道具の胶囊）。
+   手機（<768px）では描画されない（SlipForm が従来どおりカードの中へ置く）。 */
+.entry-form--compact .entry-form__trade-strip {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 22px; flex-shrink: 0;
+  min-height: 46px; padding: 5px 14px 5px 12px;
+  border: 1px solid var(--entry-type-border); border-left: 4px solid var(--entry-type-solid); border-radius: 7px;
+  background: var(--entry-type-tint);
+}
+.entry-form--compact .entry-form__trade-strip .entry-form__financial-choice { flex: 1 1 auto; min-width: 0; }
+.entry-form--compact .entry-form__trade-strip .entry-form__section-label { color: var(--entry-type-ink); }
+.entry-form--compact .entry-form__trade-slot:empty { display: none; }
+.entry-form--compact .entry-form__trade-slot { display: flex; align-items: center; gap: 10px; }
+/* 大王 2026-10-24 屏 A: 交易条は一行固定。整単の税別は販売だけだが、買取でも同じ幅を空けて置く
+   （右の道具の胶囊が買取／販売で横へずれない）。道具の段は entry-trade の幅で決める（order-tabs.css） */
+.entry-form--compact .entry-form__trade-host { container: entry-trade / inline-size; flex-shrink: 0; }
+.entry-form--compact .entry-form__trade-host .entry-form__trade-strip { flex-wrap: wrap; }
+/* 支払方法の釦は縮めない（大王 2026-10-25: 道具に押されて「現／金」と縦書きに潰れ、✓ の地だけが棕色の帯に見えた）。
+   足りないときは交易条ごと折り返す（釦の中は折り返さない） */
+.entry-form--compact .entry-form__trade-host .entry-form__financial-choice { min-width: max-content; }
+.entry-form--compact .entry-form__trade-host .entry-form__payment-choice { flex-wrap: nowrap; }
+.entry-form--compact .entry-form__trade-host .entry-form__payment-choice button { white-space: nowrap; flex-shrink: 0; }
+.entry-form--compact .entry-form__trade-slot[data-slot='whole-tax'] { display: flex; flex-shrink: 0; min-width: var(--entry-whole-tax-w, 183px); }
+.entry-form--compact .entry-form__order-tools { display: flex; flex-shrink: 0; margin-left: auto; }
+/* 清空（大王 2026-11-24 問答卡 甲）: 右寄せの組の先頭。後ろの伝票番号・☰ は左余白を持たない（右端から詰めて並ぶので、ロック中に釦が消えても右の物は動かない・111） */
+.entry-form--compact .entry-form__trade-clear { display: flex; flex-shrink: 0; align-items: center; margin-left: auto; }
+.entry-form--compact .entry-form__trade-clear ~ .entry-form__order-tools,
+.entry-form--compact .entry-form__trade-clear ~ .entry-form__trade-slipno { margin-left: 0; }
+/* OCR・外場の格は ☰ の一覧の中（大王 2026-11-07 問答卡・220 の「☰ の左」を覆す）。交易条に格の席は無い */
+/* 付款の問い（拿不准の客に 1 回だけ）は幅を取らず交易条の中で浮く。出た瞬間に格を押し出して 2 行にすると頁全体が下がる（裁定 111）。
+   690px = 問いの左端（付款の釦の右・最長は中文 619px）＋ ☰ の席 63px ＋余白。
+   ＋182px = 清空の席（大王 2026-11-24 甲・最長は日本語「この伝票をクリア」160px ＋間 22px）→ 872px。足さないと 1280 幅で問いが清空を中文 110px・日本語 138px 覆った（A2 指摘・実測） */
+/* display: block は下の display: contents を打ち消すためにある。contents のままだと箱が無く position: relative が効かず、問いが取引区分の上へ飛ぶ（2026-11-06 実測） */
+.entry-form--compact .entry-form__trade-host .payment-default-prompt-holder { display: block; position: relative; flex: 0 0 0; width: 0; height: 40px; align-self: center; }
+.entry-form--compact .entry-form__trade-host .payment-default-prompt {
+  position: absolute; top: 0; left: 0; z-index: 5; width: max-content; max-width: calc(100cqw - 872px); min-height: 40px; padding-block: 4px;
+}
+.payment-default-prompt-holder { display: contents; }
+/* 交易条の中では「現在：買取伝票 お客様から買い取る」は右端の説明になる（sticky の帯ではない） */
+.entry-form--compact .entry-form__trade-strip .entry-form__type-context {
+  position: static; margin-left: auto; min-height: 0; padding: 0; border: 0; background: transparent;
+  justify-content: flex-end; text-align: right;
+}
+@media (min-width: 768px) {
+  .entry-form--compact .entry-form__trade-strip .entry-form__type-context { min-height: 0; padding-block: 0; }
+}
+
+/* ── 第 10 版 L2a（2026-10-06）: 車両・客の組 ─────────────────────────────
+   見出し（01 車両情報／02 顧客情報）は PC の高さに余裕があるとき（≥1000px。1920×945 では描かず明細区の高さを基線どおりに保つ）だけ描く。縦の予算は
+   「交易条＋客カード」が main の「上下文帯＋客カード」(171px) を超えないこと（docs の附録 A）。 */
+/* 車号と車牌詳細は元々 identity（align-items:flex-end）の直接の子で下端揃え。組で包んでも同じにする */
+.entry-form--compact .entry-form__vehicle-group { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 24px; min-width: 0; }
+.entry-form--compact .entry-form__group-title {
+  display: none; flex: 0 0 100%; align-items: center; gap: 6px; margin: 0 0 2px;
+  color: var(--entry-muted); font-size: 11px; font-weight: 650; line-height: 14px;
+}
+.entry-form--compact .entry-form__group-title > span { color: var(--entry-type-ink); font-size: 10px; }
+/* 🔴 PC は幅を問わず grid の 2 列（大王 2026-11-24 問答卡 A 黄金比）: flex の折り返しは最大内容幅に見出し「01 車両情報」の字幅も足すので、
+   高い画面（≥1000px・見出しが出る）で組が約 111px 広がり、車牌詳細の右に空きが出ていた（1920 の右栏で実測）。
+   以前は容器 ≤1500 だけに効かせていたが、右栏の版は容器に右栏が入って 1500 を超え、効いていなかった */
+@media (min-width: 768px) {
+  .entry-form--compact .entry-form__vehicle-group { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: 16px; }
+  .entry-form--compact .entry-form__group-title { grid-column: 1 / -1; }
+}
+@media (min-width: 768px) and (min-height: 1000px) {
+  .entry-form--compact .entry-form__group-title { display: flex; }
+  .entry-form--compact .entry-form__name { border-inline-start: 1px solid var(--entry-border); padding-inline-start: 18px; }
+}
+@media (max-width: 767px) {
+  .entry-form--compact .entry-form__vehicle-group { flex-direction: column; flex-wrap: nowrap; gap: 8px; }
+}
+/* 外場から来たタブの線（FieldWorkBand）と同じ車番の黄帯は車両の組に入れず、表単カードの最上段に端から端まで通す
+   （SlipForm の data-field-top・大王 10-22 D 草稿 A）。カードの余白はここの変数だけで打ち消す —— 余白は画面幅・記入済みで変わり、
+   Tailwind の固定値で引くと線がカードの枠から 3px はみ出した（1920×945 実測）。10-19 の :has による組と顧客名の幅の差し替えは
+   帯が組の中にあった頃のもの —— 車号の行は普通の単と同じ規則だけで並ぶ */
+.entry-form__customer > [data-field-top] {
+  margin: calc(-1 * var(--entry-card-py, var(--slip-card-pad))) calc(-1 * var(--entry-card-px, 1.25rem)) var(--entry-card-after-top, var(--slip-card-pad));
+  border-top-left-radius: inherit; border-top-right-radius: inherit; overflow: hidden;
+}
+.entry-form__customer > [data-field-top]:empty { display: none; }
+
+/* 明細で選んだ行（Q-20261007-10 ①）: 行番号を押して選ぶ。見た目だけ —— 保存・計算には関係しない */
+.entry-form--compact tr[data-row-selected='true'] > td { background-color: #dbeafe; }
+.entry-form--compact tr[data-row-selected='true'] > td:first-child {
+  background-color: #bfdbfe; box-shadow: inset 4px 0 0 #0071e3; color: #0066cc; font-weight: 700;
+}
+.dark .entry-form--compact tr[data-row-selected='true'] > td { background-color: rgba(37, 99, 235, .28); }
+.dark .entry-form--compact tr[data-row-selected='true'] > td:first-child {
+  background-color: rgba(37, 99, 235, .5); color: #bfdbfe;
+}
+/* 行番号の span 自身に Tailwind の字色が付いているので、td の色は継承では届かない —— span を直接狙う（同形の CSS 掃除・10-10） */
+.entry-form--compact tr[data-row-selected='true'] > td:first-child .slip-row-number { color: #1d4ed8; font-weight: 700; }
+.dark .entry-form--compact tr[data-row-selected='true'] > td:first-child .slip-row-number { color: #bfdbfe; }
+.entry-form--compact .slip-row-selection-chip { background: #eff6ff; border-color: #93c5fd; color: #1e3a8a; }
+.dark .entry-form--compact .slip-row-selection-chip { background: rgba(37, 99, 235, .22); border-color: #0071e3; color: #dbeafe; }
+.entry-form--compact .slip-row-number { cursor: pointer; user-select: none; }
+/* 列内セル選択（Q-26）: 選んだセルの薄い青。行選択と同じ色味・入力は止めない */
+.entry-form--compact td[data-cell-selected='true'] { background-color: #dbeafe; outline: 2px solid #0071e3; outline-offset: -2px; }
+.dark .entry-form--compact td[data-cell-selected='true'] { background-color: rgba(37, 99, 235, .28); outline-color: #2997ff; }
+
+/* 「クリア」は車号の見出し行の右端（車号框の真上・固定位置）。大王 2026-10-08「清空按钮…车号输入框上边」（Q-20261008-09）。
+   見出し行の高さは今までと同じ 26px（行を増やさない）。 */
+.entry-form__plate-head { min-height: 26px; margin-bottom: 3px; }
+.entry-form__plate-head .entry-form__clear-btn { flex-shrink: 0; }
+/* ── 客人確認の区（D v4・Q-20261008-09 客户区重排）─────────────────────────────
+   🔴 PC（md 以上）で客カードの 3 区（車両／客／客人確認）の高さを固定し、状態が変わっても行を増やさない。
+   区の高さ = 見出し 26px + 3px + 入力欄の高さ（--slip-cust-input-h）。以前の「受付条が上に載る・操作釦が 3 段に積まれる」を、
+   状態文字框 1 つ＋主釦 1 つ＋「更多」へ畳んだ。手機（<768px）は従来どおり釦を縦に並べる。 */
+.entry-zone-more { display: contents; }
+.entry-zone-more__panel { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 8px; }
+@media (min-width: 768px) {
+  .entry-zone-more { display: block; position: relative; }
+  .entry-zone-more__btn {
+    align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 1px solid var(--entry-border);
+    border-radius: 6px; background: transparent; color: var(--entry-muted); font-size: 12px; font-weight: 500;
+  }
+  .entry-zone-more__btn:hover, .entry-zone-more[data-open='true'] .entry-zone-more__btn { color: inherit; border-color: rgb(var(--border-strong)); }
+  .entry-zone-more__panel {
+    display: none; position: absolute; right: 0; top: calc(100% + 4px); z-index: 40;
+    flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 8px;
+    min-width: 240px; max-width: min(420px, 90vw); padding: 10px;
+    border: 1px solid rgb(var(--border-strong)); border-radius: 10px;
+    background: rgb(var(--card-bg)); box-shadow: 0 8px 24px rgb(0 0 0 / .18);
+  }
+  .entry-zone-more[data-open='true'] .entry-zone-more__panel { display: flex; }
+
+  /* 客人確認の区（大王 2026-10-08 最終指示・D v10）: 見出しも状態の文字枠も無い。「交給 OCR」主釦（可変幅）＋「更多 ▾」（84px）の 1 行だけ。
+     幅 375px（11-24 大王 問答卡 A 黄金比 410→375・顧客名 : 確認区 ≈ 1.618 : 1。受付中の 3 釦は日中英とも 10px 以上の余白を実測）。旧: 幅 410px（10-26 大王 300→410・D 草稿 TaWicXxeBhcn7N2BUM1ecX: 受付中の 3 釦が日中英とも全字で入る幅。渡す前後で同じ値＝最高指示 111）。行の高さは入力欄に揃える（上に 26px の空き＝他の区の見出し行と基線を合わせるため）。 */
+  .entry-form .entry-zone-c {
+    display: grid; grid-template-columns: minmax(0, 1fr) 84px; grid-template-rows: 26px var(--slip-cust-input-h);
+    column-gap: 8px; row-gap: 3px; width: 375px; flex: none; align-self: flex-end;
+  }
+  .entry-zone-c__main { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+  .entry-zone-c__main > .counter-handoff { width: 100%; }
+  /* 「個人｜法人｜その他」（大王 2026-10-14）は上の 26px の空き行へ。区の高さは変えない */
+  .entry-form .entry-zone-c > .entry-zone-c__kind { grid-column: 1 / span 2; grid-row: 1; align-self: center; }
+  .entry-form .entry-zone-c > .entry-zone-more { grid-column: 2; grid-row: 2; }
+  .entry-form .entry-zone-c > .entry-zone-more[data-empty='true'] { visibility: hidden; }
+  .entry-form .entry-zone-c > .entry-zone-more[data-empty='true'] .entry-zone-more__panel { display: none; }
+  .entry-form .entry-zone-more__btn {
+    width: 84px; height: var(--slip-cust-input-h); justify-content: center; border-radius: 10px;
+    border: 1px solid rgb(var(--border-color)); background: rgb(var(--card-bg)); color: rgb(var(--text-primary)); font-size: 15px; font-weight: 600;
+  }
+
+  /* 車牌詳細の見出し行も固定（ご職業の選択欄が出る受付中だけ 1px 高くなって、客カード全体が 101→102 に伸びていた） */
+  .entry-form__plate-detail > label { height: 26px; min-height: 26px; margin-bottom: 3px; overflow: hidden; }
+  /* 🔴 車牌詳細の列は固定幅。中身で伸びると余りを貰う顧客名の枠が潰れ、車牌を入れただけで枠が動く（裁定 111）。
+     2026-11-04 実測 1280 幅: 空 192〜257px・台帳由来 294〜350px → 顧客名の枠 176〜293px。212px は地名 4 字＋✕ が入る幅。
+     2026-11-24 大王 問答卡 A 黄金比で 200px にしたが、地名 4 字（伊勢志摩）＋分類 3 桁＋かな で地名が「伊勢…」に切れた（本番）。
+     実測（text-lg 18px・左 14＋右 44 の余白・間 12×2）: 苹方は 208 で入る・ヒラギノは 208 で切れ 212 で入る → 雅黑などの余裕を足して 216px */
+  .entry-form--compact .entry-form__plate-detail { width: 216px; }
+  /* 🔴 車号の欄は「4 桁が必ず入る幅」を数字の字幅から出す（2026-11-24 本番: 150px 固定で 8888 の 4 桁目が切れた）。
+     値が入ると左に引き直し（🔍）・右に ✕ が 36px ずつ載るので、左右の余白は 40px ずつ（px-10）＋枠 2px。
+     4ch は数字 4 字（tabular-nums なので全数字が「0」と同じ幅）、0.16em は字間 .04em×4。2px は丸めの余裕。
+     px で決め打ちしないのは、字幅が書体（苹方 18px／ヒラギノ 22px／雅黑）と皮肤（v9 は 38px）で 1.3 倍違うため。
+     幅は書体だけで決まり、打った数字では変わらない（裁定 111）。実測: 苹方 161・ヒラギノ 178・v9 38px 181〜203、どれも 4 桁が入る */
+  .entry-form--compact .entry-form__plate input.entry-customer-plate { width: calc(4ch + 0.16em + 84px); }
+  /* 客の区: 入力欄の幅は客ごとに変えない（以前は長い名前で伸びて隣を押していた）。信息行は 1 行・溢れは省略 */
+  /* 🔴 信息行（顧客名の見出し・本人確認・発票・確認済の小札）の幅は入力欄と同じ式で縛る（--entry-name-w）。
+     行が列いっぱいだと 1920 幅で小札が入力欄の右端より約 540px 外へ出られた（D b29 実測・大王 10-10「不要超过客户名输入框的右边」）。
+     溢れるのは小札の文字だけ（省略）。見出し「顧客名」は shrink-0 のまま */
+  /* 上限 520px → 600px（大王 2026-11-24 問答卡 A 黄金比: 「株式会社岩田解体興業」が欠けていた・同日「经典版1920客户名太长了，也加个上限吧」）。
+     600 ≒ 車両の組 366 × 1.618。1920 右栏の実測 594px には掛からず、経典版の広い画面だけ 600 で止まる（余りは区の手前の空き）。
+     列は flex:1 で、列の幅は客によって変わらない（車号・車牌詳細・確認区が固定幅）ので 111 は保たれる */
+  .entry-form--compact { --entry-name-w: min(100%, 600px); }
+  .entry-form--compact .entry-form__name-input { width: var(--entry-name-w) !important; transition: none; }
+  /* 高さは 28px に固定（個人｜法人｜その他の高さ）。販売・印刷後は切替が無く 26px になり、列ごと 2px 上下した（111・2026-11-27 実測） */
+  .entry-form--compact .entry-form__identity-actions { flex-wrap: nowrap; width: var(--entry-name-w); max-width: var(--entry-name-w); min-width: 0; overflow: hidden; height: 28px; }
+  /* 個人｜法人｜その他が見出しの直後へ来た（大王 2026-10-27・D 草稿 FQuHo5zih33sREg6eHfPhN ①）。行の幅は上で入力欄に縛ってあるので、
+     その幅で詰めるかを決める（JS で測らない）。狭いとき: 見出し「顧客名」の字を外し（入力欄の placeholder が顧客名と言う）、本人確認を「証✓」へ */
+  .entry-form--compact .entry-form__identity-actions { container: slip-identity / inline-size; }
+}
+.badge-label__short { display: none; }
+/* 最長の組合せ（法人＋要確認＋申告 など）は、行の最後の札（発票・個人名義）だけが縮んで「…」——
+   折り返さない・高くしない・入力欄の右端を越えない（#1257 意見③・D 草稿 SzZqc7xpvArE3jeQod3Ruc・裁定 111）。全文は鼠标提示。
+   1280／1920 どちらの幅にも効くよう容器の外に置く。他の札は min-width: auto のままなので縮まない */
+.entry-form__identity-actions .slip-identity-tail { flex-shrink: 1; min-width: 0; overflow: hidden; }
+.entry-form__identity-actions .slip-identity-tail .badge-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 400px: 1280 幅の行（274px）で詰め、1920 幅（520px）では詰めない。柜台の Windows は字が広いので詰めた後も 10px 以上空ける（実測は PR に）。
+   詰め方は D 草稿 SzZqc7xpvArE3jeQod3Ruc（大王 2026-11-01 問答卡）: 個｜法｜他・札の絵と紫の人形を外す・証 要確認・インボイス 申告／なし・間 4px */
+@container slip-identity (max-width: 400px) {
+  .entry-form__identity-actions .slip-field-label { display: none; }
+  .entry-form__identity-actions .slip-icon-badge { display: none; }
+  .entry-form__identity-actions .badge-icon { display: none; }
+  .entry-form__identity-actions .badge-label__full { display: none; }
+  .entry-form__identity-actions .badge-label__short { display: inline; }
+  .entry-form__identity-actions .ml-1 { margin-left: 0; }
+  /* 札の間 6px → 4px。容器（この行）は自分の @container を引けないので gap は変えられない（A #1260 意見①）——
+     子の側で 2px 詰める。紫の人形と見出しを外した label は空の 0 幅で、後ろに gap 6px だけを残すので隠す（閲覧の行と同じ） */
+  .entry-form__identity-actions > label { display: none; }
+  .entry-form__identity-actions.entry-form__identity-actions > * + * { margin-inline-start: -2px; }
+  .entry-form__identity-actions.entry-form__identity-actions > label + * { margin-inline-start: 0; }
+  .entry-form__identity-actions .slip-kind-toggle button { padding-inline: 6px; }
+}
+
+/* 区の主釦（大王 2026-10-08 ④）: 暫停中の「接着上次」が主釦の場所に出る時は、渡す釦をその場で譲る。
+   受付が無い時の状態条（SELF）は区に字を出さない（③: 手を動かす状態だけ字を出す） */
+@media (min-width: 768px) {
+  .entry-form .entry-zone-c__main:has(.entry-zone-c__primary-btn, .entry-zone-c__trio) > :not(.entry-zone-c__primary):not(.entry-zone-c__primary-btn) { display: none; }
+  /* 受付中の主釦の位置の 3 つ（D 草稿 v6・2026-10-23）。主釦と同じ高さ・同じ幅の中で割る。
+     🔴 overflow を隠さない（取消の確認は下へはみ出す浮層）。枠の大きさは主釦 1 つのときと同じ（最高指示 111） */
+  .entry-form .entry-zone-c__trio { display: flex; gap: 4px; height: var(--slip-cust-input-h); width: 100%; }
+  .entry-form .entry-zone-c__trio-cell { position: relative; display: flex; flex: 0 0 auto; }
+  /* 10-25 大王「恶心之极」: 3 つとも「SVG の絵＋1 行の字」で横に並べる（縦積み・2 段目の小字をやめた） */
+  /* 10-26: 中断・取消は字の幅（最小 64px）、「iPad 画面」が残りを取る（以前の 1.45:1:1 の等分は 208px の枠で字を切っていた） */
+  .entry-form .entry-zone-c__trio-btn { flex: 0 0 auto; min-width: 64px; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 5px;
+    padding: 0 8px; border: 1.5px solid rgb(var(--border-color)); border-radius: 6px; background: rgb(var(--card-bg)); color: rgb(var(--text-primary));
+    font-size: 15px; font-weight: 700; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+  .entry-form .entry-zone-c__trio-btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .entry-form .entry-zone-c__trio-icon { flex-shrink: 0; }
+  .entry-form .entry-zone-c__trio-btn--main { flex: 1 1 0; min-width: 0; background: var(--color-accent, #0071e3); border-color: var(--color-accent, #0071e3); color: #fff; }
+  .entry-form .entry-zone-c__trio-btn--cancel { color: #c62828; border-color: #c62828; }
+  .entry-form .entry-zone-c__trio-btn--cancel.is-on { background: #c62828; color: #fff; }
+  .entry-form .entry-zone-c__trio-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .entry-form .entry-zone-c__primary-btn { height: var(--slip-cust-input-h); width: 100%; border-radius: 6px; font-weight: 600; background: var(--color-accent, #0071e3); color: #fff; }
+  .entry-form .entry-zone-c__primary-btn--collect { background: #1e7a35; }
+  .entry-form .entry-zone-c__primary-btn--attention { background: #9c4600; }
+  .entry-form .entry-zone-c__primary-btn--busy { background: rgb(var(--card-alt)); color: rgb(var(--text-tertiary)); border: 1px solid rgb(var(--border-color)); cursor: not-allowed; }
+  .entry-form .entry-zone-c__primary-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* ── 「更多 ▾」の菜单（D v10・大王 2026-10-08）──────────────────────────────────────
+   幅 292・角 14・内側 6・項の高さ 48・左に 20px 图标・文字 15px。悬停 #f5f5f7／按下 #ebebed／焦点 inset 2px #0071e3。
+   危険項（取消して破棄・強制結束）は赤字＋悬停 #fff1f0、その場で「确定／返回」に変わる。裸の下線リンクは出さない（全部同じ「項」）。
+   受付の操作釦は CounterSessionStrip が portal でここへ描くので、<b>釦そのものの見た目をここで上書き</b>する。 */
+@media (min-width: 768px) {
+  .entry-form .entry-zone-more__panel {
+    width: 292px; min-width: 0; max-width: 292px; padding: 6px; gap: 0; border-radius: 14px; top: calc(100% + 6px);
+    border: 1px solid rgb(var(--border-color)); background: rgb(var(--card-bg));
+    box-shadow: 0 12px 32px rgb(0 0 0 / .18), 0 2px 6px rgb(0 0 0 / .08); outline: none;
+  }
+  .entry-form .entry-zone-more__panel [data-testid='counter-actions-host'],
+  .entry-form .entry-zone-more__panel [data-testid='counter-strip-actions'] {
+    display: flex; flex-direction: column; align-items: stretch; gap: 0; align-self: stretch; width: 100%;
+  }
+  .entry-form .entry-zone-more__panel button {
+    --zm-icon: none;
+    display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 48px; height: auto;
+    padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: rgb(var(--text-primary));
+    font-size: 15px; font-weight: 400; line-height: 1.3; text-align: left; text-decoration: none; cursor: pointer;
+  }
+  .entry-form .entry-zone-more__panel button::before {
+    content: ''; flex: none; width: 20px; height: 20px; background: currentColor;
+    -webkit-mask: var(--zm-icon) center / contain no-repeat; mask: var(--zm-icon) center / contain no-repeat;
+  }
+  .entry-form .entry-zone-more__panel button:hover:not(:disabled) { background: rgb(var(--hover-bg)); }
+  .entry-form .entry-zone-more__panel button:active:not(:disabled) { background: rgb(var(--border-color)); }
+  .entry-form .entry-zone-more__panel button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px #0071e3; }
+  .entry-form .entry-zone-more__panel button:disabled { opacity: .42; cursor: not-allowed; }
+  /* 危険項 */
+  .entry-form .entry-zone-more__panel button[data-testid='counter-strip-cancel'],
+  .entry-form .entry-zone-more__panel button[data-testid='zone-force-restart'],
+  .entry-form .entry-zone-more__panel button[data-testid='zone-void-transaction'] { color: #d70015; }
+  .dark .entry-form .entry-zone-more__panel button[data-testid='counter-strip-cancel'],
+  .dark .entry-form .entry-zone-more__panel button[data-testid='zone-force-restart'],
+  .dark .entry-form .entry-zone-more__panel button[data-testid='zone-void-transaction'] { color: #ff453a; }
+  .entry-form .entry-zone-more__panel button[data-testid='counter-strip-cancel']:hover:not(:disabled),
+  .entry-form .entry-zone-more__panel button[data-testid='zone-force-restart']:hover:not(:disabled),
+  .entry-form .entry-zone-more__panel button[data-testid='zone-void-transaction']:hover:not(:disabled) { background: #fff1f0; }
+  .dark .entry-form .entry-zone-more__panel button[data-testid='counter-strip-cancel']:hover:not(:disabled),
+  .dark .entry-form .entry-zone-more__panel button[data-testid='zone-force-restart']:hover:not(:disabled),
+  .dark .entry-form .entry-zone-more__panel button[data-testid='zone-void-transaction']:hover:not(:disabled) { background: #3a1614; }
+  .entry-form .entry-zone-more__panel > :is([data-testid='counter-actions-host'], button[data-testid='zone-force-restart']) ~ button[data-testid='zone-force-restart'] { margin-top: 6px; border-top: 1px solid rgb(var(--border-color)); border-radius: 0 0 9px 9px; }
+  .entry-form .entry-zone-more__panel > :not(:empty) ~ button[data-testid='zone-void-transaction'] { margin-top: 6px; border-top: 1px solid rgb(var(--border-color)); border-radius: 0 0 9px 9px; }
+  /* 取消の確認は<b>その場</b>で「确定／返回」に変わる（元の釦は隠す。浮層にしない） */
+  .entry-form .entry-zone-more__panel span:has(> [data-testid='counter-strip-cancel-confirm']) > button[data-testid='counter-strip-cancel'] { display: none; }
+  .entry-form .entry-zone-more__panel [data-testid='counter-strip-cancel-confirm'] {
+    position: static; display: flex; flex-wrap: wrap; width: auto; max-width: none; margin: 0; padding: 10px 12px; gap: 8px;
+    border: 0; border-radius: 9px; background: #fff1f0; box-shadow: none;
+  }
+  .dark .entry-form .entry-zone-more__panel [data-testid='counter-strip-cancel-confirm'] { background: #3a1614; }
+  .entry-form .entry-zone-more__panel [data-testid='counter-strip-cancel-confirm'] > span { flex: 1 0 100%; font-size: 13px; color: rgb(var(--text-secondary)); }
+  .entry-form .entry-zone-more__panel [data-testid='counter-strip-cancel-confirm'] button { width: auto; min-height: 44px; flex: 1; justify-content: center; border: 1px solid rgb(var(--border-color)); background: rgb(var(--card-bg)); font-weight: 600; }
+  .entry-form .entry-zone-more__panel [data-testid='counter-strip-cancel-confirm'] button::before { display: none; }
+  /* 🔴 「确定」（赤）は上の「確認の中の button」（0,3,1）より<b>強く</b>書く。以前は (0,3,0) で負け、地だけ白へ戻って
+     白字が消えた（大王 2026-10-10 截图）。hover/active も汎用の灰色へ戻さない。守衛 moreMenuCancelConfirm.cascade.test.ts */
+  .entry-form .entry-zone-more__panel [data-testid='counter-strip-cancel-confirm'] button[data-testid='counter-strip-cancel-yes'] { background: #d70015; border-color: #d70015; color: #fff; }
+  .entry-form .entry-zone-more__panel [data-testid='counter-strip-cancel-confirm'] button[data-testid='counter-strip-cancel-yes']:is(:hover, :active):not(:disabled) { background: #b5000f; border-color: #b5000f; }
+  /* 图标（线描き・20px）。mask なので色は文字色に従う */
+  .entry-form .entry-zone-more__panel button[data-testid='counter-strip-suspend'] { --zm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='5' width='4' height='14' rx='1'/%3E%3Crect x='14' y='5' width='4' height='14' rx='1'/%3E%3C/svg%3E"); }
+  .entry-form .entry-zone-more__panel button[data-testid='counter-strip-id-exit'] { --zm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Ccircle cx='9' cy='11' r='2'/%3E%3Cpath d='M14 10h4M14 14h4M6 16c.6-1.4 1.8-2 3-2s2.4.6 3 2'/%3E%3C/svg%3E"); }
+  .entry-form .entry-zone-more__panel button[data-testid='counter-strip-ipad-bypass'],
+  .entry-form .entry-zone-more__panel button[data-testid='ipad-bypass-entry'] { --zm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3l18 18M8.5 8.5C6 9.4 4.2 11.4 4 14M16 16c.2.6.4 1.2.4 2M12 20h.01M9 5h6a4 4 0 0 1 4 4'/%3E%3C/svg%3E"); }
+  .entry-form .entry-zone-more__panel button[data-testid='zone-void-transaction'],
+  .entry-form .entry-zone-more__panel button[data-testid='counter-strip-cancel'] { --zm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M5.6 5.6l12.8 12.8'/%3E%3C/svg%3E"); }
+  .entry-form .entry-zone-more__panel button[data-testid='zone-force-restart'] { --zm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Crect x='9' y='9' width='6' height='6' rx='1'/%3E%3C/svg%3E"); }
+}
+
+/* 🔴 買取の「お渡しする現金」（裁定 182〔仮番〕・大王 11-02「C＋F」・D 草稿 6DCRKUGnRMC2ojXcZaYSmT 方案 C）:
+   左＝税抜・消費税（中身の幅）、右＝[お客様へ告げる額（破線の小格）][お渡しする現金（唯一の大きな数）]。
+   2 格は買取なら常に在り、中の字だけ替わる（111）。高さは今までの合計欄（見出し＋32px＋小字一行）に収める */
+/* 左の列は固定幅（中身の幅だと桁が増えるたびに 2 格が横へずれる・111）。¥1,122,334 の消費税まで 1 行に入る 200px（1920 実測） */
+.entry-form--compact .entry-form__amounts--handover { grid-template-columns: 200px minmax(0, 1fr); }
+.entry-form--compact .entry-form__amount-wrap:has(> .entry-form__amounts--handover) { container: handover / inline-size; }
+.entry-form--compact .entry-form__amounts--handover > .entry-form__subtotal,
+.entry-form--compact .entry-form__amounts--handover > .entry-form__tax { grid-column: 1; }
+.entry-form--compact .entry-form__amounts--handover > .entry-form__total { grid-column: 2; grid-row: 1 / span 2; align-self: stretch; }
+.entry-form__handover { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.25fr); gap: 8px; height: 62px; }
+.entry-form__say, .entry-form__give {
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-end; min-width: 0; overflow: hidden;
+  text-align: right; font-variant-numeric: tabular-nums;
+}
+.entry-form__say { border: 1px dashed var(--entry-border); border-radius: 8px; padding: 2px 8px; }
+.entry-form__say > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.entry-form__say-label { font-size: 11px; line-height: 15px; font-weight: 700; color: var(--entry-muted); }
+.entry-form__say-value { font-family: "Amount Digits", var(--font-sans); font-size: 20px; line-height: 26px; font-weight: 600; color: #245bca; }
+.entry-form__say-before { margin-left: 6px; font-size: 11px; font-weight: 500; color: var(--entry-muted); }
+.entry-form__say-detail { font-size: 11px; line-height: 15px; color: var(--entry-muted); }
+.entry-form__say-label-short { display: none; }
+.entry-form__say-label-tiny { display: none; }
+/* 「お客様へ告げる額」の見出しは、格の中の幅で長い／短い／最短の 3 段に替える（2026-11-08 実測：1100・1180・1440 幅で短い見出しが、
+   1920 幅の英語で長い見出しが「…」に切れていた）。閾値は 11px の字で測った各語の字幅＋1px
+   （長い ja 154・zh 143・en 158／短い ja 110・zh 99・en 82）。最短は括弧を落とした語で、全文は title に残る。
+   格の幅は窓の幅だけで決まり、状態では替わらない（裁定 111）。上の handover の段（600px 以下で短い見出し）より強い詳細度で書く */
+.entry-form__say { container: say / inline-size; }
+@container say (width < 155px) { :lang(ja) .entry-form__say-label-long { display: none; } :lang(ja) .entry-form__say-label-short { display: inline; } }
+@container say (width < 144px) { :lang(zh) .entry-form__say-label-long { display: none; } :lang(zh) .entry-form__say-label-short { display: inline; } }
+@container say (width < 159px) { :lang(en) .entry-form__say-label-long { display: none; } :lang(en) .entry-form__say-label-short { display: inline; } }
+@container say (width < 111px) { :lang(ja) .entry-form__say-label > :is(.entry-form__say-label-long, .entry-form__say-label-short) { display: none; } :lang(ja) .entry-form__say-label > .entry-form__say-label-tiny { display: inline; } }
+@container say (width < 100px) { :lang(zh) .entry-form__say-label > :is(.entry-form__say-label-long, .entry-form__say-label-short) { display: none; } :lang(zh) .entry-form__say-label > .entry-form__say-label-tiny { display: inline; } }
+@container say (width < 83px) { :lang(en) .entry-form__say-label > :is(.entry-form__say-label-long, .entry-form__say-label-short) { display: none; } :lang(en) .entry-form__say-label > .entry-form__say-label-tiny { display: inline; } }
+.entry-form__give { border: 2px solid #1a7f37; background: #e8f6ec; border-radius: 10px; padding: 2px 12px; color: #1a7f37; }
+.entry-form__give > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.entry-form__give-label { font-size: 12px; line-height: 16px; font-weight: 800; }
+/* 金額の 2 格は右栏と同じ数字書体（大王 2026-12-05「旧的底部条也换成同样的字体」・定義は index.css・600 だけ同梱） */
+.entry-form__give-value { font-family: "Amount Digits", var(--font-sans); font-size: var(--slip-total-font, 32px); line-height: 1.1; font-weight: 600; letter-spacing: -.02em; }
+.entry-form__give[data-kind='collect'] { border-color: #c9342b; background: #fdecea; color: #b42318; }
+.entry-form__give[data-kind='none'] { border: 2px dashed var(--entry-border); background: transparent; color: var(--entry-muted); }
+.entry-form__give[data-kind='none'] .entry-form__give-value { font-family: var(--font-sans); font-size: 15px; line-height: 1.4; font-weight: 600; letter-spacing: 0; }
+.dark .entry-form__say-value { color: #95bdff; }
+.dark .entry-form__give { border-color: #4cc76f; background: #10291a; color: #4cc76f; }
+.dark .entry-form__give[data-kind='collect'] { border-color: #ff6b61; background: #3a1714; color: #ff6b61; }
+.dark .entry-form__give[data-kind='none'] { border-color: var(--entry-border); background: transparent; color: var(--entry-muted); }
+/* 欄が狭い（1280 幅で約 445px）ときは税抜・消費税を「見出しの下に値」の 2 段にして幅を空け、2 格へ回す。
+   見出しと「（差し引きなし）」は折り返してよい（高さ 62px の中に収まる・1280 実測）。数字は切らない */
+@container handover (max-width: 600px) {
+  .entry-form--compact .entry-form__amounts--handover { grid-template-columns: 108px minmax(0, 1fr); }   /* 「うち消費税（10%）」11px が 105px（1280 実測） */
+  .entry-form--compact .entry-form__amounts--handover > :is(.entry-form__subtotal, .entry-form__tax) { display: block; text-align: right; }
+  .entry-form--compact .entry-form__amounts--handover > :is(.entry-form__subtotal, .entry-form__tax) > div:first-child { font-size: 11px; line-height: 13px; min-height: 13px; margin: 0; }
+  .entry-form--compact .entry-form__amounts--handover > :is(.entry-form__subtotal, .entry-form__tax) > .text-xl { font-size: 14px; line-height: 16px; }
+  .entry-form__handover { gap: 6px; }
+  .entry-form__say { padding: 2px 6px; }
+  .entry-form__say > span.entry-form__say-detail { white-space: normal; font-size: 10px; line-height: 12px; overflow: visible; }
+  .entry-form__say-label { font-size: 10px; line-height: 13px; }
+  .entry-form__say-label-long { display: none; }
+  .entry-form__say-label-short { display: inline; }
+  .entry-form__say-value { font-size: 17px; line-height: 21px; }
+  .entry-form__give { padding: 2px 8px; }
+  .entry-form__give > span.entry-form__give-label { white-space: normal; font-size: 11px; line-height: 13px; overflow: visible; }
+  .entry-form__give-value { font-size: 24px; }
+  .entry-form__give[data-kind='none'] .entry-form__give-value { font-size: 13px; white-space: normal; }
+}
+@media (max-width: 767px) {
+  .entry-form--compact .entry-form__amounts--handover { grid-template-columns: minmax(0, 1fr); }
+  .entry-form--compact .entry-form__amounts--handover > .entry-form__total { grid-column: 1; grid-row: 1; }
+}
+
+/* 客の行が狭いとき（1280 幅など）は車号の列と間隔を詰めて顧客名へ回す。客の確認区は固定幅のまま。
+   画面幅でなく容器で見るのは、左の菜单を開いた分も効くため */
+@container entry-body (max-width: 1500px) {
+  @media (min-width: 768px) {
+    .entry-form--compact .entry-form__identity { column-gap: 16px; }
+    /* 高さで顧客名の枠を変えない（区切り線と余白は広い容器だけ） */
+    .entry-form--compact .entry-form__name { border-inline-start: 0; padding-inline-start: 0; min-width: 200px; }
+    .entry-form--compact .entry-form__identity input[data-tour="customer-name"]::placeholder { font-size: 16px; letter-spacing: 0; font-weight: 500; }
+  }
+}
+/* 1 行に入らない容器（車両の組 最大 435〔車号 203（v9 皮肤 38px・ヒラギノ）＋16＋車牌詳細 216〕＋16＋顧客名の下限 200＋16＋確認区 375＋余白 34 ≈ 1076 → 1084）:
+   組を縮めず、確認区を次の行へ送る。車号の幅は書体と皮肤で 161〜203px（上の「4 桁が必ず入る幅」）。
+   1056 は既定皮肤の 178 で数えていて、v9 では 1057〜1081 で組が縮み顧客名が押された（2026-11-24 実測） */
+@container entry-body (max-width: 1084px) {
+  @media (min-width: 768px) {
+    .entry-form--compact .entry-form__identity { flex-wrap: wrap; }
+    .entry-form--compact .entry-form__vehicle-group { flex-shrink: 0; }
+  }
+}
+
+/* 「受付で N 項目変わった」の札（裁定 239〔仮番〕）は C 区の上の 26px の行に入る。札の既定の高さ 32px のままだと行からはみ出すので 24px に詰める */
+@media (min-width: 768px) {
+  .entry-form .entry-zone-c__kind .entry-status-button { min-height: 0; height: 24px; padding: 0 8px; white-space: nowrap; }
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+   🔴 右栏（大王 2026-11-18 問答卡: D 稿 UxChLyCjfkcAqjBqm2xNsx A 版＋整頁稿 7iEpvuxrtmiNj5WNkxea5B）
+   視口 1813px 以上だけ（明細表が 16px の列幅予算 1308px を丸ごと持てる幅）（判断は utils/entryRail.ts → SlipForm が .entry-form--rail を付ける）。
+   大秤（大きい格）→ 重量計 → 金額・提示・操作の釦 を右の 416px に縦に並べ、主の釦を右下へ。
+   置き場と大きさだけ。計算・保存・印刷・秤の取り込みは同じ部品のまま（何も足さない・何も減らさない）。
+   1813px 未満では split / main が display: contents ＝今までと同じ並び（下の 2 行が既定）。
+   🔴 111: 右栏の各格は高さを決めて置く（大秤 OFF でも灰色の格が同じ高さで席を取る）。中身が替わっても下が動かない。
+   ─────────────────────────────────────────────────────────────────────────── */
+.entry-form__split, .entry-form__main { display: contents; }
+.entry-form.entry-form--rail { --entry-rail-w: 416px; --entry-rail-scale-h: 296px; }
+.entry-form.entry-form--rail .entry-form__split {
+  display: flex; flex: 1 1 0; min-height: 0; min-width: 0; gap: var(--slip-gap, 8px); align-items: stretch;
+}
+.entry-form.entry-form--rail .entry-form__main {
+  display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; min-height: 0; gap: var(--slip-gap, 8px);
+}
+.entry-form.entry-form--rail .entry-form__rail {
+  display: flex; flex-direction: column; flex: 0 0 var(--entry-rail-w); width: var(--entry-rail-w);
+  min-height: 0; gap: var(--slip-gap, 8px);
+}
+/* 備考行の右端に取ってあった重量計の列を空ける（重量計は右栏へ移った）。列の数え方（赤い注記・大秤の対比行）は既存の規則のまま */
+.entry-form.entry-form--rail .entry-form__settlement { --entry-weight-col: 0px; }
+
+/* ── 大秤の格＝深色の計器（大王 11-18 第 2 稿 BmDxtGEK・色は問答卡「甲」・296px。11-19 底を炭灰へ＝tokens.css の注）──
+   秤台条そのもの（状態・読数・去向句・歩み・入れる釦＋鍵名・履歴、一つも減らさない）を柱の中でだけ計器の顔にする。
+   状態の印は ScaleEntryLayer の data-meter（utils/scaleBandFace.scaleMeterTone）・data-blink・--scale-left。
+   旧い配置の条（裁定 238 の色・data-tone）はこの節が届かないので変わらない。
+   🔴 111: 格の高さ・各段の高さは状態で変えない（字と色だけ替わる）。色の値は styles/tokens.css の --scale-meter-*（Excel と共用）。 */
+.entry-form.entry-form--rail .entry-form__rail-scale { flex: 0 0 var(--entry-rail-scale-h); height: var(--entry-rail-scale-h); min-height: 0; }
+.entry-form.entry-form--rail .entry-form__rail-scale > .entry-form__scale-band-host { height: 100%; }
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-row'] { position: relative; height: 100%; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band {
+  --tone: var(--scale-meter-ready); --tone-chip: var(--tone); --tone-bar: var(--tone-chip); --tone-glow: color-mix(in srgb, var(--tone) var(--scale-meter-glow), transparent);
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 30px 122px 28px minmax(0, 1fr);
+  align-items: center; gap: 10px 10px; height: 100%; padding: 14px; white-space: normal;
+  border: 1px solid var(--scale-meter-line); border-radius: 12px;
+  background: linear-gradient(180deg, var(--scale-meter-bg-top), var(--scale-meter-bg-bottom)); color: var(--scale-meter-text);
+}
+/* 頭の 4px の状態色の帯 */
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--tone-bar);
+}
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-meter='moving'],
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-meter='notice'] { --tone: var(--scale-meter-moving); }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-meter='taken'] { --tone: var(--scale-meter-taken); --tone-chip: var(--scale-meter-ready); }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-meter='settled'] { --tone: var(--scale-meter-text); --tone-chip: var(--scale-meter-dim); --tone-bar: var(--scale-meter-line-strong); --tone-glow: transparent; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-meter='left'] { --tone: var(--scale-meter-left); }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-meter='zero'] { --tone: var(--scale-meter-zero); --tone-chip: var(--scale-meter-dim); --tone-bar: var(--scale-meter-line-strong); --tone-glow: transparent; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-meter='none'] { --tone: var(--scale-meter-off); --tone-chip: var(--scale-meter-dim); --tone-bar: var(--scale-meter-line-strong); --tone-glow: transparent; }
+/* 裁定 313: この伝票で直前に入れた読みと同じ計量（±20kg）＝もう催促しない灰色（大きさは不変・字と色だけ） */
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-meter='same'] { --tone: var(--scale-meter-off); --tone-chip: var(--scale-meter-dim); --tone-bar: var(--scale-meter-line-strong); --tone-glow: transparent; }
+/* ① 車待ち（大王 2026-12-05 D 稿 7BtAJkyZ）: 青の札・薄い数字（今の値はまだ入らない）・窓の底に残りの秒（--scale-left）。大きさは不変・字と色だけ */
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-meter='wait'] { --tone: var(--scale-meter-left); --tone-glow: transparent; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-band='offline'] { border-style: dashed; border-color: var(--scale-meter-dim); }
+/* 入れる行が無い: 読み値は安定（緑の数字）のまま、札は待機の色・下の行は琥珀 */
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-band='noRow'] { --tone-chip: var(--scale-meter-dim); }
+
+/* 1 段目: 名前＋状態の札（灯つき）。右上は履歴の釦の席 */
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band > span:first-child {
+  grid-column: 1 / -1; grid-row: 1; width: auto; height: 30px; flex-direction: row; align-items: center; gap: 10px; padding-right: 86px;
+}
+/* 「看车牌」の釦が在るときだけ、その席（履歴の左・100px）も空けておく＝札は釦の下へ潜らない */
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-row']:has(.plate-look-button) .entry-form__scale-band > span:first-child { padding-right: 194px; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band > span:first-child > span:first-child { font-size: 16px; font-weight: 800; color: var(--scale-meter-strong); letter-spacing: .08em; }
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-state'] {
+  display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px 0 9px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--tone-chip) 50%, transparent);
+  background: color-mix(in srgb, var(--tone-chip) 14%, transparent); color: var(--tone-chip); font-size: 14px; font-weight: 800;
+}
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-state']::before {
+  content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--tone-chip); box-shadow: 0 0 var(--scale-meter-led) var(--tone-chip);
+}
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band:is([data-meter='zero'], [data-meter='none'], [data-meter='settled'], [data-meter='same']) [data-testid='scale-band-state']::before {
+  background: transparent; border: 2px solid var(--tone-chip); box-shadow: none; box-sizing: border-box;
+}
+@keyframes scale-meter-led-blink { 50% { opacity: .2; } }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-blink] [data-testid='scale-band-state']::before { animation: scale-meter-led-blink 1.2s steps(1, end) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-blink] [data-testid='scale-band-state']::before { animation: none; }
+}
+
+/* 2 段目: 読数の窓（92px の数字・右寄せ・底に直前の値の残り時間の帯） */
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-value'] {
+  position: relative; grid-column: 1 / -1; grid-row: 2; width: auto; height: 122px; overflow: hidden;
+  display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; padding: 0 14px; white-space: nowrap;
+  border-radius: 9px; border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--scale-meter-window-line));
+  background: color-mix(in srgb, var(--tone) 7%, var(--scale-meter-window)); box-shadow: var(--scale-meter-inset);
+}
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-value'] > span:first-child {
+  font-size: 92px; line-height: 120px; font-weight: 800; letter-spacing: -.025em; opacity: 1;
+  color: var(--tone); text-shadow: 0 0 24px var(--tone-glow); font-variant-numeric: tabular-nums;
+}
+/* 5 桁以上（12,340 kg）は窓に収める段へ下げる（高さは変えない・1920 実測で 92px の「12,340」は頭の 1 が窓から欠けた） */
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-value'][data-len='6'] > span:first-child { font-size: 76px; }
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-value']:is([data-len='7'], [data-len='8'], [data-len='9']) > span:first-child { font-size: 62px; }
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-value'] > span:nth-child(2) {
+  font-size: 24px; font-weight: 800; opacity: 1; color: color-mix(in srgb, var(--tone) 60%, var(--scale-meter-dim));
+}
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-value']::before,
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-value']::after {
+  content: ""; position: absolute; left: 0; bottom: 0; height: 5px; opacity: 0;
+}
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-value']::before { right: 0; background: var(--scale-meter-track); }
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-value']::after {
+  width: calc(var(--scale-left, 0) * 100%); background: var(--tone); transition: width 1s linear;
+}
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band:is([data-meter='left'], [data-meter='wait']) [data-testid='scale-band-value']::before,
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band:is([data-meter='left'], [data-meter='wait']) [data-testid='scale-band-value']::after { opacity: 1; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-meter='wait'] [data-testid='scale-band-value'] > span:first-child { opacity: .5; }
+@media (prefers-reduced-motion: reduce) {
+  .entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-value']::after { transition: none; }
+}
+
+/* 3 段目: 去向句（入れた＝緑・入れる行が無い／揺れ＝琥珀・空＝薄く） */
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-to'] {
+  grid-column: 1 / -1; grid-row: 3; height: 28px; font-size: 18px; line-height: 28px; font-weight: 700; color: var(--scale-meter-strong);
+}
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-meter='taken'] [data-testid='scale-band-to'] { color: var(--scale-meter-ready); }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band:is([data-band='noRow'], [data-meter='notice'], [data-meter='moving']) [data-testid='scale-band-to'] { color: var(--scale-meter-moving); }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band[data-meter='wait'] [data-testid='scale-band-to'] { color: var(--scale-meter-left); }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band:is([data-meter='zero'], [data-meter='none'], [data-meter='settled'], [data-meter='same']) [data-testid='scale-band-to'] { color: var(--scale-meter-dim); }
+
+/* 4 段目: 歩み（総重量 → 皮重 → 正味）と、入れる釦（深い地は白・明るい地は濃い・52px） */
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-steps'] {
+  display: flex; grid-column: 1; grid-row: 4; align-self: end; height: 52px; width: auto; min-width: 0;
+  justify-content: flex-start; flex-wrap: nowrap; overflow: hidden; font-size: 13px; color: var(--scale-meter-dim);
+}
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-steps'] > span > span[data-step] {
+  display: inline-flex; flex-shrink: 0; white-space: nowrap; align-items: center; height: 26px; padding: 0 8px; border-radius: 999px; opacity: 1;
+  border: 1px solid var(--scale-meter-line-strong); background: transparent; color: var(--scale-meter-text);
+}
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-steps'] > span > span[data-state='now'] {
+  border-color: var(--scale-meter-btn-bg); background: var(--scale-meter-btn-bg); color: var(--scale-meter-btn-fg);
+}
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-steps'] > span > span[data-state='done'] { border-color: transparent; color: var(--scale-meter-dim); }
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-action'] { grid-column: 2; grid-row: 4; align-self: end; width: auto; height: 52px; }
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-action'] > span {
+  height: 52px; padding: 0 16px; border: 0; border-radius: 9px; background: var(--scale-meter-btn-bg); color: var(--scale-meter-btn-fg); font-size: 19px; font-weight: 800;
+}
+/* 揺れ中・予約中は「安定したら入れる」「Esc で取消」＝まだ入らない釦なので白く塗らない（縁取りだけ） */
+.entry-form.entry-form--rail .entry-form__rail .entry-form__scale-band:is([data-band='moving'], [data-band='reserved']) [data-testid='scale-band-action'] > span {
+  border: 1.5px solid var(--tone); background: transparent; color: var(--tone); font-size: 14px; padding: 0 10px;
+}
+/* ①③④ 次の一手が「入れる」ではない釦（車を待つ・650 を入れる・304 へ・1 回目の入れる）＝縁取りの中性色（催さない・D 稿 7BtAJkyZ） */
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-band-action'] > span[data-weight='secondary'] {
+  border: 1.5px solid var(--scale-meter-line-strong); background: transparent; color: var(--scale-meter-text); font-size: 15px; padding: 0 12px;
+}
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-history-open'] {
+  position: absolute; top: 15px; right: 14px; width: auto; height: 28px; padding: 0 12px; font-size: 13px; font-weight: 700;
+  border: 1px solid var(--scale-meter-line-strong); border-radius: 6px; background: transparent; color: var(--scale-meter-text);
+}
+.entry-form.entry-form--rail .entry-form__rail [data-testid='scale-history-open']:hover { background: var(--scale-meter-track); }
+/* 「看车牌」（大王 2026-11-25）: 履歴の左に同じ高さで。押しても札の中身は 1px も動かない（浮かせて置くだけ・裁定 111） */
+.entry-form.entry-form--rail .entry-form__rail .plate-look-button { position: absolute; top: 15px; right: 80px; z-index: 1; }
+/* ── 既定の白＝「純白＋LINE 緑」（大王 2026-11-24「① LINE 绿＋白字」「取代默认白」・草稿 FDZQr6RVHKGCWD8U1EdBZm v2）──
+   鮮やかな色は「安定」の窓だけ。安定＝窓を #06c755 で塗り白い数字＋格の外に緑の環／揺れ＝琥珀の窓に濃い字／入れた＝薄い灰の窓に黒い字＋緑の「✓」／未接続＝灰の窓。
+   🔴 111: 太さ・高さは変えない（枠は box-shadow で描く・border の幅は 1px のまま）。値は utils/scaleMeterColor.ts の SCALE_METER_LINE_FACE。 */
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band { background: #ffffff; border-color: #e5e7eb; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band[data-meter='ready'] {
+  border-color: #06c755; box-shadow: inset 0 0 0 2px #06c755, 0 0 0 6px rgba(6, 199, 85, .18);
+}
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band[data-meter='ready'] [data-testid='scale-band-value'] { background: #06c755; border-color: #06c755; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band[data-meter='ready'] [data-testid='scale-band-value'] > span:first-child,
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band[data-meter='ready'] [data-testid='scale-band-value'] > span:nth-child(2) { color: #ffffff; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band[data-meter='ready'] [data-testid='scale-band-state'] { background: #06c755; border-color: #06c755; color: #ffffff; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band[data-meter='ready'] [data-testid='scale-band-state']::before { background: #ffffff; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band:is([data-meter='moving'], [data-meter='notice']) [data-testid='scale-band-value'] { background: #ffb300; border-color: #ffb300; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band:is([data-meter='moving'], [data-meter='notice']) [data-testid='scale-band-value'] > span:first-child,
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band:is([data-meter='moving'], [data-meter='notice']) [data-testid='scale-band-value'] > span:nth-child(2) { color: #2a1a00; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band:is([data-meter='moving'], [data-meter='notice']) [data-testid='scale-band-state'] { background: #fff3d6; border-color: #ffd98a; color: #7a4a00; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band:is([data-meter='moving'], [data-meter='notice']) [data-testid='scale-band-state']::before { background: #7a4a00; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band:is([data-band='noRow'], [data-meter='notice'], [data-meter='moving']) [data-testid='scale-band-to'] { color: #7a4a00; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band[data-meter='taken'] { --tone-chip: #111111; --tone-bar: #03843a; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band[data-meter='taken'] [data-testid='scale-band-value'] { background: #f9fafb; border-color: #e5e7eb; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band[data-meter='taken'] [data-testid='scale-band-state'] { background: #f3f4f6; border-color: #e5e7eb; color: #111111; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band[data-meter='taken'] [data-testid='scale-band-to'] { color: #03843a; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band[data-band='offline'] { border-color: #c4c9d0; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band[data-band='offline'] [data-testid='scale-band-value'] { background: #f3f4f6; border-color: #f3f4f6; }
+.entry-form.entry-form--rail .entry-form__rail [data-meter-face='line'] .entry-form__scale-band:is([data-meter='zero'], [data-meter='none'], [data-meter='same']) [data-testid='scale-band-state'] { background: #f3f4f6; border-color: #e5e7eb; color: #4b5563; }
+
+.entry-form__rail-scale-off {
+  display: flex; flex-direction: column; justify-content: center; gap: 4px; height: 100%; padding: 10px 14px;
+  border: 2px dashed var(--entry-border); border-radius: 8px; background: var(--entry-canvas, #f3f4f6); color: var(--entry-muted);
+}
+.entry-form__rail-scale-title { font-size: 14px; font-weight: 700; }
+.entry-form__rail-scale-dash { font-size: 92px; line-height: 1; font-weight: 800; opacity: .35; }
+.entry-form__rail-scale-note { font-size: 13px; font-weight: 600; }
+
+/* ── 金額・提示・操作の釦（1 枚の格。主の釦は右下） ── */
+.entry-form.entry-form--rail .entry-form__rail .entry-form__checkout {
+  position: relative; display: flex; flex-direction: column; align-items: stretch; flex: 1 1 0; min-height: 0; gap: 10px;
+  padding: 12px 14px; border: 1px solid var(--entry-border); border-radius: 8px; background: var(--color-surface-card, #fff);
+}
+.dark .entry-form.entry-form--rail .entry-form__rail .entry-form__checkout { background: #202c38; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__execution-identity {
+  display: flex; flex: 0 0 auto; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; height: auto; font-size: 13px;
+}
+.entry-form.entry-form--rail .entry-form__rail .entry-form__execution-identity strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__execution-identity > span:not([data-slip-type]) { flex-shrink: 0; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__amount-wrap { flex: 0 0 auto; width: 100%; min-width: 0; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__amounts {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; gap: 4px 12px;
+  width: 100%; height: auto; min-height: 0; padding: 0;
+}
+.entry-form.entry-form--rail .entry-form__rail .entry-form__amounts > .entry-form__total { grid-column: 1 / -1; grid-row: 1; text-align: right; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__amounts > .entry-form__subtotal { grid-column: 1; grid-row: 2; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__amounts > .entry-form__tax { grid-column: 2; grid-row: 2; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__amounts > .w-px { display: none; }
+/* 強制印刷の赤い釦が出ると 2×2 の下に 1 段（60px）増え、align-content: end の格子が上へ伸びる（v1 からの仕組み）。
+   その分を金額の格が空けておく: 格の間 4px・税の札の下 0・お渡しの格 126px・提示の行 26px（1920×1009 で税の下と 12px 空く）。
+   税抜・消費税: 字は 22px なのに行は窄い画面用の 16px を継いでいて、字の下が下の提示（強制印刷の 1 行・白地）に
+   隠れて「¥38,991」が「¥38.991」に見えた（1920 実測）。行も字に合わせる */
+.entry-form.entry-form--rail .entry-form__rail .entry-form__amounts > :is(.entry-form__subtotal, .entry-form__tax) > .text-xl { font-size: 22px; line-height: 24px; font-weight: 800; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__amounts > :is(.entry-form__subtotal, .entry-form__tax) > div:first-child { margin-bottom: 0; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__total > .font-extrabold { font-size: 56px; }
+/* 買取: 「お客様へ告げる額」の破線の格の下に「お渡しする現金」の大きい格（2 格は常に在り中身だけ替わる・111） */
+/* 第 2 稿（金額を大きく）: 告げる額 66px の破線の格・お渡しする現金 126px の格（草稿は 136px・強制印刷の段の分 10px 詰めた。2 格は常に在り中身だけ替わる・111） */
+.entry-form.entry-form--rail .entry-form__rail .entry-form__handover { grid-template-columns: minmax(0, 1fr); grid-template-rows: 66px 126px; height: auto; }
+/* 告げる額の格は 66px（札 15＋額＋差し引き 15）。額の行を 44px にすると縦の flex で 37px へ潰れ、overflow:hidden で
+   「,」の下が切れて ¥42,890 が「¥42.890」に見えた（1920 実測）。行は 32px に詰め、縮ませず、字ははみ出しても切らない */
+.entry-form.entry-form--rail .entry-form__rail .entry-form__say > span.entry-form__say-value {
+  flex-shrink: 0; overflow: visible; font-size: 38px; line-height: 32px; letter-spacing: -.015em;
+}
+.entry-form.entry-form--rail .entry-form__rail .entry-form__say > span.entry-form__say-value[data-digits='7'] { font-size: 33px; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__say > span.entry-form__say-value:is([data-digits='8'], [data-digits='9'], [data-digits='10']) { font-size: 29px; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__give { padding: 10px 14px 0; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__give-label { font-size: 18px; line-height: 24px; font-weight: 800; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__give-value { font-size: 72px; line-height: 84px; letter-spacing: -.03em; }
+/* 金額は切らない: 桁が増えたら字の段を下げる。草稿の段（7 桁 58px・8 桁 52px）は実機の字で 380px になり 354px を超えたので 53px・47px */
+.entry-form.entry-form--rail .entry-form__rail .entry-form__give-value[data-digits='7'] { font-size: 53px; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__give-value:is([data-digits='8'], [data-digits='9'], [data-digits='10']) { font-size: 47px; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__give[data-kind='none'] .entry-form__give-value { font-size: 18px; }
+
+/* 🔴 開単頁は整頁で巻けない・巻けるのは品目明細だけ（大王 2026-11-25）。柱の器が低いときは段（data-rail-tier）で計量の格を縮める。
+   段は器の高さだけで決まる（utils/entryRail.ts の entryRailTier・画面の高さと菜单の位置）＝伝票の状態では変わらない（111）。
+   以前の @media (max-height: 999.98px) は菜单が上／下にあると 65px ずれて、1920×1009 で頁が 29px 巻けた。
+   結算区の段は rail-checkout.css。数字を変えたら ENTRY_RAIL_TIERS も（entryRailTier.guard.test.ts が足し算で縛る） */
+.entry-form.entry-form--rail .entry-form__rail:is([data-rail-tier='mid'], [data-rail-tier='low']) { --entry-rail-scale-h: 250px; }
+.entry-form.entry-form--rail .entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) { --entry-rail-scale-h: 200px; }
+.entry-form.entry-form--rail .entry-form__rail:not([data-rail-tier='tall']) .entry-form__scale-band { grid-template-rows: 30px 82px 28px minmax(0, 1fr); }
+.entry-form.entry-form--rail .entry-form__rail:not([data-rail-tier='tall']) [data-testid='scale-band-value'] { height: 82px; }
+.entry-form.entry-form--rail .entry-form__rail:not([data-rail-tier='tall']) [data-testid='scale-band-value'] > span:first-child { font-size: 64px; line-height: 80px; }
+.entry-form.entry-form--rail .entry-form__rail:not([data-rail-tier='tall']) [data-testid='scale-band-value'][data-len='6'] > span:first-child { font-size: 56px; }
+.entry-form.entry-form--rail .entry-form__rail:not([data-rail-tier='tall']) [data-testid='scale-band-value']:is([data-len='7'], [data-len='8'], [data-len='9']) > span:first-child { font-size: 46px; }
+/* 一番低い段: 窓 62px・釦 44px・間を詰める（30＋62＋24＋44＋間 5×3＋内 10×2＋枠 2＝197） */
+.entry-form.entry-form--rail .entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) .entry-form__scale-band { grid-template-rows: 30px 62px 24px minmax(0, 1fr); gap: 5px 10px; padding: 10px 14px; }
+.entry-form.entry-form--rail .entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) [data-testid='scale-band-value'] { height: 62px; }
+.entry-form.entry-form--rail .entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) [data-testid='scale-band-value'] > span:first-child { font-size: 50px; line-height: 60px; }
+.entry-form.entry-form--rail .entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) [data-testid='scale-band-value']:is([data-len='7'], [data-len='8'], [data-len='9']) > span:first-child { font-size: 46px; }
+.entry-form.entry-form--rail .entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) [data-testid='scale-band-to'] { height: 24px; line-height: 24px; font-size: 16px; }
+.entry-form.entry-form--rail .entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) :is([data-testid='scale-band-steps'], [data-testid='scale-band-action'], [data-testid='scale-band-action'] > span) { height: 44px; }
+.entry-form.entry-form--rail .entry-form__rail:is([data-rail-tier='tiny'], [data-rail-tier='scroll']) :is([data-testid='scale-history-open'], .plate-look-button) { top: 11px; }
+/* それでも入らない画面（器 692px 未満）は柱の中だけ巻く —— 釦を切らない・頁は巻かない */
+.entry-form.entry-form--rail .entry-form__rail[data-rail-tier='scroll'] { overflow-y: auto; overflow-x: hidden; }
+
+/* 操作の釦: 提示の 1 行（常に 1 格）→ 2×2（第2回待ち・仮一時印刷・保存・外場へ回す）→ 主の釦（通し・右下） */
+.entry-form.entry-form--rail .entry-form__rail .entry-form__actions {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: end; gap: 6px 8px;
+  flex: 1 1 auto; min-height: 0; margin-top: auto; padding: 0; border-top: 0;
+}
+.entry-form.entry-form--rail .entry-form__rail .entry-form__actions > * { grid-column: 1 / -1; min-width: 0; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__actions > :is(.entry-form__second-weigh, .entry-form__save, .entry-form__field-handover, span.relative.inline-flex) {
+  grid-column: auto; width: auto;
+}
+.entry-form.entry-form--rail .entry-form__rail .entry-form__actions > span.relative.inline-flex > button { width: 100%; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__actions button { min-height: 54px; justify-content: center; font-size: 16px; font-weight: 800; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__action-summary { grid-row: 1; justify-content: flex-start; min-height: 26px; align-items: center; }
+/* 強制印刷・外場の戻しの「わけ」の一行は、新しく行を足さず「実行オプション」の行をその場で覆う（裁定 111）。
+   行を足すと align-content: end の格子が上へ伸び、強制印刷の赤い釦と重なって金額の格（税抜・消費税）へ食い込んだ（1920 実測・下書き保存の後） */
+.entry-form.entry-form--rail .entry-form__rail .entry-form__actions > :is([data-testid='force-print-done'], [data-testid='force-print-needs-input'], [data-testid='field-returned-print-blocked']) {
+  grid-row: 1; grid-column: 1 / -1; z-index: 1; align-self: stretch; display: flex; align-items: center; justify-content: flex-end;
+  max-width: none; min-height: 26px; background: var(--color-surface-card, #fff);
+}
+.dark .entry-form.entry-form--rail .entry-form__rail .entry-form__actions > :is([data-testid='force-print-done'], [data-testid='force-print-needs-input'], [data-testid='field-returned-print-blocked']) { background: #202c38; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__execute { width: 100%; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__execute > button:first-child { flex: 1 1 auto; min-height: 68px; justify-content: center; font-size: 20px; }
+.entry-form.entry-form--rail .entry-form__rail .entry-form__execute > button:nth-child(2) { min-height: 68px; }
+
+/* ── 明細の行は 52px 固定（大王 11-18 卡答「明细行 A 固定行高」）。右栏の画面では表が高くなるので、
+   行を余りの高さで山分けして伸ばさず（3 行で 1 行 148px になっていた）、Excel のように一定の高さで上から並べる。
+   行の数（初期 3/5/7・足す）は今までどおり。7 行でも 34＋52×7＝398px で、1920×1009 の表の高さ（約 640px）に収まる ── */
+.entry-form.entry-form--rail .entry-form__table { height: auto; }
+/* 第 2 稿（大王 11-18「照这版做」・卡答 62px）: 行は 62px・常に 7 行（SlipForm が ENTRY_RAIL_ITEM_ROWS まで空行を足す）。34＋62×7＋合計 62＝530px */
+.entry-form.entry-form--rail .entry-form__table > tbody > tr { height: var(--entry-rail-row-h, 62px); }
+/* ── 合计の下の白（大王 11-21「好恶心」→ D 稿 v2「甲」）: 行の高さは表の器を 7 行＋合計で割った値（62〜84px・SlipForm が測って
+   --entry-rail-row-h / --entry-rail-total-h を書く・判断は utils/entryRail.ts の entryRailRowFit）。ゴミ行は 74px の席に入る。
+   84px で止まる高い画面は、札を中身の高さにして下を頁の灰の地にする（data-rail-capped）。🔴 行の高さは画面の高さだけで決まる（111） ── */
+.entry-form.entry-form--rail .entry-form__table > tbody > tr:is([data-testid='off-slip-row'], [data-testid='off-slip-slot']) { height: 74px; }
+.entry-form.entry-form--rail [data-trace-region='items'][data-rail-capped] { flex: 0 1 auto; }
+.entry-form.entry-form--rail [data-trace-region='items'][data-rail-capped] > .entry-form__table-scroll { flex: 0 1 var(--entry-rail-fill-h); }
+/* まだ入れられない行（D 稿 v2 ②）は格子の線だけ。単位・⌄・---・✕ は visibility:hidden（場所は残す＝次の行になっても何も動かない・111）。
+   次に入れる行（data-row-idle が付かない）は「品名を入力（F2：一覧）」と単位をそのまま見せる。皮肤（entry-skins.css ④）と同じ形 */
+.entry-form.entry-form--rail .entry-form__table tr[data-row-idle] :is(span[title='kg'], span[title='¥/kg'], .entry-product-open) { visibility: hidden; }
+.entry-form.entry-form--rail .entry-form__table tr[data-row-idle] > td:nth-child(7) .slip-cell-box > span { visibility: hidden; }
+.entry-form.entry-form--rail .entry-form__table tr[data-row-idle] > td:last-child button { visibility: hidden; }
+.entry-form.entry-form--rail .entry-form__table tr[data-row-idle] input::placeholder { color: transparent; }
+.entry-form.entry-form--rail .entry-form__table tr[data-row-idle] :is(input, .slip-cell-box:not(td:nth-child(7) *)) { border-color: transparent; background-color: transparent; box-shadow: none; }
+/* 備考の行の注記（D 稿 v2 ⑥⑦）: 印紙などの赤い注記は全文 14.5px（切らない）・大秤の対比は 14px */
+.entry-form.entry-form--rail .entry-form__remarks > div.entry-form__note { font-size: 14px; }
+.entry-form.entry-form--rail .entry-form__remarks > div.entry-form__note[data-note-urgent] > .entry-form__note-text { font-size: 14.5px; overflow: visible; text-overflow: clip; flex-shrink: 0; }
+.entry-form.entry-form--rail .entry-form__note > [data-scale-compare] { font-size: 14px; }
+
+/* ── 明細の最後の行「合計」（重量計の格の代わり・第 2 稿）: 総重量・正味・金額をそれぞれの列の真下に。
+   表の下へ貼り付く（7 行を超えて表の中をスクロールしても常に見える）。高さは行と同じ 62px ── */
+.entry-form.entry-form--rail .entry-form__total-row td {
+  position: sticky; bottom: 0; z-index: 2; height: var(--entry-rail-total-h, 62px); padding: 0 13px 0 4px; white-space: nowrap;
+  background: #eaf1fb; border-top: 2px solid #8fa8cc; border-bottom: 1px solid #c9d6e8;
+}
+/* 印刷済などの大きな斜めの印（.slip-stamp・locked-customer.css は札の下端から 80px）は、合計の行が札の底に貼り付いた新配置では
+   その行の数字に重なる（2026-11-21 実測: 1920×1009 で正味の合計に 52px）。合計の行の高さ ＋ 回した左端の沈み（約 56px）＋ 8px 上げて、空いた行の所へ置く。
+   行が埋まっていて空きが無いときだけ明細に重なるのは従来どおり */
+.entry-form.entry-form--rail [data-trace-region='items'] > .slip-stamp { bottom: calc(var(--entry-rail-total-h, 62px) + 64px); }
+.dark .entry-form.entry-form--rail .entry-form__total-row td { background: #1c2a3d; border-top-color: #4d6a92; border-bottom-color: #2c3d55; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-label {
+  padding-left: 18px; font-size: 16px; font-weight: 800; letter-spacing: .3em; color: #28466f;
+}
+.dark .entry-form.entry-form--rail .entry-form__total-row .entry-form__total-label { color: #b9cdea; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-num {
+  text-align: right; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums;
+  overflow: visible; color: var(--entry-ink, #17202b);
+}
+/* 11-21 大王「这么多数字都是啥玩意」: どの数にも列の見出しと同じ名前（上の小さい字）・数は下。
+   切るのは数の側（…） */
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-cap {
+  display: block; font-size: 12px; font-weight: 600; line-height: 1.2; letter-spacing: 0; color: #56709a; margin-bottom: 2px;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-cap small { margin-left: 3px; font-size: 11px; font-weight: 500; }
+.dark .entry-form.entry-form--rail .entry-form__total-row .entry-form__total-cap { color: #9fb3cf; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-value { display: block; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
+/* 0 の数は薄く（目を取らない） */
+.entry-form.entry-form--rail .entry-form__total-row [data-zero] > .entry-form__total-value { color: #aab4c3; }
+.dark .entry-form.entry-form--rail .entry-form__total-row [data-zero] > .entry-form__total-value { color: #5d6b7e; }
+/* 「総重量 − 皮重 − ダスト引 − 重量引 ＝ 正味」の記号。式が成り立つときだけ描く（utils/entryTotalRow）。
+   🔴 縦の罫線の上に置かない（大王 2026-11-25「-号=号居然都卡在线上了」）。格の左の内側（線から 4px）に置き、数の段の中心に合わせる。
+   字は欧文の半角（約 9px）に固定 —— 和文の字体だと − も ＝ も全角 17px になり、一番狭い 1813px で長い数の頭に重なった（実測）。
+   格の中身（名前 14px＋2px＋数）は縦に中央寄せなので、数の中心はいつも格の中心より 8px 下（大きい数も小さい数も同じ） */
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-op {
+  position: absolute; left: 4px; top: calc(50% + 8px); transform: translateY(-50%); z-index: 1;
+  font-family: "Segoe UI", Arial, sans-serif; font-style: normal; font-size: 16px; font-weight: 700; line-height: 1; color: #7b8eaa; pointer-events: none;
+}
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-op[data-op='faint'] { color: #c2cad6; }
+.dark .entry-form.entry-form--rail .entry-form__total-row .entry-form__total-op { color: #8ea3c2; }
+.dark .entry-form.entry-form--rail .entry-form__total-row .entry-form__total-op[data-op='faint'] { color: #4a5a70; }
+.dark .entry-form.entry-form--rail .entry-form__total-row .entry-form__total-num { color: #f1f4f8; }
+/* 全部の列に和を出す（D 稿 v2 ①）ので、隣の格へはみ出させない。長い数は字数（data-len）で字を下げる。
+   段は一番狭い 1813px の実測で決めた（総重量・正味の中身 92px・重量引 74px・字の幅は約 0.655em）:
+   22px で 7 字「1,177.5」が 101px になり溢れた。皮重〜重量引は 1 段小さく灰色 */
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-num[data-len='7'] { font-size: 20px; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-num[data-len='8'] { font-size: 17px; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-num[data-len='9'] { font-size: 15px; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-num[data-len='10'] { font-size: 14px; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-num[data-len]:not([data-len='1'], [data-len='2'], [data-len='3'], [data-len='4'], [data-len='5'], [data-len='6'], [data-len='7'], [data-len='8'], [data-len='9'], [data-len='10']) { font-size: 13px; }
+/* 正味は左に「=」が居るので、総重量より 1〜2px 小さい段（和文の字体・1813px の実測で記号の右端 14px・数の左端 16px 以上） */
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-num[data-testid='entry-total-net'][data-len='6'] { font-size: 20px; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-num[data-testid='entry-total-net'][data-len='7'] { font-size: 19px; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-num[data-testid='entry-total-net'][data-len='8'] { font-size: 16px; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-num[data-testid='entry-total-net'][data-len='9'] { font-size: 14px; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-num[data-testid='entry-total-net'][data-len='10'] { font-size: 13px; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-sub { font-size: 17px; font-weight: 700; color: var(--entry-muted, #5b6675); }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-sub[data-len='7'] { font-size: 15px; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-sub[data-len='8'] { font-size: 13px; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-sub:is([data-len='9'], [data-len='10']) { font-size: 13px; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-sub[data-len]:not([data-len='1'], [data-len='2'], [data-len='3'], [data-len='4'], [data-len='5'], [data-len='6'], [data-len='7'], [data-len='8'], [data-len='9'], [data-len='10']) { font-size: 12px; }
+.dark .entry-form.entry-form--rail .entry-form__total-row .entry-form__total-sub { color: #b9c4d2; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-count { margin-left: 10px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: #5b7396; }
+.dark .entry-form.entry-form--rail .entry-form__total-row .entry-form__total-count { color: #9fb3cf; }
+/* 金額の列は 176px（中身 159px）。8 桁「¥94,904,050」は 22px で 168px になり右が切れた（1920 実測）ので、桁で字を下げる */
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-amount:is([data-digits='8'], [data-digits='9'], [data-digits='10']) { font-size: 19px; }
+/* 1813px では中身 149px。7 桁「¥9,593,300」は 22px で 151px（和文の字体）になり 2px 切れた（11-21 実測）ので 1 段下げる */
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-amount[data-digits='7'] { font-size: 21px; }
+.entry-form.entry-form--rail .entry-form__total-row .entry-form__total-warn { font-size: 14px; color: #dc2626; }
+.dark .entry-form.entry-form--rail .entry-form__total-row .entry-form__total-warn { color: #f87171; }
+/* 金額・消す の釘付け列（index.css の [data-pin]）は地を自分で塗るので、合計の地で塗り直す */
+.entry-form.entry-form--rail .entry-form__total-row td[data-pin] { background: #eaf1fb; }
+.dark .entry-form.entry-form--rail .entry-form__total-row td[data-pin] { background: #1c2a3d; }
+
+/* ── 右栏の配置の第 2 便: 伝票番号の席を交易条の右端（☰ の左）へ（整頁稿 7iEpvux の「伝票番号 搬到交易条右侧」）──
+   元の配置では品目明細の見出し条の先頭（index.css の `.entry-form__toolbar > div:first-child …` が字号を当てる）。
+   交易条ではあの規則が届かないので、同じ値（index.css の 1680px 以上の段）をここで当てる —— 🔴 字号を変えるなら両方。
+   席は固定幅 310px（SlipForm の min-[1680px]:w-[310px]）なので、札の出入りで ☰ も左の釦も動かない（111）。 */
+.entry-form.entry-form--rail .entry-form__trade-slipno { display: flex; flex-shrink: 0; margin-left: auto; }
+.entry-form.entry-form--rail .entry-form__trade-slipno + .entry-form__order-tools { margin-left: 0; }
+.entry-form.entry-form--rail .entry-form__trade-clear ~ .entry-form__trade-slipno { margin-left: 0; }
+.entry-form.entry-form--rail .entry-form__trade-slipno .entry-form__slipno { gap: 10px; }
+.entry-form.entry-form--rail .entry-form__trade-slipno .entry-form__slipno > div:first-child { display: flex; align-items: baseline; gap: 7px; }
+.entry-form.entry-form--rail .entry-form__trade-slipno .entry-form__slipno > div:first-child > div:first-child { font-size: 15px; color: var(--entry-muted); letter-spacing: .03em; }
+.entry-form.entry-form--rail .entry-form__trade-slipno .entry-form__slipno > div:first-child > div:last-child { font-size: 18px; font-weight: 800; }
+.entry-form.entry-form--rail .entry-form__trade-slipno .entry-form__slipno > span { border-radius: 3px; padding: 3px 8px; font-size: 12px; }
+.entry-form.entry-form--rail .entry-form__trade-slipno [role='status'] > span { font-size: 15px; padding: 5px 15px; }
+.entry-form.entry-form--rail .entry-form__trade-slipno button { font-size: 15px; }
+.entry-form.entry-form--rail .entry-form__trade-slipno [data-testid='force-print-slipno'] { font-size: 15.5px; padding: 3px 10px; }
+/* 付款の問い（浮き層）は伝票番号の席にも被らないよう、右に取る幅を 310＋間 22 だけ増やす（872＋332＝1204・清空の席 182 込み） */
+.entry-form--compact.entry-form--rail .entry-form__trade-host .payment-default-prompt { max-width: calc(100cqw - 1204px); }

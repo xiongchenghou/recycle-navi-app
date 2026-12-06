@@ -1,0 +1,61 @@
+.c-field-pairing{box-sizing:border-box;min-height:100dvh;background:var(--c-bg);color:var(--c-text);font-family:var(--f-body);padding:20px;display:flex;flex-direction:column;gap:24px}
+.c-field-pairing[hidden]{display:none}
+.c-field-pairing *{box-sizing:border-box}
+.c-field-pairing header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);align-items:center;gap:16px}
+.c-field-pairing h1{margin:0;text-align:center;font-size:28px;overflow-wrap:anywhere}
+.c-field-pairing button,.c-field-pairing select{font:inherit;min-height:56px;border:0;border-radius:28px;padding:12px 20px;background:var(--c-card);color:var(--c-text);cursor:pointer}
+.c-field-pairing header>button{justify-self:start}
+.c-field-pairing header>label{justify-self:end;display:flex;flex-direction:column;gap:6px;font-size:16px}
+.c-field-pairing-card{width:min(100%,640px);margin:auto;display:flex;flex-direction:column;gap:20px;border-radius:24px;padding:28px;background:var(--c-card);box-shadow:var(--sh-card)}
+.c-field-pairing form{display:flex;flex-direction:column;gap:18px}
+.c-field-pairing form>label,.c-field-pairing-status{margin:0;font-size:26px;font-weight:700;overflow-wrap:anywhere}
+.c-field-pairing p{margin:0;line-height:1.5;overflow-wrap:anywhere}
+.c-field-pairing input{width:100%;min-width:0;height:100px;padding:12px 20px;border:2px solid var(--c-action);border-radius:20px;background:var(--c-bg);color:var(--c-text);font-family:var(--f-num);font-size:48px;text-align:center;letter-spacing:.1em}
+.c-field-pairing .c-field-pairing-primary{min-height:76px;background:var(--c-action);color:var(--c-card);font-size:22px;font-weight:700;overflow-wrap:anywhere}
+.c-field-pairing button:disabled{background:var(--c-off-bg);color:var(--c-off-ink);cursor:default}
+.c-field-pairing-error{color:var(--c-error-ink);background:var(--c-danger-bg);border-radius:16px;padding:14px;font-size:18px}
+.c-field-pairing-note{color:var(--c-text2);font-size:17px}
+.c-field-pairing :is(button,input,select):focus-visible{outline:3px solid var(--c-action);outline-offset:4px}
+@media(max-width:700px){.c-field-pairing{padding:12px}.c-field-pairing header{grid-template-columns:minmax(0,1fr) auto}.c-field-pairing h1{grid-column:1/-1;grid-row:2;font-size:24px;text-align:left}.c-field-pairing-card{padding:20px}.c-field-pairing input{font-size:36px}}
+
+/* Touch keypad inside the card: the shared keys, sized so code box, keypad and connect all fit one landscape tablet screen. */
+.c-field-pairing{gap:14px;padding:14px 20px}
+.c-field-pairing-card{gap:12px;padding:18px 24px;margin:0 auto}
+.c-field-pairing input{height:80px;font-size:44px}
+.c-field-pairing .c-field-pairing-primary{min-height:64px}
+.c-field-pairing .c-keypad{flex:none;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,60px);gap:8px;padding:8px;background:var(--c-tray)}
+.c-field-pairing .c-key{min-height:60px;padding:0;border-radius:var(--r-key);background:var(--c-card);font-size:34px;font-weight:700;overflow-wrap:normal}
+.c-field-pairing .c-key[data-fn]{background:var(--c-off-bg);font-size:22px}
+.c-field-pairing .c-key:disabled{background:var(--c-off-bg);color:var(--c-off-ink)}
+@media(max-height:760px){.c-field-pairing .c-keypad{grid-template-rows:repeat(4,50px)}.c-field-pairing .c-key{min-height:50px;font-size:28px}.c-field-pairing input{height:64px;font-size:36px}.c-field-pairing .c-field-pairing-primary{min-height:54px}}
+
+/* A short landscape screen keeps the code and action beside all four keypad
+   rows. Reserve real touch targets instead of pushing the final row below it. */
+@media(min-width:701px) and (max-height:560px){
+ .c-field-pairing{padding:8px 16px;gap:8px}
+ .c-field-pairing header{gap:12px;min-height:48px}
+ .c-field-pairing header>label{flex-direction:row;align-items:center;gap:8px}
+ .c-field-pairing header :is(button,select){min-height:48px;padding:8px 12px}
+ .c-field-pairing h1{font-size:22px;line-height:1.2}
+ .c-field-pairing-card{flex:none;width:min(100%,960px);padding:12px 16px;gap:8px}
+ .c-field-pairing form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto 64px minmax(48px,auto);gap:8px 12px}
+ .c-field-pairing form>:is(label,p,input,.c-field-pairing-primary){grid-column:1}
+ .c-field-pairing form>label{font-size:22px;line-height:1.2}
+ .c-field-pairing form>p{font-size:16px;line-height:1.5}
+ .c-field-pairing .c-keypad{grid-column:2;grid-row:1/5;align-self:start;grid-template-rows:repeat(4,48px);gap:4px;padding:4px}
+ .c-field-pairing .c-key{min-height:48px;font-size:28px}
+ .c-field-pairing .c-field-pairing-primary{min-height:48px;padding:8px 12px;font-size:20px;line-height:1.2}
+ .c-field-pairing-error{padding:8px 12px;font-size:16px;line-height:1.5}
+}
+
+/* 外場の入場（D 草稿 v1 ⑥・大王 10-20）: 左に見出し・格子・黄色い枠、右に今までの鍵盤（鍵盤は変えない） */
+.c-field-pairing-entry h1{font-size:18px;font-weight:600;color:var(--c-text2)}
+.c-field-pairing-entry h1 b{color:var(--c-text)}
+.c-field-pairing-entry .c-field-pairing-card{width:min(100%,1100px)}
+.c-field-pairing-entry .c-field-entry-where{margin-top:4px;font-size:16px;padding:10px 16px}
+.c-field-pairing .c-field-pairing-reconnect{min-height:56px;border:2px solid var(--c-action);background:var(--c-card);color:var(--c-action);font-weight:700}
+@media(min-width:900px){
+ .c-field-pairing-entry form{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);column-gap:32px;row-gap:12px;align-items:start}
+ .c-field-pairing-entry form>*:not(.c-keypad){grid-column:1}
+ .c-field-pairing-entry form>.c-keypad{grid-column:2;grid-row:1/span 8}
+}

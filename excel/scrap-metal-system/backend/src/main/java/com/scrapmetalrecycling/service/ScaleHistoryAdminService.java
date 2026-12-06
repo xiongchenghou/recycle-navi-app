@@ -1,0 +1,185 @@
+package com.scrapmetalrecycling.service;
+
+import com.scrapmetalrecycling.util.JstBusinessDate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * 大秤履歴の保存期限・範囲削除・夜の突き合わせ（裁定 229〔仮番〕）。
+ *
+ * <p>消せるのは日付の範囲だけで、1 件ずつの書き換えはできない。消した記録（誰が・いつ・範囲・何件）は残す。
+ * 秤の横の機械（代理）の手元は、次の便の返事で同じ範囲が消える（{@link ScaleHistoryIngestService}）。</p>
+ */
+@Service
+public class ScaleHistoryAdminService {
+    private static final Logger log = LoggerFactory.getLogger(ScaleHistoryAdminService.class);
+    /** 営業時間内でこれ以上繋がっていなければ夜に 1 回知らせる */
+    static final int ALERT_GAP_MINUTES = 60;
+    private static final LocalTime OPEN = LocalTime.of(8, 0);
+    private static final LocalTime CLOSE = LocalTime.of(17, 0);
+
+    public record Settings(Integer retentionMonths) {}
+    public record PurgeLog(long id, String kind, LocalDate fromDay, LocalDate toDay, int events, int spans, String actor,
+                           LocalDateTime purgedAt, String note) {}
+    public record PurgeResult(int events, int spans) {}
+
+    private final JdbcTemplate jdbc;
+    private final ScaleReadingHub hub;
+    private final ScaleHistoryQueryService query;
+    private final NotificationService notifications;
+
+    public ScaleHistoryAdminService(JdbcTemplate jdbc, ScaleReadingHub hub, ScaleHistoryQueryService query, NotificationService notifications) {
+        this.jdbc = jdbc;
+        this.hub = hub;
+        this.query = query;
+        this.notifications = notifications;
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.ofInstant(hub.now(), JstBusinessDate.ZONE);
+    }
+
+    public Settings settings() {
+        Integer m = jdbc.queryForObject("SELECT retention_months FROM scale_history_settings WHERE id = 1", Integer.class);
+        return new Settings(m);
+    }
+
+    public int count(LocalDate from, LocalDate to) {
+        Integer n = from == null
+                ? jdbc.queryForObject("SELECT count(*) FROM scale_history_events WHERE started_at < ?", Integer.class, Timestamp.valueOf(to.plusDays(1).atStartOfDay()))
+                : jdbc.queryForObject("SELECT count(*) FROM scale_history_events WHERE started_at >= ? AND started_at < ?", Integer.class,
+                        Timestamp.valueOf(from.atStartOfDay()), Timestamp.valueOf(to.plusDays(1).atStartOfDay()));
+        return n == null ? 0 : n;
+    }
+
+    /** 期限 months で今消える件数 */
+    public int countOverRetention(Integer months) {
+        return months == null ? 0 : count(null, cutoff(months));
+    }
+
+    private LocalDate cutoff(int months) {
+        return now().toLocalDate().minusMonths(months).minusDays(1);
+    }
+
+    @Transactional
+    public PurgeResult purge(LocalDate from, LocalDate to, String actor) {
+        return doPurge("MANUAL", from, to, actor);
+    }
+
+    private PurgeResult doPurge(String kind, LocalDate from, LocalDate to, String actor) {
+        LocalDateTime at = now();
+        Timestamp end = Timestamp.valueOf(to.plusDays(1).atStartOfDay());
+        int events;
+        int spans;
+        if (from == null) {
+            events = jdbc.update("DELETE FROM scale_history_events WHERE started_at < ?", end);
+            spans = jdbc.update("DELETE FROM scale_history_spans WHERE started_at < ?", end);
+            jdbc.update("DELETE FROM scale_history_agent_counts WHERE day <= ?", java.sql.Date.valueOf(to));
+        } else {
+            Timestamp start = Timestamp.valueOf(from.atStartOfDay());
+            events = jdbc.update("DELETE FROM scale_history_events WHERE started_at >= ? AND started_at < ?", start, end);
+            spans = jdbc.update("DELETE FROM scale_history_spans WHERE started_at >= ? AND started_at < ?", start, end);
+            jdbc.update("DELETE FROM scale_history_agent_counts WHERE day >= ? AND day <= ?", java.sql.Date.valueOf(from), java.sql.Date.valueOf(to));
+        }
+        jdbc.update("INSERT INTO scale_history_purges (kind, from_day, to_day, events, spans, actor, purged_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                kind, from == null ? null : java.sql.Date.valueOf(from), java.sql.Date.valueOf(to), events, spans, cut(actor), Timestamp.valueOf(at));
+        log.info("秤の記録を削除: kind={} {}〜{} events={} spans={} actor={}", kind, from, to, events, spans, actor);
+        return new PurgeResult(events, spans);
+    }
+
+    @Transactional
+    public Settings setRetention(Integer months, String actor) {
+        LocalDateTime at = now();
+        jdbc.update("UPDATE scale_history_settings SET retention_months = ?, updated_at = ?, updated_by = ? WHERE id = 1",
+                months, Timestamp.valueOf(at), cut(actor));
+        jdbc.update("INSERT INTO scale_history_purges (kind, to_day, events, spans, actor, purged_at, note) VALUES ('SETTING', ?, 0, 0, ?, ?, ?)",
+                java.sql.Date.valueOf(at.toLocalDate()), cut(actor), Timestamp.valueOf(at), months == null ? "forever" : String.valueOf(months));
+        return new Settings(months);
+    }
+
+    public List<PurgeLog> logs() {
+        return jdbc.query("SELECT id, kind, from_day, to_day, events, spans, actor, purged_at, note FROM scale_history_purges ORDER BY id DESC LIMIT 100",
+                (rs, i) -> new PurgeLog(rs.getLong("id"), rs.getString("kind"), rs.getObject("from_day", LocalDate.class), rs.getObject("to_day", LocalDate.class),
+                        rs.getInt("events"), rs.getInt("spans"), rs.getString("actor"), rs.getTimestamp("purged_at").toLocalDateTime(), rs.getString("note")));
+    }
+
+    /** 毎晩: 期限を過ぎた分を消し、今日の分を突き合わせる。 */
+    @Scheduled(cron = "${app.scale-history.nightly-cron:0 30 21 * * *}", zone = "Asia/Tokyo")
+    public void nightly() {
+        try {
+            applyRetention();
+        } catch (RuntimeException e) {
+            log.warn("秤の記録の保存期限の処理に失敗: {}", e.getMessage());
+        }
+        try {
+            reconcile();
+        } catch (RuntimeException e) {
+            log.warn("秤の記録の突き合わせに失敗: {}", e.getMessage());
+        }
+    }
+
+    void applyRetention() {
+        Integer months = settings().retentionMonths();
+        if (months == null) return;
+        LocalDate to = cutoff(months);
+        // 自分のメソッドを呼ぶと @Transactional が効かない。消したのに監査の行が無い、を作らない
+        if (count(null, to) > 0) {
+            new TransactionTemplate(new DataSourceTransactionManager(Objects.requireNonNull(jdbc.getDataSource())))
+                    .executeWithoutResult(s -> doPurge("RETENTION", null, to, "system"));
+        }
+    }
+
+    /** 問題があれば文面、なければ null（画面に常に出ている事実を、夜に 1 回だけ Slack へ） */
+    String reconcileMessage(LocalDate day) {
+        ScaleHistoryQueryService.Trust trust = query.trust(1);
+        if (trust.days().isEmpty()) return null;
+        ScaleHistoryQueryService.TrustDay d = trust.days().get(0);
+        StringBuilder msg = new StringBuilder();
+        if (d.agentCount() != null && d.agentCount() != d.agentRows() && !d.purged()) {
+            msg.append("大秤の記録が合いません: 記録機 ").append(d.agentCount()).append(" 件・サーバー ").append(d.agentRows()).append(" 件（").append(day).append("）\n");
+        }
+        int minutes = openGapMinutes(d);
+        if (minutes >= ALERT_GAP_MINUTES) {
+            msg.append("大秤の記録機が営業時間内に ").append(minutes).append(" 分繋がっていませんでした（").append(day).append("）\n");
+        }
+        if (msg.isEmpty()) return null;
+        return msg.append("大秤履歴の画面で確かめてください。").toString();
+    }
+
+    private static int openGapMinutes(ScaleHistoryQueryService.TrustDay d) {
+        int total = 0;
+        for (ScaleHistoryQueryService.Gap g : d.gaps()) {
+            LocalTime a = g.from().toLocalTime().isBefore(OPEN) ? OPEN : g.from().toLocalTime();
+            LocalTime b = g.to().toLocalTime().isAfter(CLOSE) ? CLOSE : g.to().toLocalTime();
+            if (a.isBefore(b)) total += (int) Math.ceil(java.time.Duration.between(a, b).toSeconds() / 60.0);
+        }
+        return total;
+    }
+
+    void reconcile() {
+        LocalDate today = now().toLocalDate();
+        String msg = reconcileMessage(today);
+        if (msg == null) return;
+        int claimed = jdbc.update("UPDATE scale_history_settings SET last_alert_day = ? WHERE id = 1 AND (last_alert_day IS NULL OR last_alert_day < ?)",
+                java.sql.Date.valueOf(today), java.sql.Date.valueOf(today));
+        if (claimed == 0) return; // 今日はもう送った（何度動いても 1 通）
+        notifications.sendSlackMessage(msg);
+    }
+
+    private static String cut(String s) {
+        return s == null || s.isBlank() ? "?" : s.substring(0, Math.min(64, s.length()));
+    }
+}

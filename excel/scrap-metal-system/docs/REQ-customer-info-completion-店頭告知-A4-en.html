@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Please help us verify your identity — Counter notice A4 (Jinwa Shoji)</title>
+<!--
+  店頭に貼る A4 告知 — **English version**。日本語版（正本）は同名の -A4.html。文言を直すときは 3 言語すべて直すこと。
+  出典: docs/REQ-customer-info-completion-2026-09-11.md 「柜台的纸质告知与一页手顺书」(:1038) の交付物 ②。
+  法令根拠: 盗難特定金属製物品の処分の防止等に関する法律（令和7年法律第75号）第七条・第八条、2026-06-01 全面施行。
+  文案の裁定 2026-09-15: 保存期間は年数を書かない／証件を忘れた場合の Q&A は書かない／三語。
+  v1.5 (2026-09-16): **お客様が本当に怖がっていることへ答える節を追加**（大王の指摘）。
+    廃品を持ち込む方の第一の反応は「便利になった」ではなく「証件を出したら税を調べられるのでは」「警察に目を付けられるのでは」。
+    それまでの紙は法律と速さしか語っておらず、この不安に一言も答えていなかった。
+    ① この法律は盗品の売却を止めるためのもので、正しく持ち込む客を調べるためではない
+    ② 記録は当社の帳簿であり、こちらから税務署・警察へ知らせることはない（法令で求められた場合を除く）
+    ②は需求書 §0.1 の根本方針「システムのデータは、よほどのことが無い限り社内の中核以外の誰にも——**警察と総務局を含め**——見せない」に基づく。
+    但し書きを小さく残すのは、税務調査で求められたときは出す義務が実在するため（書かないと嘘になる）。
+  v1.4 (2026-09-15): **実機は 7 画面**（①本人確認 ②証件読取 ③氏名 ④住所 ⑤電話＝客が入力 ⑥取引内容 ⑦署名）と判明。
+    3 歩で「読み取って返して終わり」と書いていたのは不正確だった —— **読み取りの後に 5 面あり、最後が署名**。
+    3 歩に畳んだまま中身を実機へ合わせた: ①カメラの下へ（読んだら即返す）②画面で確認（電話だけ入力）③金額を確認して署名。
+    アイコンも ①カメラ ②画面 ③署名 へ。「約 10 秒」は**削除**（根拠なし。実機の読み取りは偽物 1.5 秒の演技で、
+    本物の OCR は Claude Opus 生産実測 12 秒・エンジン未決・通し時間は未測）。
+    失敗時の出口を追加したが「係員が代わりにいたします」とは書かない（**代行画面が未実装**なので嘘になる）。
+  v1.3 (2026-09-15): 「2 回目以降のお客様」の枠を**廃止**。新客・老客の区別は運用上存在せず（どちらも毎回かざす）、
+    枠があること自体が「初回と 2 回目は違う」と読ませていた。代わりに 3 ステップの上へ
+    「ご来店のたびに、この 3 つだけです」を置き、毎回同じであることを前提として言う。
+    「画像の保存は初回のみ」は安心材料なので保管の行へ移した（特例ではなく保管方針として）。
+  v1.2 (2026-09-15): 取得方法が複合機のコピーから**カメラ（書画カメラ・CZUR 等）での読み取り**へ変わった。
+    併せて主線を「法律だから」だけでなく「かざせば情報が自動で出る＝早い」の両輪に。
+    大王の意図: お客様には毎回進んで証件を出してほしい（そのほうが取引が速く済む）ので、
+    「2 回目以降は省ける」と読める書き方は**逆効果**。v1.1 の当該文も差し替えた。
+  v1.1 (2026-09-15): 「2 回目以降」を「画像の保存は初回のみ・次回以降は照合のために読む」へ。
+    旧文「次回からはご提示だけで済みます」は、老客も毎回その場で証件を読ませる運用（大王 2026-09-15 口述「次回来る人が同じ人とは限らない」）と食い違い、
+    果たせない約束になっていた。有効期限には触れない（含銅のときだけ問題になる条件付きの話なので、無条件の紙には書かない）。
+  版本: v1.5 2026-09-16 — 文言を 1 字でも直したら版本を上げる（受付タブレットの文言と同版本にする約束）。
+  🔴 **貼ってよい時期**: **便 6（扫描导线＝本物のカメラ）が本番で動いてから**。
+    この紙は「かざすとお名前・ご住所が自動で出る」と約束しているが、便 3 の段階では読み取りが
+    差し込みの偽物で、画面自身が「ただいま試験中です」と名乗る（`utils/counterFakeIdDocument.ts`）。
+    先に貼ると、客は「かざせば出る」と読んだのに試験中の画面を見ることになる。
+    （客側 iPad は読み取り値をその場で表示し主档からは引かない＝裁定 B-5。約束の設計自体は正しい。
+     カウンター閉環の窓が 2026-09-16 に `CounterTabletPage.tsx:550-551` を読んで確認）
+  印刷: ブラウザで開いて A4 縦・余白「なし」または「既定」で印刷。1 枚もの。
+  お渡し用の名刺サイズのカードは別ファイル: REQ-customer-info-completion-店頭告知-カード.html
+  QR の中身: https://www.police.pref.kanagawa.jp/tetsuzuki/eigyokankei/kinzoku/mesd0187.html（神奈川県警「本人確認にご協力をお願いします」）。
+-->
+<style>
+  :root {
+    --ink: #1a1a1a; --accent: #1e4e8c; --accent-soft: #e8eef7; --line: #c9ced6; --muted: #4a4f57; --paper: #fff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #d9dce2; color: var(--ink);
+    font-family: "Segoe UI", "Helvetica Neue", "Helvetica", Arial,
+                 "Hiragino Sans", "Meiryo", "Noto Sans JP", sans-serif;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; line-height: 1.42;
+  }
+  .screen-note { max-width: 210mm; margin: 14px auto 0; padding: 8px 12px; background: #fff8e1; border: 1px solid #e0c36a; border-radius: 6px; font-size: 12px; color: #5a4600; }
+  .sheet {
+    width: 210mm; min-height: 297mm; margin: 12px auto 24px; padding: 10mm 11mm 9mm;
+    background: var(--paper); box-shadow: 0 2px 14px rgba(0,0,0,.18);
+    display: flex; flex-direction: column; page-break-after: always; break-after: page;
+  }
+  .sheet:last-child { page-break-after: auto; break-after: auto; }
+
+  /* 中・英の小さな文字 */
+  .zh, .en { font-size: 6.9pt; line-height: 1.34; color: var(--muted); margin: 0; }
+  .zh { font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif; }
+  .en { font-family: "Segoe UI", "Helvetica Neue", Arial, "Hiragino Sans", sans-serif; }
+  .tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0 3mm; margin-top: 1mm; }
+  .tr.stack { grid-template-columns: 1fr; gap: 0.3mm; }
+  b { font-weight: 800; }
+
+  /* 見出し */
+  .head { display: flex; align-items: center; gap: 5mm; padding: 3.5mm 5mm; border-radius: 3mm; background: var(--accent); color: #fff; }
+  .head .mark { flex: 0 0 auto; width: 16mm; height: 16mm; }
+  .head .mark svg { width: 100%; height: 100%; }
+  .head h1 { margin: 0; font-size: 25.5pt; line-height: 1.15; letter-spacing: .02em; font-weight: 800; }
+  .head .sub { margin: 2mm 0 0; font-size: 12.5pt; font-weight: 600; }
+  .head .sub-tr { margin: 0.8mm 0 0; font-size: 7.2pt; display: grid; grid-template-columns: 1fr 1fr; gap: 0 4mm; }
+  .head .sub-tr .zh, .head .sub-tr .en { color: #fff; opacity: .92; font-size: 7.2pt; }
+
+  /* 導入 */
+  .lead { margin-top: 4mm; padding: 0 0.5mm; }
+  .lead p.ja { margin: 0; font-size: 11.8pt; font-weight: 600; }
+  .lead p.ja strong { color: var(--accent); }
+
+  /* 3 ステップ */
+  .everytime { margin: 4.5mm 0 0; font-size: 11.8pt; text-align: center; }
+  .everytime-tr { text-align: center; margin-top: 0; }
+  .everytime-tr .zh, .everytime-tr .en { font-size: 7.6pt; }
+  .steps { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3.5mm; margin-top: 2.8mm; }
+  .step { position: relative; border: 0.5mm solid var(--accent); border-radius: 3mm; padding: 3.2mm 2.5mm 2.8mm; background: var(--accent-soft); }
+  .step .num { position: absolute; top: -4.5mm; left: 3mm; width: 9mm; height: 9mm; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; font-size: 13pt; display: flex; align-items: center; justify-content: center; }
+  .step .icon { height: 12.5mm; display: flex; align-items: center; justify-content: center; color: var(--accent); margin-top: 0.5mm; }
+  .step .icon svg { height: 12.5mm; width: auto; }
+  .step h2 { margin: 2.2mm 0 1.6mm; font-size: 14.4pt; letter-spacing: -0.01em; text-align: center; font-weight: 800; }
+  .step p.ja { margin: 0; font-size: 11.3pt; }
+  .step .tr { margin-top: 1.2mm; }
+  .note { margin: 2.4mm 0 0; font-size: 9pt; color: var(--muted); }
+  .note .zh, .note .en { display: inline; }
+  .note .zh::before, .note .en::before { content: "　"; }
+
+  /* 法人 / 2 回目: 1 行 = JP | zh | en */
+  .rows { margin-top: 4.5mm; border: 0.35mm solid var(--line); border-radius: 2.5mm; padding: 0 3.2mm; }
+  .row { display: block; padding: 2.2mm 0; align-items: start; }
+  .row + .row { border-top: 0.25mm dashed var(--line); }
+  .row h3 { margin: 0 0 1mm; font-size: 11.8pt; color: var(--accent); font-weight: 800; }
+  .row p.ja { margin: 0; font-size: 11.8pt; }
+
+  /* ご安心ください（客の本当の心配に答える一段） */
+  .use p.assure { margin: 0 0 2.8mm; font-size: 11.3pt; color: #14532d;
+    border-left: 1mm solid #1f6b3a; background: #eef6f1; padding: 2.4mm 3mm; border-radius: 0 2mm 2mm 0; }
+  .assure-tr { margin: 0 0 1.8mm; }
+
+  /* 使い方 */
+  .use { margin-top: 4.5mm; border: 0.4mm solid var(--line); border-radius: 2.5mm; padding: 3mm 3.6mm; }
+  .use > p.ja { margin: 0; font-size: 11.8pt; font-weight: 700; }
+  .use .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .use h3 { margin: 0 0 0.8mm; font-size: 10pt; display: flex; align-items: center; gap: 1.6mm; font-weight: 800; }
+  .use h3 svg { width: 4.6mm; height: 4.6mm; flex: 0 0 auto; }
+  .use h3 .lbl { white-space: nowrap; }
+  .use h3 .list { font-size: 9pt; font-weight: 600; color: var(--ink); }
+  .use .ok h3 { color: #1f6b3a; }
+  .use .ng h3 { color: #a52a2a; }
+  .use-tr { margin: 1.2mm 0 0; }
+  .use .keep { margin-top: 2.2mm; padding-top: 2mm; border-top: 0.25mm dashed var(--line); }
+  .use .keep p.ja { margin: 0; font-size: 11.3pt; }
+
+  /* 脚（法第五条の表示を兼ねる） */
+  .foot { margin-top: auto; padding-top: 2.6mm; border-top: 0.5mm solid var(--accent); display: grid; grid-template-columns: 1fr auto; gap: 5mm; align-items: end; }
+  .foot .co { font-size: 12.8pt; font-weight: 800; margin: 0; }
+  .foot .reg { margin: 1mm 0 0; font-size: 9.2pt; line-height: 1.45; }
+  .foot .ver { margin: 1.2mm 0 0; font-size: 6.6pt; color: var(--muted); }
+  .foot .qr { text-align: center; width: 30mm; }
+  .foot .qr svg { width: 20mm; height: 20mm; display: block; margin: 0 auto; }
+  .foot .qr p { margin: 0.6mm 0 0; font-size: 6.6pt; line-height: 1.3; color: var(--muted); }
+  .foot .qr p b { display: block; color: var(--ink); font-size: 8.4pt; }
+
+
+  /* ── English：語が長いので行送りと字間を調整 ── */
+  .head h1 { font-size: 26.5pt; line-height: 1.15; }
+  .head .sub { font-size: 12.2pt; }
+  .lead p.ja { font-size: 11.5pt; }
+  .everytime { font-size: 11.5pt; }
+  .step h2 { font-size: 16pt; letter-spacing: 0; }
+  .step p.ja { font-size: 10.7pt; }
+  .note { font-size: 9.2pt; }
+  .row h3 { font-size: 12.2pt; }
+  .row p.ja { font-size: 10.6pt; }
+  .use p.assure { font-size: 10.6pt; }
+  .use > p.ja { font-size: 11pt; }
+  .use .keep p.ja { font-size: 10.6pt; }
+  .foot .reg { font-size: 8.6pt; }
+
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    body { background: #fff; }
+    .screen-note { display: none; }
+    .sheet { margin: 0; box-shadow: none; width: 210mm; height: 297mm; min-height: 0; overflow: hidden; }
+  }
+</style>
+</head>
+<body>
+
+<div class="screen-note">
+  🔴 <b>便 6（本物のカメラ）が動いてから貼ること</b> —— それ以前は読み取りが試験用の差し込みで、画面が「試験中」と名乗ります。<br>
+  <b>印刷のしかた</b>：ブラウザの印刷で「A4・縦・余白なし（または既定）・背景のグラフィックを印刷」を選んでください。
+  A4 1 枚。店頭の見やすい場所に貼る（法第五条の「氏名等の表示」を兼ねる）。
+  お客様にお渡しする名刺サイズのカードは別ファイル（<b>店頭告知-カード.html</b>）。文言を直したら両方直し、版本（v1.5 2026-09-16）も上げること。
+</div>
+
+<!-- ======================= 1 ページ目: 告知 ======================= -->
+<section class="sheet notice" id="page1">
+
+  <header class="head">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M24 4l16 6v12c0 10-7 18-16 22C15 40 8 32 8 22V10z"/>
+        <path d="M16 24l6 6 11-12"/>
+      </svg>
+    </div>
+    <div>
+      <h1>Please help us verify your identity</h1>
+      <p class="sub">Required by law. Three steps, guided on screen.</p>
+      <p class="sub-tr"></p>
+    </div>
+  </header>
+
+  <div class="lead">
+    <p class="ja">A change in the law asks for your cooperation with identity verification. Since <strong>1 June 2026</strong>, a national law to stop stolen metal being resold has required every scrap buyer in Japan to verify the seller's identity. <strong>This is not our own rule.</strong></p>
+  </div>
+
+  <p class="everytime"><b>Because you scan your ID each visit</b>, the whole thing takes just <b>three steps</b>.<br>First time or hundredth — it is the same.</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="num">1</div>
+      <div class="icon" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 41h9M10 41V7h12"/>
+          <rect x="22" y="5" width="13" height="9" rx="2"/>
+          <circle cx="28.5" cy="9.5" r="2.4"/>
+          <path d="M24 18l-2 6M28.5 18v7M33 18l2 6" stroke-dasharray="2 3"/>
+          <rect x="17" y="31" width="23" height="10" rx="1.5"/>
+        </svg>
+      </div>
+      <h2>Scan your ID</h2>
+      <p class="ja">Driving licence, residence card, My Number card, passport — any <b>photo ID</b>. <b>Returned immediately</b> after scanning.</p>
+    </div>
+    <div class="step">
+      <div class="num">2</div>
+      <div class="icon" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="10" y="4" width="28" height="40" rx="3"/>
+          <path d="M16 16l5 5 11-11"/>
+          <path d="M16 28h16M16 34h10"/>
+        </svg>
+      </div>
+      <h2>Check the details</h2>
+      <p class="ja">Your name and address <b>read from the ID</b> appear. Just tap <b>“Yes”</b>. Only the phone number is typed.</p>
+    </div>
+    <div class="step">
+      <div class="num">3</div>
+      <div class="icon" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 41h34"/>
+          <path d="M12 34c3.5-8 7 3.5 10.5-3S29 37 33 30"/>
+          <path d="M31 19l7.5-7.5 4 4L35 23l-5.5 1.5z"/>
+        </svg>
+      </div>
+      <h2>Sign on screen</h2>
+      <p class="ja">Check the items and <b>the amount</b>, then sign on the screen. <b>The amount is printed on your receipt</b> as well.</p>
+    </div>
+  </div>
+
+  <p class="note">※ My Number card: <b>front side only</b> (the number on the back is not needed). If anything goes wrong, please <b>ask our staff</b>.</p>
+
+  <div class="rows">
+    <div class="row">
+      <div><h3>Corporate customers</h3><p class="ja">In addition to the ID of the person who comes in, we confirm the <b>company name and head-office address</b> (checked against the corporate number).</p></div>
+    </div>
+  </div>
+
+  <div class="use">
+    <p class="assure">This law exists <b>to stop stolen metal being resold</b> — <b>not to investigate</b> customers who bring things in properly. The record is <b>our own ledger</b>, and <b>we do not report it to the tax office or the police</b> (except where the law requires it).</p>
+    <p class="ja">We use your information only for records, tax procedures and contacting you — and never pass it to other companies.</p>
+<div class="keep">
+      <p class="ja"><b>The image is saved only on your first visit</b> and kept locked <b>for the period required by law</b>. Only the manager may view it, and every access is logged.</p>
+    </div>
+  </div>
+
+  <footer class="foot">
+
+    <div>
+      <p class="co">仁和商事株式会社 <span style="font-size:.72em;font-weight:600">Jinwa Shoji Co., Ltd.</span></p>
+      <p class="reg">Specified Metal Scrap Buyer — <b>Kanagawa Public Safety Commission No. 45260017</b><br>Secondhand Dealer Licence — <b>Kanagawa Public Safety Commission No. 4527400019742</b></p>
+      <p class="ver">Under the Act on Prevention of Disposal of Stolen Specified Metal Articles (Act No. 75 of 2025), Articles 7 and 8, and the Secondhand Articles Dealer Act　　<span style="white-space:nowrap">Notice v1.5 (2026-09-16)</span></p>
+    </div>
+    <div class="qr">
+      <svg role="img" aria-label="QR: 神奈川県警察 本人確認のご案内" version="1.1" viewBox="0 0 41 41" xmlns="http://www.w3.org/2000/svg"><path d="M2,2H3V3H2zM3,2H4V3H3zM4,2H5V3H4zM5,2H6V3H5zM6,2H7V3H6zM7,2H8V3H7zM8,2H9V3H8zM11,2H12V3H11zM12,2H13V3H12zM13,2H14V3H13zM15,2H16V3H15zM17,2H18V3H17zM18,2H19V3H18zM19,2H20V3H19zM21,2H22V3H21zM22,2H23V3H22zM25,2H26V3H25zM27,2H28V3H27zM30,2H31V3H30zM32,2H33V3H32zM33,2H34V3H33zM34,2H35V3H34zM35,2H36V3H35zM36,2H37V3H36zM37,2H38V3H37zM38,2H39V3H38zM2,3H3V4H2zM8,3H9V4H8zM12,3H13V4H12zM13,3H14V4H13zM15,3H16V4H15zM16,3H17V4H16zM17,3H18V4H17zM19,3H20V4H19zM20,3H21V4H20zM29,3H30V4H29zM30,3H31V4H30zM32,3H33V4H32zM38,3H39V4H38zM2,4H3V5H2zM4,4H5V5H4zM5,4H6V5H5zM6,4H7V5H6zM8,4H9V5H8zM10,4H11V5H10zM11,4H12V5H11zM12,4H13V5H12zM13,4H14V5H13zM14,4H15V5H14zM18,4H19V5H18zM20,4H21V5H20zM23,4H24V5H23zM24,4H25V5H24zM28,4H29V5H28zM30,4H31V5H30zM32,4H33V5H32zM34,4H35V5H34zM35,4H36V5H35zM36,4H37V5H36zM38,4H39V5H38zM2,5H3V6H2zM4,5H5V6H4zM5,5H6V6H5zM6,5H7V6H6zM8,5H9V6H8zM10,5H11V6H10zM11,5H12V6H11zM15,5H16V6H15zM18,5H19V6H18zM19,5H20V6H19zM21,5H22V6H21zM24,5H25V6H24zM25,5H26V6H25zM26,5H27V6H26zM27,5H28V6H27zM28,5H29V6H28zM32,5H33V6H32zM34,5H35V6H34zM35,5H36V6H35zM36,5H37V6H36zM38,5H39V6H38zM2,6H3V7H2zM4,6H5V7H4zM5,6H6V7H5zM6,6H7V7H6zM8,6H9V7H8zM10,6H11V7H10zM13,6H14V7H13zM14,6H15V7H14zM15,6H16V7H15zM17,6H18V7H17zM21,6H22V7H21zM22,6H23V7H22zM23,6H24V7H23zM25,6H26V7H25zM27,6H28V7H27zM30,6H31V7H30zM32,6H33V7H32zM34,6H35V7H34zM35,6H36V7H35zM36,6H37V7H36zM38,6H39V7H38zM2,7H3V8H2zM8,7H9V8H8zM10,7H11V8H10zM12,7H13V8H12zM13,7H14V8H13zM16,7H17V8H16zM18,7H19V8H18zM23,7H24V8H23zM24,7H25V8H24zM26,7H27V8H26zM27,7H28V8H27zM29,7H30V8H29zM32,7H33V8H32zM38,7H39V8H38zM2,8H3V9H2zM3,8H4V9H3zM4,8H5V9H4zM5,8H6V9H5zM6,8H7V9H6zM7,8H8V9H7zM8,8H9V9H8zM10,8H11V9H10zM12,8H13V9H12zM14,8H15V9H14zM16,8H17V9H16zM18,8H19V9H18zM20,8H21V9H20zM22,8H23V9H22zM24,8H25V9H24zM26,8H27V9H26zM28,8H29V9H28zM30,8H31V9H30zM32,8H33V9H32zM33,8H34V9H33zM34,8H35V9H34zM35,8H36V9H35zM36,8H37V9H36zM37,8H38V9H37zM38,8H39V9H38zM10,9H11V10H10zM11,9H12V10H11zM20,9H21V10H20zM21,9H22V10H21zM22,9H23V10H22zM23,9H24V10H23zM24,9H25V10H24zM25,9H26V10H25zM28,9H29V10H28zM29,9H30V10H29zM30,9H31V10H30zM2,10H3V11H2zM4,10H5V11H4zM5,10H6V11H5zM6,10H7V11H6zM7,10H8V11H7zM8,10H9V11H8zM11,10H12V11H11zM12,10H13V11H12zM14,10H15V11H14zM16,10H17V11H16zM17,10H18V11H17zM19,10H20V11H19zM21,10H22V11H21zM24,10H25V11H24zM25,10H26V11H25zM26,10H27V11H26zM27,10H28V11H27zM28,10H29V11H28zM32,10H33V11H32zM33,10H34V11H33zM34,10H35V11H34zM35,10H36V11H35zM36,10H37V11H36zM2,11H3V12H2zM3,11H4V12H3zM4,11H5V12H4zM5,11H6V12H5zM9,11H10V12H9zM10,11H11V12H10zM12,11H13V12H12zM13,11H14V12H13zM16,11H17V12H16zM17,11H18V12H17zM18,11H19V12H18zM20,11H21V12H20zM21,11H22V12H21zM22,11H23V12H22zM23,11H24V12H23zM24,11H25V12H24zM25,11H26V12H25zM33,11H34V12H33zM35,11H36V12H35zM36,11H37V12H36zM37,11H38V12H37zM3,12H4V13H3zM4,12H5V13H4zM8,12H9V13H8zM10,12H11V13H10zM11,12H12V13H11zM14,12H15V13H14zM20,12H21V13H20zM23,12H24V13H23zM27,12H28V13H27zM29,12H30V13H29zM30,12H31V13H30zM31,12H32V13H31zM32,12H33V13H32zM33,12H34V13H33zM34,12H35V13H34zM37,12H38V13H37zM38,12H39V13H38zM2,13H3V14H2zM3,13H4V14H3zM4,13H5V14H4zM5,13H6V14H5zM7,13H8V14H7zM9,13H10V14H9zM10,13H11V14H10zM12,13H13V14H12zM13,13H14V14H13zM15,13H16V14H15zM18,13H19V14H18zM20,13H21V14H20zM21,13H22V14H21zM22,13H23V14H22zM23,13H24V14H23zM24,13H25V14H24zM25,13H26V14H25zM28,13H29V14H28zM29,13H30V14H29zM31,13H32V14H31zM33,13H34V14H33zM34,13H35V14H34zM35,13H36V14H35zM38,13H39V14H38zM3,14H4V15H3zM4,14H5V15H4zM8,14H9V15H8zM10,14H11V15H10zM11,14H12V15H11zM12,14H13V15H12zM15,14H16V15H15zM18,14H19V15H18zM19,14H20V15H19zM20,14H21V15H20zM21,14H22V15H21zM24,14H25V15H24zM25,14H26V15H25zM26,14H27V15H26zM27,14H28V15H27zM28,14H29V15H28zM31,14H32V15H31zM32,14H33V15H32zM33,14H34V15H33zM34,14H35V15H34zM35,14H36V15H35zM36,14H37V15H36zM37,14H38V15H37zM38,14H39V15H38zM2,15H3V16H2zM4,15H5V16H4zM6,15H7V16H6zM11,15H12V16H11zM12,15H13V16H12zM13,15H14V16H13zM14,15H15V16H14zM18,15H19V16H18zM19,15H20V16H19zM20,15H21V16H20zM21,15H22V16H21zM23,15H24V16H23zM25,15H26V16H25zM26,15H27V16H26zM27,15H28V16H27zM30,15H31V16H30zM31,15H32V16H31zM33,15H34V16H33zM2,16H3V17H2zM3,16H4V17H3zM7,16H8V17H7zM8,16H9V17H8zM10,16H11V17H10zM11,16H12V17H11zM14,16H15V17H14zM17,16H18V17H17zM18,16H19V17H18zM22,16H23V17H22zM26,16H27V17H26zM29,16H30V17H29zM30,16H31V17H30zM33,16H34V17H33zM34,16H35V17H34zM35,16H36V17H35zM37,16H38V17H37zM38,16H39V17H38zM2,17H3V18H2zM3,17H4V18H3zM4,17H5V18H4zM10,17H11V18H10zM11,17H12V18H11zM12,17H13V18H12zM17,17H18V18H17zM18,17H19V18H18zM23,17H24V18H23zM24,17H25V18H24zM25,17H26V18H25zM28,17H29V18H28zM30,17H31V18H30zM31,17H32V18H31zM33,17H34V18H33zM34,17H35V18H34zM37,17H38V18H37zM3,18H4V19H3zM4,18H5V19H4zM5,18H6V19H5zM6,18H7V19H6zM8,18H9V19H8zM11,18H12V19H11zM13,18H14V19H13zM16,18H17V19H16zM17,18H18V19H17zM18,18H19V19H18zM19,18H20V19H19zM24,18H25V19H24zM26,18H27V19H26zM27,18H28V19H27zM28,18H29V19H28zM31,18H32V19H31zM32,18H33V19H32zM34,18H35V19H34zM36,18H37V19H36zM2,19H3V20H2zM6,19H7V20H6zM13,19H14V20H13zM15,19H16V20H15zM17,19H18V20H17zM19,19H20V20H19zM20,19H21V20H20zM21,19H22V20H21zM25,19H26V20H25zM26,19H27V20H26zM30,19H31V20H30zM33,19H34V20H33zM36,19H37V20H36zM37,19H38V20H37zM3,20H4V21H3zM5,20H6V21H5zM6,20H7V21H6zM7,20H8V21H7zM8,20H9V21H8zM9,20H10V21H9zM10,20H11V21H10zM12,20H13V21H12zM14,20H15V21H14zM17,20H18V21H17zM18,20H19V21H18zM19,20H20V21H19zM22,20H23V21H22zM24,20H25V21H24zM28,20H29V21H28zM29,20H30V21H29zM30,20H31V21H30zM31,20H32V21H31zM32,20H33V21H32zM33,20H34V21H33zM36,20H37V21H36zM37,20H38V21H37zM38,20H39V21H38zM3,21H4V22H3zM4,21H5V22H4zM5,21H6V22H5zM7,21H8V22H7zM9,21H10V22H9zM10,21H11V22H10zM11,21H12V22H11zM14,21H15V22H14zM17,21H18V22H17zM21,21H22V22H21zM22,21H23V22H22zM23,21H24V22H23zM28,21H29V22H28zM29,21H30V22H29zM30,21H31V22H30zM31,21H32V22H31zM34,21H35V22H34zM38,21H39V22H38zM3,22H4V23H3zM4,22H5V23H4zM5,22H6V23H5zM7,22H8V23H7zM8,22H9V23H8zM9,22H10V23H9zM13,22H14V23H13zM15,22H16V23H15zM16,22H17V23H16zM17,22H18V23H17zM18,22H19V23H18zM19,22H20V23H19zM24,22H25V23H24zM26,22H27V23H26zM27,22H28V23H27zM29,22H30V23H29zM31,22H32V23H31zM32,22H33V23H32zM34,22H35V23H34zM35,22H36V23H35zM36,22H37V23H36zM2,23H3V24H2zM3,23H4V24H3zM9,23H10V24H9zM10,23H11V24H10zM11,23H12V24H11zM13,23H14V24H13zM15,23H16V24H15zM18,23H19V24H18zM19,23H20V24H19zM21,23H22V24H21zM22,23H23V24H22zM23,23H24V24H23zM25,23H26V24H25zM27,23H28V24H27zM30,23H31V24H30zM31,23H32V24H31zM35,23H36V24H35zM4,24H5V25H4zM6,24H7V25H6zM8,24H9V25H8zM11,24H12V25H11zM12,24H13V25H12zM13,24H14V25H13zM17,24H18V25H17zM18,24H19V25H18zM22,24H23V25H22zM23,24H24V25H23zM24,24H25V25H24zM27,24H28V25H27zM28,24H29V25H28zM29,24H30V25H29zM32,24H33V25H32zM33,24H34V25H33zM34,24H35V25H34zM35,24H36V25H35zM37,24H38V25H37zM38,24H39V25H38zM4,25H5V26H4zM5,25H6V26H5zM6,25H7V26H6zM7,25H8V26H7zM10,25H11V26H10zM11,25H12V26H11zM12,25H13V26H12zM13,25H14V26H13zM15,25H16V26H15zM16,25H17V26H16zM20,25H21V26H20zM21,25H22V26H21zM22,25H23V26H22zM23,25H24V26H23zM29,25H30V26H29zM31,25H32V26H31zM32,25H33V26H32zM33,25H34V26H33zM34,25H35V26H34zM37,25H38V26H37zM38,25H39V26H38zM2,26H3V27H2zM7,26H8V27H7zM8,26H9V27H8zM9,26H10V27H9zM10,26H11V27H10zM11,26H12V27H11zM13,26H14V27H13zM14,26H15V27H14zM17,26H18V27H17zM20,26H21V27H20zM22,26H23V27H22zM27,26H28V27H27zM28,26H29V27H28zM29,26H30V27H29zM31,26H32V27H31zM32,26H33V27H32zM33,26H34V27H33zM34,26H35V27H34zM36,26H37V27H36zM37,26H38V27H37zM38,26H39V27H38zM2,27H3V28H2zM3,27H4V28H3zM7,27H8V28H7zM10,27H11V28H10zM11,27H12V28H11zM13,27H14V28H13zM14,27H15V28H14zM16,27H17V28H16zM17,27H18V28H17zM18,27H19V28H18zM20,27H21V28H20zM21,27H22V28H21zM23,27H24V28H23zM24,27H25V28H24zM25,27H26V28H25zM27,27H28V28H27zM28,27H29V28H28zM30,27H31V28H30zM33,27H34V28H33zM2,28H3V29H2zM4,28H5V29H4zM7,28H8V29H7zM8,28H9V29H8zM10,28H11V29H10zM12,28H13V29H12zM13,28H14V29H13zM14,28H15V29H14zM15,28H16V29H15zM23,28H24V29H23zM27,28H28V29H27zM28,28H29V29H28zM29,28H30V29H29zM30,28H31V29H30zM31,28H32V29H31zM32,28H33V29H32zM33,28H34V29H33zM34,28H35V29H34zM37,28H38V29H37zM38,28H39V29H38zM2,29H3V30H2zM5,29H6V30H5zM10,29H11V30H10zM12,29H13V30H12zM18,29H19V30H18zM20,29H21V30H20zM23,29H24V30H23zM24,29H25V30H24zM25,29H26V30H25zM26,29H27V30H26zM31,29H32V30H31zM33,29H34V30H33zM37,29H38V30H37zM2,30H3V31H2zM4,30H5V31H4zM6,30H7V31H6zM8,30H9V31H8zM9,30H10V31H9zM12,30H13V31H12zM14,30H15V31H14zM16,30H17V31H16zM18,30H19V31H18zM19,30H20V31H19zM21,30H22V31H21zM22,30H23V31H22zM24,30H25V31H24zM25,30H26V31H25zM26,30H27V31H26zM27,30H28V31H27zM28,30H29V31H28zM30,30H31V31H30zM31,30H32V31H31zM32,30H33V31H32zM33,30H34V31H33zM34,30H35V31H34zM35,30H36V31H35zM36,30H37V31H36zM37,30H38V31H37zM10,31H11V32H10zM11,31H12V32H11zM13,31H14V32H13zM15,31H16V32H15zM18,31H19V32H18zM19,31H20V32H19zM20,31H21V32H20zM21,31H22V32H21zM22,31H23V32H22zM23,31H24V32H23zM25,31H26V32H25zM27,31H28V32H27zM28,31H29V32H28zM30,31H31V32H30zM34,31H35V32H34zM35,31H36V32H35zM37,31H38V32H37zM2,32H3V33H2zM3,32H4V33H3zM4,32H5V33H4zM5,32H6V33H5zM6,32H7V33H6zM7,32H8V33H7zM8,32H9V33H8zM11,32H12V33H11zM12,32H13V33H12zM17,32H18V33H17zM19,32H20V33H19zM22,32H23V33H22zM23,32H24V33H23zM26,32H27V33H26zM27,32H28V33H27zM30,32H31V33H30zM32,32H33V33H32zM34,32H35V33H34zM36,32H37V33H36zM37,32H38V33H37zM38,32H39V33H38zM2,33H3V34H2zM8,33H9V34H8zM10,33H11V34H10zM11,33H12V34H11zM12,33H13V34H12zM13,33H14V34H13zM16,33H17V34H16zM17,33H18V34H17zM18,33H19V34H18zM19,33H20V34H19zM20,33H21V34H20zM23,33H24V34H23zM25,33H26V34H25zM26,33H27V34H26zM30,33H31V34H30zM34,33H35V34H34zM35,33H36V34H35zM2,34H3V35H2zM4,34H5V35H4zM5,34H6V35H5zM6,34H7V35H6zM8,34H9V35H8zM10,34H11V35H10zM11,34H12V35H11zM14,34H15V35H14zM17,34H18V35H17zM18,34H19V35H18zM22,34H23V35H22zM26,34H27V35H26zM27,34H28V35H27zM28,34H29V35H28zM29,34H30V35H29zM30,34H31V35H30zM31,34H32V35H31zM32,34H33V35H32zM33,34H34V35H33zM34,34H35V35H34zM36,34H37V35H36zM2,35H3V36H2zM4,35H5V36H4zM5,35H6V36H5zM6,35H7V36H6zM8,35H9V36H8zM10,35H11V36H10zM11,35H12V36H11zM13,35H14V36H13zM15,35H16V36H15zM17,35H18V36H17zM20,35H21V36H20zM21,35H22V36H21zM23,35H24V36H23zM24,35H25V36H24zM25,35H26V36H25zM29,35H30V36H29zM30,35H31V36H30zM32,35H33V36H32zM34,35H35V36H34zM35,35H36V36H35zM36,35H37V36H36zM38,35H39V36H38zM2,36H3V37H2zM4,36H5V37H4zM5,36H6V37H5zM6,36H7V37H6zM8,36H9V37H8zM10,36H11V37H10zM11,36H12V37H11zM12,36H13V37H12zM13,36H14V37H13zM14,36H15V37H14zM17,36H18V37H17zM18,36H19V37H18zM22,36H23V37H22zM24,36H25V37H24zM30,36H31V37H30zM37,36H38V37H37zM38,36H39V37H38zM2,37H3V38H2zM8,37H9V38H8zM12,37H13V38H12zM13,37H14V38H13zM15,37H16V38H15zM17,37H18V38H17zM23,37H24V38H23zM24,37H25V38H24zM25,37H26V38H25zM29,37H30V38H29zM30,37H31V38H30zM31,37H32V38H31zM34,37H35V38H34zM38,37H39V38H38zM2,38H3V39H2zM3,38H4V39H3zM4,38H5V39H4zM5,38H6V39H5zM6,38H7V39H6zM7,38H8V39H7zM8,38H9V39H8zM10,38H11V39H10zM11,38H12V39H11zM12,38H13V39H12zM17,38H18V39H17zM18,38H19V39H18zM19,38H20V39H19zM24,38H25V39H24zM25,38H26V39H25zM27,38H28V39H27zM28,38H29V39H28zM34,38H35V39H34zM35,38H36V39H35zM36,38H37V39H36zM37,38H38V39H37zM38,38H39V39H38z" id="qr-path" fill="#000000" fill-opacity="1" fill-rule="nonzero" stroke="none"/></svg>
+      <p><b>Kanagawa Police guidance</b><br><span style="font-size:5.6pt;letter-spacing:.01em">police.pref.kanagawa.jp (in Japanese)</span></p>
+    </div>
+  </footer>
+
+</section>
+
+
+
+</body>
+</html>

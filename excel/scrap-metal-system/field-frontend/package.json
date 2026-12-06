@@ -1,0 +1,23 @@
+{
+  "name": "prototype",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/prepare-sites-build.mjs",
+    "build:field": "vite build --base=/field/ --outDir=dist/field",
+    "preview": "vite preview",
+    "test:sites": "node --test tests/sites-worker.test.mjs",
+    "test:field-build": "node --test tests/field-build.test.mjs",
+    "test:field-browser-composition": "node --test tests/browser/field-live-pick-failure.mjs tests/browser/field-home-connection.mjs",
+    "test:field-browser-offline": "node tests/browser/t4-offline-freeze.mjs"
+  },
+  "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
+    "@vitejs/plugin-react": "5.0.4",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "vite": "6.4.2"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "date": "2026-11-21",
+  "area": "slip",
+  "visible": true,
+  "ja": "広い画面の開単で明細が画面いっぱいに。合計は全部の列に出て、下に白い余白が残りません",
+  "zh": "宽屏开单页的明细占满画面，合计每一列都出，下面不再留一大块白",
+  "en": "On wide screens the slip items fill the page and every column shows a total"
+}

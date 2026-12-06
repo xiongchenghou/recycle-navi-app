@@ -1,0 +1,599 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      # ここに挙げたものだけが変わった回は CI を回さない。
+      # 🔴 <b>`excel/scrap-metal-system/` 配下の .md は絶対に入れない</b> ——
+      #    MigrationVersionRegistryTest（後端テスト）がその階層と skills/ docs/ の
+      #    .md を実際に読んで版番号の食い違いを見ている。除外すると、文書だけ直した回に
+      #    守衛が回らず「次の空きは V◯◯」の嘘が素通りする。
+      #    ここに在るのは<b>どのテストも読まないファイル</b>だけ（2026-09-06 実測）。
+      - 'CLAUDE.md'            # 外層（DOC_ROOT の外・守衛の走査対象外）
+      - 'README.md'            # 同上
+      - '.claude/**'           # 窓口ごとの作業環境（launch.json 等）
+      - '.gitignore'
+      - '**/*.png'
+      - '**/*.jpg'
+      - '**/*.jpeg'
+      - '**/*.xlsm'
+      - 'excel/vba/**'         # 読むための写し。Excel へ戻す経路ではない
+      - 'excel/*.md'           # vba-analysis.md / system-diagrams.md（DOC_ROOT の外）
+  # 🔴 PR には paths-ignore を掛けない（2026-09-20）。
+  #    main の分支保護は下の 4 つの検査を<b>必須</b>にしているが、paths-ignore で
+  #    走らなかった検査は<b>永久に現れない</b> —— 根 CLAUDE.md だけを直した PR #243 が
+  #    実際に「BLOCKED・checks=0」で詰んだ（管理員合流で逃げた）。
+  #    PR では必ず workflow を起動する。4 つの必須ジョブは毎回結果を返し、
+  #    対象外モジュールだけ重い手順を省く。変更判定が失敗したら必須ジョブも失敗する。
+  #    main への push は従来どおり対象パスだけで起動する。
+  pull_request:
+  # A full run remains available before a release or after a CI change.
+  workflow_dispatch:
+
+# 同じ枝へ続けて push したとき、古い実行を捨てる。
+#
+# 🔴 2026-09-04〜05 に private の無料枠 2,000 分を 4 日で使い切った。
+# 実測: 9/4 に 40 回・9/5 に 50 回の run、1 回あたり 12〜15 分 × 3 job。
+# 並行窓口が同じ PR へ何度も push するので、<b>誰も結果を見ない古い実行</b>が
+# 大半を占めていた。ここで捨てれば同じ PR につき最新の 1 本だけになる。
+#
+# ⚠️ main への push だけは捨てない —— あれは「main が緑か」の記録そのもので、
+#    途中で消すと後から「あの版は通っていたのか」を答えられなくなる。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# 🔴 Linux の job を走らせる機械は repo 変数 CI_LINUX_RUNNER 1 か所で切り替える（2026-12-05・大王「自前 runner・事務所の事務 PC」）。
+#    未設定 = GitHub の ubuntu-latest（従来どおり・分単位で課金）。
+#    自前の runner が動いたら Settings → Secrets and variables → Actions → Variables に
+#    CI_LINUX_RUNNER = ["self-hosted","linux","office"]（JSON）を置く。PC が止まったら変数を消せば即座に戻る。
+#    10 月の課金は Linux だけで約 14 万分（PR の push ごとの全量再実行が 8 割）。手順は docs/CI-self-hosted-runner.md。
+#    Windows の 2 job は件数が少ない（月 3 千分台）ので GitHub のまま。
+jobs:
+  changes:
+    name: Select required checks
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+      backend_tests: ${{ steps.select.outputs.backend_tests }}
+      frontend: ${{ steps.select.outputs.frontend }}
+      kaisha_web: ${{ steps.select.outputs.kaisha_web }}
+      scanner_agent: ${{ steps.select.outputs.scanner_agent }}
+      field_frontend: ${{ steps.select.outputs.field_frontend }}
+      scale_agent: ${{ steps.select.outputs.scale_agent }}
+      camera_agent: ${{ steps.select.outputs.camera_agent }}
+      store_agent: ${{ steps.select.outputs.store_agent }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+      - id: select
+        env:
+          CI_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: python3 .github/scripts/ci_changed_jobs.py
+
+  backend:
+    name: Backend (mvn verify)
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    defaults:
+      run:
+        working-directory: excel/scrap-metal-system/backend
+    steps:
+      # Keep this required check present even when its module did not change.
+      - name: Check selection result
+        working-directory: ${{ github.workspace }}
+        env:
+          SELECTION_RESULT: ${{ needs.changes.result }}
+          RUN_CHECK: ${{ needs.changes.outputs.backend }}
+        run: |
+          set -e
+          test "$SELECTION_RESULT" = success
+          case "$RUN_CHECK" in true|false) ;; *) exit 1 ;; esac
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.backend == 'true'
+      - uses: actions/setup-java@v4
+        if: needs.changes.outputs.backend == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      # Runner の実寸（並列数の調整材料）。
+      - run: nproc && free -m
+        if: needs.changes.outputs.backend == 'true'
+      # 🔴 Docker が無いと Testcontainers の集成テストは「黙って飛ばされ」緑になる（無 Docker 時は自動スキップ）。
+      #    自前の runner で Docker が止まっていても気付けるよう、ここで必ず止める。
+      - name: Require Docker (integration tests must not silently skip)
+        if: needs.changes.outputs.backend == 'true'
+        run: docker info --format 'docker {{.ServerVersion}}'
+      # Backend が対象なら全 verify を実行する（本番計算ロジックの回帰ゲート）。
+      # 🔴 forkCount（2026-10-28・大王「先做不花钱的」）: テストクラスを同じ runner 上の
+      #    複数 JVM へ振り分ける。runner は 1 台のままなので分数（課金）は増えない。
+      #    時間の大半は容器・Flyway・文脈停止の「待ち」で CPU を使い切っていない
+      #    （本機 forkCount=4 で 8,690 件全緑・CPU 181%）。テスト数は surefire の集計で従来と同じ。
+      #    ⚠️ 標準 runner は 2 核 8GB（nproc 実測）。4 にすると 41 分で 301/773 類しか進まず
+      #    runner ごと応答を失い取り消された（PR #1175 初回）。核の数を超えない 2 にする。
+      - run: mvn -B verify -DforkCount=2
+        if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests == ''
+      # 前端だけ変わった回も、前端のソースを読む後端の守衛だけは回す。
+      # 一覧は ci_changed_jobs.py の BACKEND_GUARDS_READING（後端テストを走査する単体テストが食い違いを止める）。
+      # 名前が消えたら surefire が「該当テスト無し」で落ちるので、黙って 0 件にはならない。
+      - run: mvn -B test -Dtest="$BACKEND_TESTS"
+        if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests != ''
+        env:
+          BACKEND_TESTS: ${{ needs.changes.outputs.backend_tests }}
+
+  # 🔴 前端は 3 段に分けた（2026-11-12・CI 待ち 52 分の解消）。
+  #    1 本の job で lint → typecheck → test → build を順に回すと、vitest だけで 46 分
+  #    （run 43041358020: 1371 ファイル・Duration 2783s）かかり、全窓口の PR と発布が待たされていた。
+  #    - frontend-checks: lint / typecheck / build（従来と同じ手順・同じ順）
+  #    - frontend-test:   vitest を --shard で 4 つに割って並行に回す
+  #    - frontend:        <b>分支保護の必須検査そのもの</b>。名前は一字も変えないこと
+  #                       （"Frontend (lint + typecheck + test + build)" が main の required check）。
+  #                       上の 2 つの結果を集め、どれかが失敗・取消・誤って飛ばされたら赤にする。
+  frontend-checks:
+    name: Frontend lint + typecheck + build
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: excel/scrap-metal-system/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # ⚠️ **20 へ下げないこと。** 渲染テスト(jsdom)が動かなくなる。
+          # jsdom@30 は Node ^22.22.2 || ^24.15 || >=26、同梱の undici@8 は >=22.19 を要求し、
+          # Node 20 では `webidl.util.markAsUncloneable is not a function` で
+          # **vitest の worker 起動そのものが失敗**する(テストの中身ではなく起動が落ちる)。
+          # 2026-08-15 に渲染テストを導入した 61725b3 以降、ここが 20 のままだったため
+          # **CI が 10 コミット連続で赤**だった(手元は Node 26 なので誰も気づけなかった)。
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: excel/scrap-metal-system/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      # tsc の堆の上限。既定は機の記憶の 1/4（8GB の runner で約 2GB）で、型検査がそこへ届いた
+      # （2026-11-25 #1883: Mark-Compact 2042MB → heap out of memory・exit 134。型 67 万 → 79 万 / 2 週間）。
+      # Vercel の構築機も 8GB で同じ壁なので vercel.json の buildCommand と揃えて動かすこと。
+      - run: npm run typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+      - run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+
+  frontend-test:
+    name: Frontend test (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    timeout-minutes: 30
+    strategy:
+      # 1 つの分片が落ちても他は最後まで回す（どの分片で何件落ちたかを 1 回で全部見せる）
+      fail-fast: false
+      matrix:
+        # 分片の数はこの配列の長さだけで決まる（--shard の分母は strategy.job-total）。
+        # 増減したら門（下の frontend）が分片の番号 1..N が揃っているかを自動で見る。
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: excel/scrap-metal-system/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'   # 20 へ下げない理由は frontend-checks の注記
+          cache: npm
+          cache-dependency-path: excel/scrap-metal-system/frontend/package-lock.json
+      - run: npm ci
+      # 計算ロジック（値引き行の符号・丸め）と入力フィルタの回帰ゲート。
+      # 後端の SlipServiceCalculationTest と対になっており、1円のズレも通さない。
+      #
+      # --maxWorkers=2: 私有倉庫の標準 runner は 2 核（後端 job の nproc 実測）。vitest の既定は
+      #   「核数 − 1」＝ <b>1 本</b>なので、従来はテストファイルを 1 つずつ直列に回していた
+      #   （2783s ≒ import 532 + environment 513 + tests 1539 + transform 86 の単純和）。
+      #   各ファイルは従来どおり別の子プロセスで隔離されたまま（pool/isolate は既定のまま）で、
+      #   同時に 2 つ走るだけ。手元（多核）ではもともと並列で回っている。
+      # --testTimeout=15000: 1 例ごとの打ち切り（既定 5 秒）を CI だけ 15 秒に。これは「固まった試験を
+      #   止める」ための上限で、断言ではない。直列の時代から 3.6 秒かかる守衛
+      #   （shoumeishoWording.guard「証件」が無い）が 2 本並走の揺れで 5.1 秒になり赤くなった
+      #   （PR #1585・run 43116592589 分片 1）。固まった試験は 15 秒で従来どおり赤くなる。
+      #   ⚠️ waitFor の待ちは触っていない（あちらは競合を隠すので伸ばさない規則のまま）。
+      # --reporter=json: この分片が<b>実際に</b>回したファイルの一覧を門へ渡す（取りこぼし検知）。
+      - name: Run vitest shard
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/frontend-shard"
+          mkdir -p "$out"
+          echo "$SHARD" > "$out/index.txt"
+          echo "$SHARD_TOTAL" > "$out/total.txt"
+          # 全量の一覧（--filesOnly は import しないので 1 秒未満）。⚠️ `vitest list` は --shard を無視する
+          npx vitest list --filesOnly | sort > "$out/all-files.txt"
+          npm run test -- --shard="$SHARD/$SHARD_TOTAL" --maxWorkers=2 --testTimeout=15000 \
+            --reporter=default --reporter=json --outputFile.json="$out/report.json"
+          node -e '
+            const path = require("node:path");
+            const report = require(process.argv[1]);
+            for (const t of report.testResults) console.log(path.relative(process.cwd(), t.name));
+          ' "$out/report.json" | sort > "$out/ran-files.txt"
+          rm "$out/report.json"
+          echo "shard $SHARD/$SHARD_TOTAL ran $(wc -l < "$out/ran-files.txt") of $(wc -l < "$out/all-files.txt") test files"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/frontend-shard/
+          if-no-files-found: error
+          retention-days: 3
+
+  frontend:
+    name: Frontend (lint + typecheck + test + build)
+    needs: [changes, frontend-checks, frontend-test]
+    if: ${{ !cancelled() }}
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    steps:
+      - name: Check selection result
+        env:
+          SELECTION_RESULT: ${{ needs.changes.result }}
+          RUN_CHECK: ${{ needs.changes.outputs.frontend }}
+        run: |
+          set -e
+          test "$SELECTION_RESULT" = success
+          case "$RUN_CHECK" in true|false) ;; *) exit 1 ;; esac
+      # 対象のときは 2 つとも success でなければ赤（failure / cancelled / skipped はすべて不可）。
+      # matrix の結果は 1 つでも落ちれば failure、1 つでも取り消されれば cancelled になる。
+      - name: Check lint/typecheck/build and every test shard
+        if: needs.changes.outputs.frontend == 'true'
+        env:
+          CHECKS_RESULT: ${{ needs.frontend-checks.result }}
+          TEST_RESULT: ${{ needs.frontend-test.result }}
+        run: |
+          echo "lint+typecheck+build: $CHECKS_RESULT / test shards: $TEST_RESULT"
+          test "$CHECKS_RESULT" = success
+          test "$TEST_RESULT" = success
+      - uses: actions/download-artifact@v4
+        if: needs.changes.outputs.frontend == 'true'
+        with:
+          pattern: frontend-shard-*
+          path: shards
+      # 🔴 分片で 1 ファイルも漏れていないこと・二重に回っていないことを機械で確かめる。
+      #    各分片が実際に回したファイル（JSON 報告）を足し合わせ、全量の一覧と完全一致させる。
+      - name: Verify shards covered every test file exactly once
+        if: needs.changes.outputs.frontend == 'true'
+        working-directory: shards
+        run: |
+          set -euo pipefail
+          total=$(cat */total.txt | sort -u)
+          [[ "$total" =~ ^[1-9][0-9]*$ ]]   # 全分片が同じ分母を書いていること（空・食い違いは不可）
+          test "$(cat */index.txt | sort -n | paste -sd' ' -)" = "$(seq 1 "$total" | paste -sd' ' -)"
+          test "$(cat */all-files.txt | sort | uniq -c | awk '{print $1}' | sort -u)" = "$total"
+          all=$(ls -d */ | head -1)all-files.txt
+          for d in */; do echo "${d%/}: $(wc -l < "$d/ran-files.txt") files"; done
+          dup=$(cat */ran-files.txt | sort | uniq -d)
+          if [ -n "$dup" ]; then echo "::error::ran in more than one shard:"; echo "$dup"; exit 1; fi
+          if ! diff <(sort "$all") <(cat */ran-files.txt | sort); then
+            echo "::error::shards did not run exactly the full test file list ('<' = never ran, '>' = not in the list)"
+            exit 1
+          fi
+          test "$(wc -l < "$all")" -gt 0
+          echo "OK: $total shards ran all $(wc -l < "$all") test files exactly once"
+
+  kaisha-web:
+    name: Kaisha Web (lint + typecheck + test + build)
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    defaults:
+      run:
+        working-directory: excel/scrap-metal-system/kaisha-web
+    steps:
+      - name: Check selection result
+        working-directory: ${{ github.workspace }}
+        env:
+          SELECTION_RESULT: ${{ needs.changes.result }}
+          RUN_CHECK: ${{ needs.changes.outputs.kaisha_web }}
+        run: |
+          set -e
+          test "$SELECTION_RESULT" = success
+          case "$RUN_CHECK" in true|false) ;; *) exit 1 ;; esac
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.kaisha_web == 'true'
+      - uses: actions/setup-node@v4
+        if: needs.changes.outputs.kaisha_web == 'true'
+        with:
+          # frontend/ と同じ理由で 22（jsdom 30 は Node 22.22+ を要求する）
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: excel/scrap-metal-system/kaisha-web/package-lock.json
+      - run: npm ci
+        if: needs.changes.outputs.kaisha_web == 'true'
+      - run: npm run lint
+        if: needs.changes.outputs.kaisha_web == 'true'
+      - run: npm run typecheck
+        if: needs.changes.outputs.kaisha_web == 'true'
+      # 地域データの形・T 番号を見せない規則・端末の門・地域の選び方の回帰ゲート
+      - run: npm run test
+        if: needs.changes.outputs.kaisha_web == 'true'
+      - run: npm run build
+        if: needs.changes.outputs.kaisha_web == 'true'
+
+  scanner-agent:
+    name: Scanner Agent (lint + typecheck + test + build)
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    defaults:
+      run:
+        working-directory: excel/scrap-metal-system/scanner-agent
+    steps:
+      - name: Check selection result
+        working-directory: ${{ github.workspace }}
+        env:
+          SELECTION_RESULT: ${{ needs.changes.result }}
+          RUN_CHECK: ${{ needs.changes.outputs.scanner_agent }}
+        run: |
+          set -e
+          test "$SELECTION_RESULT" = success
+          case "$RUN_CHECK" in true|false) ;; *) exit 1 ;; esac
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.scanner_agent == 'true'
+      - uses: actions/setup-node@v4
+        if: needs.changes.outputs.scanner_agent == 'true'
+        with:
+          # 現場PC(Windows)と同じ Node 22 LTS に合わせる。
+          # ローカルは Node 26 だが、CI が通る版が現場で動く版でなければ意味がない。
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: excel/scrap-metal-system/scanner-agent/package-lock.json
+      - run: npm ci
+        if: needs.changes.outputs.scanner_agent == 'true'
+      - run: npm run lint
+        if: needs.changes.outputs.scanner_agent == 'true'
+      - run: npm run typecheck
+        if: needs.changes.outputs.scanner_agent == 'true'
+      # eSCL の XML・IPP のバイト列・JPEG の寸法・job 状態機の回帰ゲート。
+      # ⚠️ scripts/*.ps1 は Linux の CI では動かせない。あちらの受け入れ検査は
+      #    現場での `npm run probe`（runbook の手順 5〜6）が担う。
+      - run: npm run test
+        if: needs.changes.outputs.scanner_agent == 'true'
+      - run: npm run build
+        if: needs.changes.outputs.scanner_agent == 'true'
+
+  field-frontend:
+    name: Field Frontend (test + build + subpath)
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    defaults:
+      run:
+        working-directory: excel/scrap-metal-system/field-frontend
+    steps:
+      # Keep a result present, and fail when selection failed or is unknown.
+      # Registering this new check in branch protection is a separate repository setting.
+      - name: Check selection result
+        working-directory: ${{ github.workspace }}
+        env:
+          SELECTION_RESULT: ${{ needs.changes.result }}
+          RUN_CHECK: ${{ needs.changes.outputs.field_frontend }}
+        run: |
+          set -e
+          test "$SELECTION_RESULT" = success
+          case "$RUN_CHECK" in true|false) ;; *) exit 1 ;; esac
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.field_frontend == 'true'
+      - uses: actions/setup-node@v4
+        if: needs.changes.outputs.field_frontend == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: excel/scrap-metal-system/field-frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        if: needs.changes.outputs.field_frontend == 'true'
+      - name: Source behavior tests
+        run: env -u SOURCE_SIDE -u CANDIDATE node --test --test-concurrency=4 --test-reporter=tap src/*.test.mjs
+        if: needs.changes.outputs.field_frontend == 'true'
+      - run: npm run build
+        if: needs.changes.outputs.field_frontend == 'true'
+        env:
+          VITE_FIELD_API_BASE_URL: ''
+      - run: npm run test:sites
+        if: needs.changes.outputs.field_frontend == 'true'
+      - run: npm run build:field
+        if: needs.changes.outputs.field_frontend == 'true'
+        env:
+          VITE_FIELD_API_BASE_URL: ''
+      - run: npm run test:field-build
+        if: needs.changes.outputs.field_frontend == 'true'
+
+  scale-agent:
+    name: Scale Agent (Python unittest)
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    defaults:
+      run:
+        working-directory: excel/scrap-metal-system/scale-agent
+    steps:
+      - name: Check selection result
+        working-directory: ${{ github.workspace }}
+        env:
+          SELECTION_RESULT: ${{ needs.changes.result }}
+          RUN_CHECK: ${{ needs.changes.outputs.scale_agent }}
+        run: |
+          set -e
+          test "$SELECTION_RESULT" = success
+          case "$RUN_CHECK" in true|false) ;; *) exit 1 ;; esac
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.scale_agent == 'true'
+      # 事務所 PC の手順書（WINDOWS-INSTALL-zh.md）が求める最低版 3.10 で回す。
+      # 標準ライブラリだけなので依存の取得は無い。Windows の口（winreg・CreateFileW）は
+      # 試験側で差し替えてあり、Linux でも走る（2026-11-10・#1472 の A 意見 6）。
+      - uses: actions/setup-python@v5
+        if: needs.changes.outputs.scale_agent == 'true'
+        with:
+          python-version: '3.10'
+      - run: python3 -I -m unittest discover -s tests -t .
+        if: needs.changes.outputs.scale_agent == 'true'
+
+  camera-agent:
+    name: Camera Agent (Python unittest)
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    defaults:
+      run:
+        working-directory: excel/scrap-metal-system/camera-agent
+    steps:
+      - name: Check selection result
+        working-directory: ${{ github.workspace }}
+        env:
+          SELECTION_RESULT: ${{ needs.changes.result }}
+          RUN_CHECK: ${{ needs.changes.outputs.camera_agent }}
+        run: |
+          set -e
+          test "$SELECTION_RESULT" = success
+          case "$RUN_CHECK" in true|false) ;; *) exit 1 ;; esac
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.camera_agent == 'true'
+      # 事務所 Windows の監視カメラ代理（#1503）。標準ライブラリだけ・模擬 NVR で全部走る。秤の代理と同じ最低版 3.10
+      - uses: actions/setup-python@v5
+        if: needs.changes.outputs.camera_agent == 'true'
+        with:
+          python-version: '3.10'
+      - run: python3 -I -m unittest discover -s tests -t .
+        if: needs.changes.outputs.camera_agent == 'true'
+
+  store-agent:
+    name: Store Agent (lint + typecheck + test)
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    defaults:
+      run:
+        working-directory: excel/scrap-metal-system/store-agent
+    steps:
+      - name: Check selection result
+        working-directory: ${{ github.workspace }}
+        env:
+          SELECTION_RESULT: ${{ needs.changes.result }}
+          RUN_CHECK: ${{ needs.changes.outputs.store_agent }}
+        run: |
+          set -e
+          test "$SELECTION_RESULT" = success
+          case "$RUN_CHECK" in true|false) ;; *) exit 1 ;; esac
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.store_agent == 'true'
+      - uses: actions/setup-node@v4
+        if: needs.changes.outputs.store_agent == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: excel/scrap-metal-system/store-agent/package-lock.json
+      - run: npm ci
+        if: needs.changes.outputs.store_agent == 'true'
+      - run: npm run lint
+        if: needs.changes.outputs.store_agent == 'true'
+      - run: npm run typecheck
+        if: needs.changes.outputs.store_agent == 'true'
+      - run: npm test
+        if: needs.changes.outputs.store_agent == 'true'
+
+  # 店舗アプリの安装包（第 2 期・裁定 269〔仮番〕）。scanner-agent を中に入れるので、どちらが変わっても組む。
+  # 🔴 安装した店舗アプリは試験用の宛先（127.0.0.1:9・つながらない）でしか起こさない —— 正式の後端へ鍵を取りに行かない。
+  store-agent-windows:
+    name: Store Agent Windows (DPAPI + installer + smoke)
+    needs: changes
+    # 🔴 Windows の 2 job は手動実行（workflow_dispatch）のときだけ走る（2026-12-06・大王「平时不跑，发布前手动跑」）。
+    #    GitHub の Windows 機は分単位で課金され、予算 $0 では起動すらしない。PR・main への push では走らせない。
+    #    走らせる機械は repo 変数 CI_WINDOWS_RUNNER（JSON・未設定なら windows-latest）。
+    if: github.event_name == 'workflow_dispatch' && (needs.changes.outputs.store_agent == 'true' || needs.changes.outputs.scanner_agent == 'true')
+    runs-on: ${{ fromJSON(vars.CI_WINDOWS_RUNNER || '"windows-latest"') }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: excel/scrap-metal-system/store-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Tests on Windows (including the real DPAPI round trip)
+        run: npm test
+      - name: Install Inno Setup
+        shell: powershell
+        run: choco install innosetup -y --no-progress
+      - name: Build the installer
+        shell: powershell
+        run: .\packaging\build-package.ps1
+      - name: Silent install, start once, see the enrollment page, uninstall
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Get-ChildItem build\RecycleNavi-StoreApp-*.exe | Select-Object -First 1
+          Start-Process -Wait -FilePath $exe.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER'
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\RecycleNavi\StoreApp'
+          foreach ($f in 'node\node.exe','store-agent\dist\main.js','scanner-agent\dist\main.js','start-store-app.vbs') {
+            if (-not (Test-Path (Join-Path $app $f))) { throw "missing $f" }
+          }
+          $startup = [Environment]::GetFolderPath('Startup')
+          if (-not (Get-ChildItem $startup -Filter '*.lnk' | Where-Object { $_.Name -like 'RecycleNavi*' })) { throw 'startup shortcut missing' }
+          $env:STORE_APP_API_BASE = 'http://127.0.0.1:9/api'
+          $env:STORE_APP_UI_PORT = '47899'
+          $env:STORE_APP_DATA_DIR = Join-Path $env:RUNNER_TEMP 'store-app-data'
+          $p = Start-Process -PassThru -WindowStyle Hidden -FilePath (Join-Path $app 'node\node.exe') -ArgumentList (Join-Path $app 'store-agent\dist\main.js')
+          $ok = $false
+          for ($i = 0; $i -lt 20 -and -not $ok; $i++) {
+            Start-Sleep -Seconds 1
+            try { $ok = (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:47899/).Content -match '6' } catch { }
+          }
+          Stop-Process -Id $p.Id -Force
+          if (-not $ok) { throw 'enrollment page did not open' }
+          $uninst = Get-ChildItem $app -Filter 'unins*.exe' | Select-Object -First 1
+          Start-Process -Wait -FilePath $uninst.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-app-installer
+          path: excel/scrap-metal-system/store-agent/build/RecycleNavi-StoreApp-*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  scanner-agent-windows:
+    name: Scanner Agent Windows (isolation + native PDF + installer syntax)
+    needs: changes
+    # 🔴 Windows の 2 job は手動実行（workflow_dispatch）のときだけ走る（2026-12-06・大王「平时不跑，发布前手动跑」）。
+    #    GitHub の Windows 機は分単位で課金され、予算 $0 では起動すらしない。PR・main への push では走らせない。
+    #    走らせる機械は repo 変数 CI_WINDOWS_RUNNER（JSON・未設定なら windows-latest）。
+    if: github.event_name == 'workflow_dispatch' && needs.changes.outputs.scanner_agent == 'true'
+    runs-on: ${{ fromJSON(vars.CI_WINDOWS_RUNNER || '"windows-latest"') }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: excel/scrap-metal-system/scanner-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: excel/scrap-metal-system/scanner-agent/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      # Synthetic artifacts and local IPC only: no scanner key, backend or printer connection.
+      - run: npx vitest run src/config.test.ts src/util/singleInstance.test.ts src/slipPrintTest.test.ts src/print/slipPdfRaster.test.ts
+      - name: Parse Windows PowerShell installer without executing it
+        shell: powershell
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'scripts\install-windows.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | Format-List; throw 'Installer syntax invalid' }

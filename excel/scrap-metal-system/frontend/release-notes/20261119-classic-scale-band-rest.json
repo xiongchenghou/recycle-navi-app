@@ -1,0 +1,8 @@
+{
+  "date": "2026-11-19",
+  "area": "scale",
+  "visible": true,
+  "ja": "量り終えたら下の大秤の帯は灰色になり、この伝票の正味を出します。「もう一度量る」で戻せます",
+  "zh": "称完后底部大秤条变灰，显示这张单的正味；点「もう一度量る」可以叫回",
+  "en": "After weighing, the scale band turns grey and shows this slip's net. Press Weigh again to bring it back"
+}

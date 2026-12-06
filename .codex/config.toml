@@ -1,0 +1,30 @@
+[shell_environment_policy]
+inherit = "core"
+
+[shell_environment_policy.set]
+CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS = "1"
+
+[mcp_servers.figma]
+url = "https://mcp.figma.com/mcp"
+
+[mcp_servers.figma-remote-mcp]
+url = "https://mcp.figma.com/mcp"
+
+[mcp_servers.github]
+url = "https://api.githubcopilot.com/mcp/"
+
+[mcp_servers.notion]
+url = "https://mcp.notion.com/mcp"
+
+[mcp_servers.sentry]
+url = "https://mcp.sentry.dev/mcp"
+
+[mcp_servers.slack]
+url = "https://mcp.slack.com/mcp"
+
+[mcp_servers.vba-mcp-server]
+command = 'C:\Users\alex\projects\vba-mcp-server\.venv\Scripts\python.exe'
+args = ['C:\Users\alex\projects\vba-mcp-server\server.py']
+
+[mcp_servers.vercel]
+url = "https://mcp.vercel.com"

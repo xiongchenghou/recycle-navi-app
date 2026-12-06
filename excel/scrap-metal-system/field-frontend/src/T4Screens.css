@@ -1,0 +1,87 @@
+/* Product-only additions to the generated T4v19.css. Values come from the draft (its inline styles, its artifact
+   skeleton, its :root tokens); nothing here restyles a draft element. No !important, no colour outside the tokens. */
+
+/* The T4 screen fills the connected FIELD page. The draft's artifact skeleton gives body font 14px / normal. */
+.c-field-connection-live:has(>[data-t4]){height:100dvh;min-height:0;overflow:hidden}
+.c-field-connection-live>[data-t4]{flex:1 1 0;min-height:0}
+[data-t4]{font-size:14px;line-height:normal;font-weight:400;font-style:normal;font-synthesis:weight style small-caps;-webkit-text-size-adjust:100%}
+
+/* The draft writes these as inline styles. */
+[data-t4] .t4-zone h2 .t4-movenote{font-size:14px;color:var(--sub);font-weight:600;margin-left:14px}
+[data-t4] .t4-platemode{font-size:16px;color:var(--sub);font-weight:700}
+
+/* ≡ is the draft's .menu button; the menu itself (language, fullscreen, end connection) is the existing one. */
+[data-t4] .t4-menuhost{position:relative;display:flex;flex:none}
+[data-t4] summary.t4-menu{display:inline-flex;align-items:center;justify-content:center;text-align:center;padding:1px 6px;list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+[data-t4] summary.t4-menu::-webkit-details-marker{display:none}
+[data-t4] .t4-menuhost>.c-field-connection-menu-body{top:60px}
+
+/* The live shift (営業用) uses the one blue; テスト用 keeps the draft's orange badge. */
+[data-t4] .t4-badge[data-shift-mode="LIVE"]{background:var(--blue);color:var(--card)}
+
+/* The keypad appears in place without moving its keys: a scaling entry lets a quick first tap land on a
+   neighbouring key while the box is still growing (DT3 dropped-digit finding). The draft's fade is kept. */
+@keyframes t4-popIn-still{from{opacity:0}to{opacity:1}}
+[data-t4] #t4-pop.t4-on{animation-name:t4-popIn-still}
+
+/* Product states the draft has no picture for: list/connection/deletion notices and the deletion-result query.
+   They use the draft's amber band colours and never move the screen. */
+/* Bottom centre: on the home below the trucks, on the plate / detail pages just above the footer, so no header
+   control, truck or footer button is ever covered; below the keypad (40/45), picker (70) and dialogs (80). */
+[data-t4] .t4-toasts{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:6px;width:max-content;max-width:min(640px,calc(100vw - 32px));pointer-events:none}
+[data-t4]:is([data-t4-screen="plate"],[data-t4-screen="detail"]) .t4-toasts{bottom:96px}
+[data-t4] .t4-toast{margin:0;display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:12px;background:var(--amberbg);color:var(--amber);font-size:16px;font-weight:800;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.15);pointer-events:auto}
+[data-t4] .t4-toast button{flex:none;height:40px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--blue);font-size:15px;font-weight:800}
+[data-t4] .t4-dq{position:absolute;left:50%;transform:translateX(-50%);bottom:-48px;z-index:5;min-height:44px;padding:4px 12px;border-radius:12px;border:1.5px solid var(--blue);background:var(--card);color:var(--blue);font-size:14px;font-weight:800;white-space:nowrap}
+
+/* The draft's inline arrow colour in 雑質 → 扣 kg. */
+[data-t4] #t4-rows td.t4-calc>.t4-arr{color:#8a909c}
+/* Screen-reader-only text (keypad unit, refusal line). */
+[data-t4] .t4-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* An expression Enter cannot accept stays on the keypad in amber. */
+[data-t4] #t4-pop .t4-popt .t4-val.t4-err{color:var(--amber)}
+/* The send question confirms with the one blue (the draft's .dlg has only the red delete action). */
+[data-t4] .t4-dlg .t4-row .t4-primary{background:var(--blue);border-color:var(--blue);color:var(--card)}
+/* Item picker additions: no previous item, search field, catalog notes. */
+[data-t4] .t4-picker .t4-same-none{display:flex;align-items:center;padding:0 18px;background:var(--card);color:var(--sub)}
+[data-t4] .t4-picker .t4-picksearch{margin:10px 0 0}
+[data-t4] .t4-picker .t4-picknote{margin:10px 0 0;display:flex;align-items:center;gap:12px;color:var(--amber);font-size:16px;font-weight:800}
+[data-t4] .t4-picker .t4-picknote button{height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--blue);font-weight:800}
+[data-t4] .t4-picker .t4-tile small{color:var(--sub);font-size:14px}
+
+/* Item picker on DT3 (2026-10-12): recent items are one sliding row above the draft's six category columns; a long name wraps
+   inside its tile (the tile grows from the draft's 62px) instead of spilling over the next tile. */
+[data-t4] .t4-picker .t4-board{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+[data-t4] .t4-picker .t4-tile{height:auto;min-height:62px;overflow-wrap:anywhere}
+[data-t4] .t4-picker .t4-recent{flex:none;display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px;border-radius:14px;background:var(--card);overflow-x:auto;overscroll-behavior-x:contain}
+[data-t4] .t4-picker .t4-recent-h{flex:none;align-self:stretch;display:flex;align-items:center;padding:0 10px;border-radius:8px;background:var(--blue);color:var(--card);font-size:16px;font-weight:800;white-space:nowrap}
+[data-t4] .t4-picker .t4-recent .t4-tile{flex:none;width:auto;min-width:120px;max-width:280px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Connection lost (product state, no draft picture): a band under the top bar, laid out like the draft's own sent band
+   (.t4-band) in the draft's notice colours (.t4-need). It is part of the page, so it pushes the table down and covers no control. */
+[data-t4] .t4-offline{display:flex;align-items:center;flex:none;margin:10px 0 0;padding:10px 16px;border-radius:12px;background:var(--amberbg);color:var(--amber);font-size:17px;font-weight:800}
+/* In landscape the table has a few px to spare: the band (56px with its gap) would push 「＋ 行を追加」 out of sight (DT3). While
+   the band shows, the rows give back exactly that: 7 x 8px (58 -> 50px, still a large touch target). Portrait has room. */
+@media (orientation:landscape){[data-t4] #t4-detail:has(> .t4-offline) td{height:50px}}
+
+/* Language switcher: each language in its own name and its own font (not the screen's). Landscape fits the four names at 14px;
+   portrait keeps the globe beside the chosen name as the way in. */
+[data-t4] .t4-lang button{white-space:nowrap}
+[data-t4] .t4-lang button[lang=ja]{font-family:-apple-system,"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif}
+[data-t4] .t4-lang button[lang=zh-CN]{font-family:-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC","Hiragino Sans GB",sans-serif}
+[data-t4] .t4-lang button:is([lang=en],[lang=vi]){font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif}
+@media (max-width:1300px){[data-t4] .t4-lang button{font-size:14px;min-width:0;padding:0 8px}}
+@media (max-width:820px){[data-t4] .t4-lang svg{display:block;margin:0 2px 0 4px}[data-t4] .t4-lang button{font-size:15px;padding:0 6px}}
+
+/* D (v20 review): in the draft the car zone scrolled 38 px with nothing below — .cars took min-height:100% of the zone on top of
+   the zone's heading. The cars fill what the heading leaves (flex:1); dragged cars past the edge still scroll the zone. */
+[data-t4] .t4-zone .t4-cars{min-height:0}
+
+/* A car leaving the list pops like a bubble where it stood: a little larger and fading out, transform and opacity only (absolutely
+   placed, so nothing else moves). Not clickable meanwhile; with reduced motion it is simply gone. */
+[data-t4] .t4-carwrap.t4-popping{pointer-events:none;cursor:default;transform-origin:50% 55%;animation:t4-bubble-pop .35s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes t4-bubble-pop{0%{transform:scale(1);opacity:1}55%{transform:scale(1.14);opacity:.55}100%{transform:scale(1.28);opacity:0}}
+@media (prefers-reduced-motion:reduce){[data-t4] .t4-carwrap.t4-popping{animation:none;opacity:0}}
+
+/* A row whose item the catalog does not hold yet (still arriving): a quiet grey bar instead of an error-looking sentence. */
+[data-t4] .t4-namewait{display:inline-block;width:5.5em;max-width:90%;height:.8em;border-radius:6px;background:var(--calc);vertical-align:middle}

@@ -1,0 +1,7 @@
+/* Read-only history can be long; keep its close action reachable while scrolling. */
+.product-history-dialog .system-modal__header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: rgb(var(--card-bg));
+}

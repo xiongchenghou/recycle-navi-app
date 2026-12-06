@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.jinwa-recycle.com/schemas/catalog-publication-wire-v1.json",
+  "title": "Jinwa catalog publication wire v1",
+  "description": "Observation-only compatibility schema for proving the currently deployed website consumer can parse and verify wire v1. New producers must emit wire v2 only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "sourceId",
+    "revision",
+    "effectiveAt",
+    "publishedAt",
+    "items",
+    "checksum"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "eventId": { "type": "string", "format": "uuid" },
+    "sourceId": { "const": "web_order_system" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "effectiveAt": { "type": "string", "format": "date-time" },
+    "publishedAt": { "type": "string", "format": "date-time" },
+    "items": {
+      "type": "array",
+      "minItems": 18,
+      "maxItems": 18,
+      "items": { "$ref": "#/$defs/item" }
+    },
+    "checksum": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "slug",
+        "displayMode",
+        "priceLow",
+        "priceHigh",
+        "unit",
+        "taxIncluded",
+        "featured",
+        "active",
+        "sortOrder",
+        "effectiveDate",
+        "validUntil"
+      ],
+      "properties": {
+        "slug": {
+          "type": "string",
+          "enum": [
+            "iron-scrap",
+            "copper-scrap",
+            "copper-pipe",
+            "single-core-wire",
+            "three-core-wire",
+            "power-tools",
+            "gunmetal",
+            "brass",
+            "va-wire",
+            "mixed-wire",
+            "stainless-steel",
+            "motors",
+            "aluminum-sash",
+            "aluminum-wheels",
+            "industrial-mixed-scrap",
+            "premium-mixed-scrap",
+            "batteries",
+            "water-heaters"
+          ]
+        },
+        "displayMode": {
+          "type": "string",
+          "enum": ["highest", "reference", "range", "quote"]
+        },
+        "priceLow": { "type": ["integer", "null"], "minimum": 0 },
+        "priceHigh": { "type": ["integer", "null"], "minimum": 0 },
+        "unit": { "type": "string", "enum": ["kg", "t", "item"] },
+        "taxIncluded": { "const": true },
+        "featured": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "effectiveDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "validUntil": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "displayMode": { "const": "quote" } },
+            "required": ["displayMode"]
+          },
+          "then": {
+            "properties": {
+              "priceLow": { "type": "null" },
+              "priceHigh": { "type": "null" }
+            }
+          },
+          "else": {
+            "properties": {
+              "priceLow": { "type": "integer", "minimum": 1 },
+              "priceHigh": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$comment": "Additional invariants enforced by application contract tests: each canonical slug appears exactly once; reference and highest have equal positive integer prices; range has priceLow <= priceHigh; validUntil is not earlier than effectiveDate; at most four active items are featured; wire v1 featured, active and sortOrder equal catalog-items.json."
+}

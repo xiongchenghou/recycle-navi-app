@@ -1,0 +1,327 @@
+/*
+ * お客様に見せる「相場のうごき」頁（/trend・ログインなし）。大王 2026-11-19「照这版做」（草稿 X3Afrp68Sse3zB1MH4fxvX）。
+ * 手機の一列: 品目を選ぶ → 一言（値上がり/値下がり）→ 線 → 当店の買取価格。
+ * 色は頁の根（.mt-page）に閉じる —— 操作員の画面の配色・語義 token には触れない。
+ * 赤＝値上がり・緑＝値下がり（日本・中国の相場表の慣れ）＋矢印と言葉を必ず添える（色だけに頼らない）。
+ */
+.mt-page {
+  --mt-bg: #f5f5f7; --mt-surface: #ffffff; --mt-ink: #1d1d1f; --mt-ink2: #48484d; --mt-muted: #6e6e73; --mt-line: #e3e3e8;
+  --mt-accent: #0071e3; --mt-accent-bg: #e6f1fd;
+  --mt-up: #d70015; --mt-up-bg: #ffe6e8; --mt-down: #1d7a34; --mt-down-bg: #e1f5e6; --mt-flat: #5d5d63; --mt-flat-bg: #ececf0;
+  min-height: 100vh; min-height: 100dvh;
+  background: var(--mt-bg); color: var(--mt-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "Segoe UI", sans-serif;
+  font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+}
+.mt-page[lang^="zh"] {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", sans-serif;
+}
+.dark .mt-page {
+  --mt-bg: #000000; --mt-surface: #1c1c1e; --mt-ink: #f5f5f7; --mt-ink2: #c7c7cc; --mt-muted: #98989d; --mt-line: #38383a;
+  --mt-accent: #0a84ff; --mt-accent-bg: #0f2e4d;
+  --mt-up: #ff6961; --mt-up-bg: #4a1a1c; --mt-down: #30d158; --mt-down-bg: #12371f; --mt-flat: #aeaeb2; --mt-flat-bg: #2c2c2e;
+  color-scheme: dark;
+}
+
+.mt-wrap {
+  max-width: 720px; margin: 0 auto; padding-block: 14px 32px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 12px;
+}
+.mt-page button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+.mt-page button:focus-visible { outline: 2px solid var(--mt-accent); outline-offset: 2px; }
+
+/* 戻る（大王 11-24）: 開いた時から在る＝後から何も押し下げない（裁定 111） */
+.mt-back { display: inline-flex; width: fit-content; justify-self: start; align-self: start; align-items: center; gap: 6px; min-height: 48px; padding: 0 14px 0 8px; margin: 0 0 4px -8px; border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--mt-ink2); }
+.mt-back:hover { background: var(--mt-flat-bg); }
+.mt-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mt-shop { font-size: 12px; color: var(--mt-muted); letter-spacing: .08em; }
+.mt-title { font-size: 24px; line-height: 1.2; margin: 2px 0 0; font-weight: 700; text-wrap: balance; }
+/* 更新日は応答が来てから入る。行の高さを先に取っておく（来たときに下を押し下げない・裁定 111） */
+.mt-upd { font-size: 12px; color: var(--mt-muted); margin: 2px 0 0; min-height: 18px; }
+.mt-lang { display: flex; gap: 2px; background: var(--mt-flat-bg); border-radius: 10px; padding: 2px; }
+.mt-lang button { min-height: 44px; min-width: 52px; padding: 0 10px; border-radius: 8px; font-size: 13px; color: var(--mt-ink2); }
+.mt-lang button[aria-pressed="true"] { background: var(--mt-surface); color: var(--mt-ink); font-weight: 600; }
+
+/* 品目の釦は名前の長さなりの幅で並べる（等幅の升目だと 375px で「ステンレス」が 2 行に折れた・2026-11-19） */
+.mt-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mt-page .mt-chip {
+  flex: 1 1 88px; white-space: nowrap;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 48px; padding: 8px 12px;
+  background: var(--mt-surface); border: 1.5px solid var(--mt-line); border-radius: 12px;
+  font-size: 15px; font-weight: 600; text-align: left;
+}
+.mt-page .mt-chip[aria-pressed="true"] { border-color: var(--mt-accent); background: var(--mt-accent-bg); }
+/* 矢印は応答が来てから入る。幅を先に取っておく */
+.mt-arw { font-size: 14px; min-width: 14px; text-align: center; }
+.mt-up { color: var(--mt-up); } .mt-down { color: var(--mt-down); } .mt-flat { color: var(--mt-flat); }
+
+.mt-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; background: var(--mt-flat-bg); border-radius: 10px; padding: 2px; }
+.mt-seg button { min-height: 48px; border-radius: 8px; font-size: 14px; color: var(--mt-ink2); }
+.mt-seg button[aria-pressed="true"] { background: var(--mt-surface); color: var(--mt-ink); font-weight: 600; }
+
+.mt-card { background: var(--mt-surface); border-radius: 16px; padding: 16px; }
+.mt-vlabel { margin: 0; font-size: 14px; color: var(--mt-ink2); min-height: 21px; }
+/*
+ * 一言の行。760px 未満は必ず 2 段（札 ／ 差額＋率）・段の高さも固定 —— 言葉や桁の長さで折り返しが変わると、
+ * 品目や期間を切り替えるたびに下の図が上下する（裁定 111。本番の写しで 29px 動いた・2026-11-19）。
+ */
+.mt-vmain { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 44px 36px; align-items: center; justify-items: start; gap: 8px 10px; margin: 8px 0 6px; }
+.mt-vmain > .mt-pill, .mt-vmain > .mt-wait { grid-column: 1 / -1; }
+.mt-vmain > .mt-wait { grid-row: 1 / -1; }
+.mt-vdiff { white-space: nowrap; }
+.mt-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 6px 16px; font-size: 24px; font-weight: 700; line-height: 1.3; }
+.mt-pill.mt-up { background: var(--mt-up-bg); } .mt-pill.mt-down { background: var(--mt-down-bg); } .mt-pill.mt-flat { background: var(--mt-flat-bg); }
+.mt-vdiff { font-size: 30px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; }
+.mt-vsub { margin: 0; font-size: 14px; color: var(--mt-ink2); min-height: 21px; }
+.mt-vsub b { font-weight: 600; color: var(--mt-ink); }
+.mt-wait { color: var(--mt-muted); font-size: 15px; }
+
+/* 図の見出し。長い説明（「ステンレスの値段はニッケルの相場に連動します」）は自分の枠の中で 2 行まで折り返す。
+   単位は右上から動かさず、狭い画面では 2 行ぶんの高さを先に取る（品目を替えても図が動かない・裁定 111） */
+.mt-ccap { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 20px; min-height: 40px; color: var(--mt-muted); margin: 0 0 6px; }
+.mt-ccap > :first-child { min-width: 0; text-wrap: balance; }
+.mt-ccap > :last-child { flex: none; white-space: nowrap; }
+.mt-chart { position: relative; touch-action: pan-y; }
+.mt-chart svg { display: block; width: 100%; overflow: visible; }
+.mt-chart svg[data-dir="up"] { --mt-c: var(--mt-up); }
+.mt-chart svg[data-dir="down"] { --mt-c: var(--mt-down); }
+.mt-chart svg[data-dir="flat"] { --mt-c: var(--mt-flat); }
+/* 図の代わりに出す一言（読み込み中・準備中・失敗）。図と同じ高さの枠の真ん中 */
+.mt-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--mt-muted); text-align: center; }
+.mt-page .mt-retry { min-height: 48px; padding: 0 20px; border-radius: 12px; background: var(--mt-accent); color: #ffffff; font-weight: 600; }
+.mt-g-grid { stroke: var(--mt-line); stroke-width: 1; }
+.mt-g-tick { fill: var(--mt-muted); font-size: 11px; }
+.mt-g-line { fill: none; stroke: var(--mt-c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.mt-g-ref { stroke: var(--mt-muted); stroke-width: 1; stroke-dasharray: 4 4; }
+.mt-g-drop { stroke: var(--mt-c); stroke-width: 2; stroke-dasharray: 2 4; stroke-linecap: round; }
+.mt-g-dot { fill: var(--mt-c); stroke: var(--mt-surface); stroke-width: 2; }
+.mt-g-lbl { fill: var(--mt-ink); font-size: 13px; font-weight: 700; stroke: var(--mt-surface); stroke-width: 4; paint-order: stroke; stroke-linejoin: round; }
+.mt-g-reflbl { fill: var(--mt-ink2); font-size: 12px; stroke: var(--mt-surface); stroke-width: 4; paint-order: stroke; stroke-linejoin: round; }
+.mt-g-cross { stroke: var(--mt-ink2); stroke-width: 1; }
+.mt-stop-top { stop-color: var(--mt-c); stop-opacity: .2; }
+.mt-stop-bottom { stop-color: var(--mt-c); stop-opacity: 0; }
+.mt-tip {
+  position: absolute; top: 0; pointer-events: none; transform: translateX(-50%);
+  background: var(--mt-ink); color: var(--mt-surface); border-radius: 8px; padding: 5px 9px; font-size: 12px; line-height: 1.35; white-space: nowrap;
+}
+.mt-tip b { font-size: 14px; }
+.mt-details { margin-top: 8px; font-size: 13px; }
+.mt-details summary { color: var(--mt-accent); cursor: pointer; padding: 12px 0; width: fit-content; }
+.mt-table { border-collapse: collapse; width: 100%; max-width: 320px; }
+.mt-table td, .mt-table th { padding: 5px 0; border-bottom: 1px solid var(--mt-line); text-align: left; font-weight: 400; }
+.mt-table td:last-child, .mt-table th:last-child { text-align: right; }
+.mt-table th { color: var(--mt-muted); font-size: 12px; }
+
+.mt-stitle { margin: 0 0 4px; font-size: 16px; font-weight: 700; }
+.mt-rows { display: flex; flex-direction: column; }
+.mt-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 11px 0; border-bottom: 1px solid var(--mt-line); }
+.mt-row:last-child { border-bottom: 0; }
+.mt-nm { font-size: 16px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.mt-pr { font-size: 22px; font-weight: 700; text-align: right; white-space: nowrap; }
+.mt-pr small { font-size: 13px; font-weight: 500; color: var(--mt-muted); }
+/* 官网で「最高 ¥X」と出している品目。値の前に小さく添える（ただの単価に見せない） */
+.mt-pr .mt-pr-cap { margin-right: 4px; color: var(--mt-ink2); }
+.mt-pr-ask { font-size: 14px; font-weight: 500; color: var(--mt-ink2); text-align: right; }
+.mt-chg { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--mt-muted); }
+.mt-tag { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 1px 9px; font-weight: 600; }
+.mt-tag.mt-up { background: var(--mt-up-bg); } .mt-tag.mt-down { background: var(--mt-down-bg); } .mt-tag.mt-flat { background: var(--mt-flat-bg); }
+.mt-note { margin: 8px 0 0; font-size: 12px; color: var(--mt-muted); }
+.mt-foot { font-size: 12px; color: var(--mt-muted); margin: 0; padding: 0 4px; }
+
+@media (min-width: 640px) {
+  .mt-title { font-size: 28px; }
+  .mt-ccap { min-height: 20px; }
+}
+/* 広い画面は 1 段（幅は .mt-wrap の 656px で頭打ち。いちばん長い組合せでも収まるので折り返さない） */
+@media (min-width: 760px) {
+  .mt-vmain { display: flex; flex-wrap: nowrap; gap: 12px; min-height: 49px; }
+  .mt-pill { font-size: 28px; }
+  .mt-vdiff { font-size: 36px; }
+}
+/* 真鍮・電線・ステンレス: 頭は当店の買取価格。連動する相場は脇役なので 1 段の小さい一言（大王 11-22 問答卡）。
+   2 クラスなので上の広い画面の 28/36px にも勝つ */
+.mt-card-follow .mt-vmain { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-height: 36px; margin: 6px 0 4px; }
+.mt-card-follow .mt-pill { font-size: 17px; padding: 4px 12px; }
+.mt-card-follow .mt-vdiff { font-size: 22px; }
+
+/* ─── 全画面版（柜台の横長の画面を客へ向ける・大王 2026-11-21 問答卡 4 問＋草稿 AabsNtnNQvUcrXRCgszWQj）──────────
+   1600×900 の舞台を組んで画面へ縦横比のまま拡大縮小する（MetalTrendStage の stageFit）。寸法は全部この舞台の px。
+   切り替え・読み込み中・失敗で他の物を動かさない（裁定 111）—— 行の高さ・枠の高さは先に決めてある。 */
+@media screen { .mt-paper-only { display: none !important; } }
+.mt-stage { position: fixed; inset: 0; overflow: hidden; background: var(--mt-bg); }
+.mt-s-board { position: absolute; left: 0; top: 0; transform-origin: 0 0; color: var(--mt-ink); }
+.mt-s-board p, .mt-s-board h1, .mt-s-board h2 { margin: 0; }
+.mt-v-up { --c: var(--mt-up); --cb: var(--mt-up-bg); }
+.mt-v-down { --c: var(--mt-down); --cb: var(--mt-down-bg); }
+.mt-v-flat { --c: var(--mt-flat); --cb: var(--mt-flat-bg); }
+.mt-stage .mt-s-btn { height: 58px; border: 2px solid var(--mt-line); background: var(--mt-surface); border-radius: 14px; padding: 0 16px; font-size: 20px; font-weight: 700; white-space: nowrap; }
+.mt-stage .mt-s-btn:disabled { opacity: .45; cursor: default; }
+.mt-stage button:focus-visible { outline: 3px solid var(--mt-accent); outline-offset: 2px; }
+
+.mt-s-top { position: absolute; left: 40px; right: 40px; top: 18px; height: 92px; display: flex; align-items: center; gap: 24px; }
+.mt-s-brand { display: grid; line-height: 1.15; min-width: 0; }
+.mt-s-shop { font-size: 20px; color: var(--mt-muted); }
+.mt-s-ttl { font-size: 40px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-s-asof { font-size: 18px; color: var(--mt-muted); min-height: 21px; }
+.mt-s-spacer { flex: 1; }
+.mt-s-seg { display: inline-flex; flex: none; background: var(--mt-flat-bg); border-radius: 16px; padding: 5px; gap: 4px; }
+/* min-width 130→116（11-24「← 戻る」の席。日本語の題「非鉄金属 相場のうごき」を切らさない） */
+.mt-stage .mt-s-seg button { height: 58px; min-width: 116px; padding: 0 16px; border-radius: 12px; font-size: 24px; font-weight: 700; color: var(--mt-ink2); white-space: nowrap; }
+.mt-stage .mt-s-seg button[aria-pressed="true"] { background: var(--mt-surface); color: var(--mt-ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+.mt-s-tool { display: inline-flex; flex: none; gap: 8px; }
+.mt-s-langs { display: inline-flex; gap: 8px; }
+.mt-stage .mt-s-lang[aria-pressed="true"] { background: var(--mt-ink); color: var(--mt-surface); border-color: var(--mt-ink); }
+
+/* 一覧（5 種） */
+.mt-s-grid { position: absolute; left: 40px; right: 40px; top: 124px; bottom: 64px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
+.mt-stage .mt-s-card {
+  position: relative; min-width: 0; text-align: left; border: 2px solid var(--mt-line); background: var(--mt-surface); border-radius: 26px;
+  padding: 26px 24px 22px; display: grid; grid-template-rows: auto 30px auto auto auto 1fr auto; gap: 6px; transition: border-color .15s;
+}
+.mt-stage .mt-s-card:hover { border-color: var(--mt-accent); }
+.mt-s-nm { font-size: 46px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-s-lk { font-size: 19px; line-height: 30px; color: var(--mt-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-s-dirbox { margin-top: 8px; height: 128px; border-radius: 20px; background: var(--cb); color: var(--c); display: grid; place-items: center; align-content: center; text-align: center; line-height: 1; }
+.mt-s-ar { font-size: 58px; }
+.mt-s-wd { font-size: 46px; font-weight: 800; margin-top: 4px; white-space: nowrap; }
+.mt-s-dirbox-none { background: var(--mt-flat-bg); }
+.mt-s-df { display: block; height: 56px; margin-top: 8px; font-size: 48px; font-weight: 800; line-height: 56px; color: var(--c); white-space: nowrap; }
+.mt-s-pc { display: block; height: 30px; font-size: 21px; line-height: 30px; color: var(--mt-ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-s-shopbox { margin-top: 10px; padding-top: 12px; border-top: 2px solid var(--mt-line); display: grid; align-content: start; gap: 8px; min-height: 0; overflow: hidden; }
+.mt-s-cap { font-size: 19px; font-weight: 700; color: var(--mt-muted); }
+.mt-s-it { display: grid; line-height: 1.2; min-width: 0; }
+.mt-s-n { font-size: 20px; color: var(--mt-ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-s-p { font-size: 38px; font-weight: 800; white-space: nowrap; }
+.mt-s-p small { font-size: 18px; font-weight: 700; color: var(--mt-muted); }
+.mt-s-p .mt-s-pcap { color: var(--mt-ink2); }
+.mt-s-ask { font-size: 24px; color: var(--mt-ink2); }
+/* 札の中の「店頭でおたずねください」は 24px だと札より長い（ja 264px > 236px・実測）。20px で 1 行（220px）に収め、
+   それでも長い言語だけ札の中で折り返す（「くだ／さい」のような泣き別れを ja で出さない） */
+.mt-s-card .mt-s-p.mt-s-ask { font-size: 20px; white-space: normal; line-height: 1.3; }
+.mt-s-noitem { font-size: 20px; }
+.mt-s-more { font-size: 19px; color: var(--mt-muted); min-height: 26px; }
+.mt-s-go { height: 54px; border-radius: 14px; background: var(--mt-accent-bg); color: var(--mt-accent); display: grid; place-items: center; font-size: 22px; font-weight: 700; white-space: nowrap; }
+.mt-s-foot { position: absolute; left: 40px; right: 40px; bottom: 20px; height: 30px; display: flex; justify-content: space-between; gap: 24px; font-size: 18px; color: var(--mt-muted); white-space: nowrap; }
+.mt-s-foot > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* 1 種（詳細） */
+.mt-stage .mt-s-back { height: 64px; padding: 0 22px; font-size: 24px; }
+.mt-s-tabs { display: inline-flex; gap: 10px; }
+.mt-stage .mt-s-tab { height: 64px; min-width: 132px; font-size: 26px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.mt-stage .mt-s-tab[aria-pressed="true"] { border-color: var(--mt-accent); background: var(--mt-accent-bg); }
+.mt-s-a { font-size: 18px; min-width: 18px; color: var(--c); }
+.mt-s-left { position: absolute; left: 40px; top: 124px; width: 1010px; bottom: 40px; display: grid; grid-template-rows: 248px 54px 1fr; gap: 16px; }
+.mt-s-head { background: var(--mt-surface); border-radius: 26px; padding: 22px 30px 20px; display: grid; grid-template-rows: 40px 104px 36px; gap: 6px; min-width: 0; }
+.mt-s-l1 { font-size: 30px; line-height: 40px; font-weight: 700; color: var(--mt-ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-s-l2 { height: 104px; display: flex; align-items: center; gap: 22px; white-space: nowrap; }
+.mt-s-pill { background: var(--cb); color: var(--c); border-radius: 22px; padding: 6px 26px 10px; font-size: 64px; font-weight: 800; line-height: 1.1; }
+.mt-s-big { font-size: 92px; font-weight: 800; line-height: 1; color: var(--c); letter-spacing: -.01em; }
+.mt-s-l3 { font-size: 26px; line-height: 36px; color: var(--mt-ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-s-l3 b { color: var(--mt-ink); }
+.mt-s-prow { display: flex; align-items: center; gap: 16px; }
+.mt-stage .mt-s-prow .mt-s-seg button { height: 44px; min-width: 120px; font-size: 22px; }
+.mt-stage .mt-s-tbl { margin-left: auto; height: 54px; padding: 0 18px; }
+.mt-s-chartbox { position: relative; min-height: 0; background: var(--mt-surface); border-radius: 26px; padding: 12px 20px; }
+.mt-s-chart { position: relative; width: 100%; height: 100%; touch-action: pan-y; }
+.mt-s-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.mt-s-chart svg[data-dir="up"] { --c: var(--mt-up); --cb: var(--mt-up-bg); }
+.mt-s-chart svg[data-dir="down"] { --c: var(--mt-down); --cb: var(--mt-down-bg); }
+.mt-s-chart svg[data-dir="flat"] { --c: var(--mt-flat); --cb: var(--mt-flat-bg); }
+.mt-s-g-grid { stroke: var(--mt-line); stroke-width: 1; }
+.mt-s-g-tick { fill: var(--mt-muted); font-size: 11px; }
+.mt-s-g-area { fill: var(--cb); opacity: .7; }
+.mt-s-g-ref { stroke: var(--mt-muted); stroke-width: 1; stroke-dasharray: 4 4; }
+.mt-s-g-line { fill: none; stroke: var(--c); stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
+.mt-s-g-dot { fill: var(--c); stroke: var(--mt-surface); stroke-width: 2.5; }
+.mt-s-g-lbl { fill: var(--mt-ink); font-size: 14px; font-weight: 800; stroke: var(--mt-surface); stroke-width: 4; paint-order: stroke; stroke-linejoin: round; }
+.mt-s-g-reflbl { fill: var(--mt-muted); font-size: 12px; font-weight: 700; stroke: var(--mt-surface); stroke-width: 4; paint-order: stroke; stroke-linejoin: round; }
+.mt-s-g-cross { stroke: var(--mt-ink2); stroke-width: 1; }
+.mt-s-tip {
+  position: absolute; top: 0; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+  background: var(--mt-ink); color: var(--mt-surface); border-radius: 12px; padding: 8px 14px; font-size: 22px;
+}
+.mt-s-tip b { font-size: 26px; }
+.mt-s-ttab { position: absolute; inset: 12px 20px; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-content: start; font-size: 24px; }
+.mt-s-ttab table { border-collapse: collapse; width: 100%; }
+.mt-s-ttab td, .mt-s-ttab th { padding: 4px 12px; line-height: 1.5; border-bottom: 1px solid var(--mt-line); text-align: right; font-weight: 400; }
+.mt-s-ttab th { color: var(--mt-muted); font-weight: 700; font-size: 20px; }
+.mt-s-ttab td:first-child, .mt-s-ttab th:first-child { text-align: left; }
+.mt-s-right { position: absolute; left: 1080px; right: 40px; top: 124px; bottom: 40px; background: var(--mt-surface); border-radius: 26px; padding: 26px 30px 22px; display: grid; grid-template-rows: auto 1fr auto auto; gap: 12px; min-width: 0; }
+.mt-s-h3 { font-size: 32px; font-weight: 800; line-height: 1.25; }
+.mt-s-chipcap { display: block; font-size: 19px; font-weight: 700; color: var(--mt-muted); }
+/* 1 種に最大 12 品目（後端 MAX_ITEMS_PER_GROUP）。欄の高さは決まっているので、入らない分は欄の中で縦に送る。
+   送り棒の場所は常に取っておく（品目の多い種類へ切り替えても行の幅が変わらない・111） */
+.mt-s-rows { display: grid; align-content: start; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.mt-s-row { display: grid; padding: 8px 0; border-bottom: 2px solid var(--mt-line); min-width: 0; }
+.mt-s-row:last-child { border-bottom: 0; }
+.mt-s-row .mt-s-n { font-size: 25px; font-weight: 700; }
+.mt-s-pp { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; min-width: 0; }
+/* 値と札が 1 行に入らない言語（en「Up to ¥1,100/kg」＋「No recent change」426px > 420px・実測）は札だけ次の行の右へ。
+   札の文は期間で変わらないので、期間を切り替えても折り返しは出入りしない（111） */
+.mt-s-pp > .mt-s-chip, .mt-s-pp > .mt-s-same { margin-left: auto; }
+.mt-s-row .mt-s-p { font-size: 48px; line-height: 1.1; }
+.mt-s-row .mt-s-p small { font-size: 22px; }
+.mt-s-row .mt-s-ask { font-size: 28px; }
+.mt-s-chip { flex: none; background: var(--cb); color: var(--c); border-radius: 12px; padding: 2px 12px; font-size: 21px; font-weight: 700; white-space: nowrap; }
+.mt-s-same { flex: none; font-size: 19px; color: var(--mt-muted); white-space: nowrap; }
+.mt-s-note { font-size: 18px; color: var(--mt-muted); }
+.mt-stage .mt-s-print { height: 58px; font-size: 22px; }
+.mt-s-wait { color: var(--mt-muted); font-size: 26px; }
+.mt-s-fail { height: 100%; display: grid; place-items: center; align-content: center; gap: 14px; text-align: center; }
+.mt-s-fail-all { grid-column: 1 / -1; background: var(--mt-surface); border-radius: 26px; }
+.mt-stage .mt-s-retry { height: 60px; padding: 0 28px; border-radius: 14px; background: var(--mt-accent); color: #ffffff; font-size: 24px; font-weight: 700; }
+.mt-s-skel { display: block; background: var(--mt-flat-bg); border-radius: 12px; }
+.mt-s-skel-line { width: 70%; }
+.mt-s-skel-shop { height: 120px; }
+.mt-s-skel-l2 { width: 100%; height: 104px; }
+.mt-s-skel-rows { height: 300px; }
+@media (prefers-reduced-motion: reduce) { .mt-stage .mt-s-card { transition: none; } }
+
+/* ─── 印刷（紙にして客へ渡す・大王 2026-11-19）──────────────────────────
+   🔴 index.css の伝票用 @media print は `body *` を visibility:hidden にし、html・body を 297mm・overflow:hidden、
+   @page を margin:0 にする（.print-area だけを出す作り）。この頁は .print-area を持たないので、何もしなければ白紙になる
+   （2026-11-19 実測）。ここは `body:has(.mt-page)` で特異性を上げて上回る（読み込み順に頼らない）。守衛 metalTrendPrint.guard.test.ts。
+   紙は余白つきの A4 縦 1 枚。画面で選んでいる品目・期間がそのまま出る。色は常に明るい版（暗い端末から刷っても黒い紙にしない）。 */
+.mt-print {
+  align-self: center; min-height: 48px; padding: 0 22px; border-radius: 12px;
+  background: var(--mt-surface) !important; border: 1.5px solid var(--mt-line) !important; color: var(--mt-ink2) !important;
+  font-size: 15px; font-weight: 600;
+}
+@page mt-trend-sheet {
+  size: A4 portrait;
+  margin: 12mm !important;
+}
+@media print {
+  html:has(.mt-page),
+  body:has(.mt-page) {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    /* 暗色の端末でも紙の余白を黒く塗らない（2026-11-19 実測: 余白 12mm が黒枠で出た） */
+    color-scheme: light !important;
+    /* 外側も同じ紙にする（外が伝票の紙のままだと、紙の切り替わりで白紙が 1 枚増える・2026-11-19 実測） */
+    page: mt-trend-sheet;
+  }
+  body:has(.mt-page) * { visibility: visible !important; }
+  body:has(.mt-page) .mt-page {
+    page: mt-trend-sheet;
+    min-height: 0;
+    --mt-bg: #ffffff; --mt-surface: #ffffff; --mt-ink: #1d1d1f; --mt-ink2: #48484d; --mt-muted: #6e6e73; --mt-line: #d2d2d7;
+    --mt-accent: #0071e3; --mt-accent-bg: #e6f1fd;
+    --mt-up: #d70015; --mt-up-bg: #ffe6e8; --mt-down: #1d7a34; --mt-down-bg: #e1f5e6; --mt-flat: #5d5d63; --mt-flat-bg: #ececf0;
+    color-scheme: light;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  /* 紙は詰める（電線 4 品でも A4 1 枚に収める・2026-11-19 実測）。品目がもっと多い組は 2 枚目へ行ごと送る */
+  body:has(.mt-page) .mt-wrap { max-width: none; padding: 0; gap: 8px; }
+  .mt-back, .mt-lang, .mt-seg, .mt-print, .mt-details, .mt-retry, .mt-tip, .mt-g-cross { display: none !important; }
+  /* 全画面版は紙に出さない（紙は一列の頁が受け持つ・品目と期間は同じ） */
+  .mt-stage { display: none !important; }
+  body:has(.mt-page) .mt-card { border: 1px solid var(--mt-line); padding: 12px 14px; }
+  body:has(.mt-page) .mt-card:has(.mt-chart) { break-inside: avoid; }
+  body:has(.mt-page) .mt-row { padding: 7px 0; break-inside: avoid; }
+  body:has(.mt-page) .mt-page .mt-chip { min-height: 40px; }
+}

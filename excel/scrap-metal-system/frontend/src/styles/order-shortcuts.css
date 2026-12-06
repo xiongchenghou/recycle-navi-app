@@ -1,0 +1,102 @@
+/* ── 開単 ☰ 菜単のショートカット設定（D 草稿 RiwJKvWoKf9gwyCVurbp32・大王 2026-10-26）──────────────
+   行は 2 段: 上 40px（名前｜録る枠 240px｜✕）・下 20px は一行の予約枠。一行が出ても消えても行の高さは変わらない（最高指示 111）。 */
+.order-shortcuts {
+  --os-blue: #0071e3; --os-warn: #c77700; --os-warn-ink: #a05a00; --os-bad: #d70015; --os-muted: rgb(var(--text-tertiary));
+  position: fixed; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.dark .order-shortcuts { --os-blue: #4c9dff; --os-warn: #e0a040; --os-warn-ink: #f0b860; --os-bad: #ff6b6b; }
+.order-shortcuts__backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .4); cursor: default; }
+.order-shortcuts__dialog {
+  position: relative; width: 720px; max-width: 100%; max-height: calc(100vh - 32px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 12px; padding: 18px 20px 16px;
+  border-radius: 14px; background: rgb(var(--card-bg)); color: rgb(var(--text-primary));
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .22); font-size: 14px;
+}
+.order-shortcuts__head { display: flex; align-items: baseline; gap: 12px; }
+.order-shortcuts__head b { font-size: 18px; }
+.order-shortcuts__head span { color: rgb(var(--text-secondary)); font-size: 13px; }
+.order-shortcuts__x {
+  margin-left: auto; width: 30px; height: 30px; border-radius: 15px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; background: rgb(var(--hover-bg)); color: rgb(var(--text-secondary));
+}
+/* 行が増えても「閉じる」を窓の外へ押し出さない: 行の区だけが内側で巻く */
+.order-shortcuts__rows { flex: 1 1 auto; min-height: 220px; overflow-y: auto; display: flex; flex-direction: column; border: 1px solid rgb(var(--border-color)); border-radius: 10px; }
+.order-shortcuts__row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 240px 34px; grid-template-rows: 40px 20px; column-gap: 10px;
+  align-items: center; padding: 6px 12px; border-top: 1px solid rgb(var(--border-color));
+}
+.order-shortcuts__row:first-child { border-top: 0; }
+.order-shortcuts__name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.order-shortcuts__rec {
+  height: 36px; display: flex; align-items: center; gap: 4px; padding: 0 10px; overflow: hidden; white-space: nowrap;
+  border: 1.5px solid rgb(var(--border-strong)); border-radius: 8px; background: rgb(var(--card-bg)); color: rgb(var(--text-primary));
+  font-size: 13px; text-align: left; cursor: pointer;
+}
+.order-shortcuts__rec[data-tone='empty'] { border-style: dashed; color: var(--os-muted); }
+.order-shortcuts__rec[data-tone='live'],
+.order-shortcuts__rec[data-tone='bad'] { border-color: var(--os-blue); box-shadow: 0 0 0 3px rgba(0, 113, 227, .18); color: var(--os-blue); font-weight: 600; }
+.order-shortcuts__rec[data-tone='live']::before,
+.order-shortcuts__rec[data-tone='bad']::before {
+  content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--os-blue); flex: none; animation: order-shortcuts-blink 1s infinite;
+}
+.order-shortcuts__rec[data-tone='bad'] { border-color: var(--os-bad); box-shadow: 0 0 0 3px rgba(215, 0, 21, .12); }
+.order-shortcuts__rec[data-tone='warn'] { border-color: var(--os-warn); }
+.order-shortcuts__rec:focus-visible { outline: 2px solid var(--os-blue); outline-offset: 2px; }
+@keyframes order-shortcuts-blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .order-shortcuts__rec::before { animation: none; } }
+.order-shortcuts__def { margin-left: auto; font-size: 11px; color: var(--os-muted); font-weight: 400; }
+.order-shortcuts__clr {
+  width: 30px; height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; color: var(--os-muted);
+}
+.order-shortcuts__clr:hover:not(:disabled) { background: rgb(var(--hover-bg)); }
+.order-shortcuts__clr[data-hidden='true'] { visibility: hidden; }
+.order-shortcuts__note {
+  grid-column: 1 / -1; height: 20px; font-size: 12.5px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: rgb(var(--text-secondary));
+}
+.order-shortcuts__note[data-kind='live'], .order-shortcuts__note[data-kind='moved'] { color: var(--os-blue); }
+.order-shortcuts__note[data-kind='bad'] { color: var(--os-bad); }
+.order-shortcuts__note[data-kind='page'] { color: var(--os-warn-ink); }
+.order-shortcuts__undo { margin-left: 6px; font-weight: 700; text-decoration: underline; color: inherit; }
+.order-shortcuts__ref {
+  display: flex; flex-wrap: wrap; gap: 6px 14px; padding-top: 10px; border-top: 1px solid rgb(var(--border-color));
+  font-size: 12.5px; color: rgb(var(--text-secondary));
+}
+.order-shortcuts__ref b { width: 100%; color: rgb(var(--text-primary)); }
+.order-shortcuts__ref span[data-overridden] { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.order-shortcuts__ref span[data-overridden='true'] { text-decoration: line-through; opacity: .6; }
+.order-shortcuts__foot { display: flex; align-items: center; gap: 10px; }
+.order-shortcuts__reset { display: inline-flex; align-items: center; gap: 6px; min-width: 230px; font-size: 13px; }
+.order-shortcuts__who { font-size: 12.5px; color: rgb(var(--text-secondary)); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.order-shortcuts__btn {
+  height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid rgb(var(--border-strong)); background: rgb(var(--card-bg));
+  color: rgb(var(--text-primary)); font-size: 14px; font-weight: 600; white-space: nowrap;
+}
+.order-shortcuts__btn--primary { margin-left: auto; background: var(--os-blue); border-color: var(--os-blue); color: #fff; }
+
+/* キーの帽（設定窓・☰ 菜単・? 一覧で共用） */
+.order-shortcut-caps { display: inline-flex; align-items: center; gap: 3px; }
+.order-shortcut-caps__part { display: inline-flex; align-items: center; gap: 3px; }
+.order-shortcut-caps__plus { color: var(--os-muted, rgb(var(--text-tertiary))); font-size: 11px; }
+.order-shortcut-caps kbd {
+  display: inline-flex; align-items: center; justify-content: center; height: 24px; min-width: 24px; padding: 0 7px;
+  border: 1px solid rgb(var(--border-strong)); border-bottom-width: 2px; border-radius: 5px; background: rgb(var(--hover-bg));
+  color: rgb(var(--text-primary)); font: 600 13px/1 -apple-system, 'Segoe UI', system-ui, sans-serif;
+}
+.order-shortcuts__ref .order-shortcut-caps kbd { height: 20px; min-width: 20px; padding: 0 5px; font-size: 11.5px; }
+
+/* ☰ 菜単の行の右のキー（枠は常にある・菜単の幅は固定） */
+.order-tool__keys { display: inline-flex; align-items: center; justify-content: flex-end; flex: 0 1 auto; min-width: 0; margin-left: auto; }
+.order-tool__keytext {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 500 12px/1 -apple-system, 'Segoe UI', system-ui, sans-serif; color: rgb(var(--text-secondary)); letter-spacing: .01em;
+}
+.order-tools-capsule[data-docked='false'] .order-tool__keys,
+.order-tools-capsule[data-docked='false'] .order-tools-menu__sep,
+.order-tools-capsule[data-docked='false'] .order-tools-menu__settings { display: none; }
+.order-tools-menu__panel > .order-tools-menu__sep { display: block; width: auto; height: 1px; margin: 4px 6px; background: var(--capsule-line); }
+/* 幅を固定（キーが出入りしても菜単が広がらない）。一番長い出納帳の行（金額 11 桁の枠＋Ctrl+Alt+Shift+F12）が
+   Mac で 421px（2026-10-26 実測）・Windows の Segoe UI は少し幅広なので余裕を見て 440px */
+.order-tools-capsule[data-docked='true'] .order-tools-menu__panel { width: 440px; }
+.order-tools-menu__panel .order-tools-menu__settings { color: var(--capsule-blue); }
+.order-tools-menu__panel .order-tools-menu__settings .order-tool__icon { color: var(--capsule-blue); }

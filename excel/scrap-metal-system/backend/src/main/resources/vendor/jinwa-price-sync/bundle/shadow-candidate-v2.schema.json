@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.jinwa-recycle.com/schemas/catalog-shadow-candidate-v2.json",
+  "title": "Jinwa catalog shadow candidate v2",
+  "description": "A shadow candidate never allocates or consumes a formal publication revision.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "candidateId",
+    "shadowEpoch",
+    "sourceId",
+    "sourceVersion",
+    "mappingVersion",
+    "generatedAt",
+    "items",
+    "checksum"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "eventId": { "type": "string", "format": "uuid" },
+    "candidateId": { "type": "string", "format": "uuid" },
+    "shadowEpoch": { "type": "string", "format": "uuid" },
+    "sourceId": { "const": "web_order_system" },
+    "sourceVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "mappingVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "pattern": "^[A-Za-z0-9._-]+$"
+    },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "items": {
+      "$ref": "public-price-items-v2.schema.json#/$defs/publicationItems"
+    },
+    "checksum": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    }
+  }
+}

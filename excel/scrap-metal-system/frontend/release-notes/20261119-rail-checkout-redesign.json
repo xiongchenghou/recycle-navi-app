@@ -1,0 +1,8 @@
+{
+  "date": "2026-11-19",
+  "area": "slip",
+  "visible": true,
+  "ja": "新しい配置の右の欄で会計を並べ直しました。量り終わると大秤の格は灰の計量表になり「もう一度量る」で戻せます",
+  "zh": "新排版右栏的结账区重新排了；称完后大秤格变成灰色的计量表，按「再称一次」可叫回",
+  "en": "New layout: checkout panel rearranged; after weighing the scale card turns grey—press 'Weigh again' to bring it back"
+}

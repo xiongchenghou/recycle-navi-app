@@ -1,0 +1,85 @@
+/* Same VehicleEntry draft and PlateQuickBoard handlers; four plate parts on one pad screen. */
+[data-vehicle-p10]:has(.c-p10-plate){padding:8px 12px;gap:8px}
+[data-vehicle-p10] .c-p10-plate{position:relative;display:grid;grid-template-columns:230px minmax(0,1fr);gap:10px;overflow:hidden}
+[data-vehicle-p10] .c-p10-plate-left{min-height:0;min-width:0;display:flex;flex-direction:column;gap:8px;padding-bottom:52px;overflow:auto}
+[data-vehicle-p10] .c-p10-plate .c-vehicle-value{height:114px;padding:8px 12px;border-radius:16px}
+[data-vehicle-p10] .c-p10-plate .c-vehicle-value-head{gap:2px 6px;flex-wrap:wrap}
+[data-vehicle-p10] .c-p10-plate .c-vehicle-value-head label{font-size:17px;line-height:22px}
+[data-vehicle-p10] .c-p10-plate .c-vehicle-badge{height:24px;padding:0 8px;font-size:12px}
+[data-vehicle-p10] .c-p10-plate input#visit-number{min-height:44px;height:48px;font-size:40px;line-height:48px}
+[data-vehicle-p10] .c-p10-plate input#visit-number::placeholder{font-size:24px}
+[data-vehicle-p10] .c-p10-plate-preview{flex:none;display:flex;justify-content:center;height:88px}
+[data-vehicle-p10] .c-p10-plate .c-keypad{flex:1;min-height:204px;grid-template-rows:repeat(4,minmax(44px,1fr));gap:6px;padding:6px;border-radius:14px}
+[data-vehicle-p10] .c-p10-plate .c-key{min-width:44px;min-height:44px;font-size:29px;border-radius:12px}
+[data-vehicle-p10] .c-p10-plate .c-key[data-clear]{font-size:14px;letter-spacing:0}
+[data-vehicle-p10] .c-p10-plate-note{margin:0;font-size:13px;line-height:18px;color:var(--c-text2)}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick{overflow:auto;gap:8px}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick-board{grid-template-columns:1fr 1fr;gap:8px}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick-board>section{position:relative;padding:6px;border-radius:14px}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick-board>section:last-child{grid-column:1/-1}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick header{min-height:44px;margin-bottom:4px;align-items:center;padding-right:0}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick h2{font-size:16px;line-height:20px;margin-right:106px}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick button{min-width:44px;min-height:44px;padding:6px 3px}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick-clear{position:absolute;top:6px;right:6px;width:44px;min-height:44px;padding:3px;font-size:11px;overflow-wrap:anywhere}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick-more{position:absolute;top:6px;right:54px;width:60px;margin:0;min-height:44px;padding:3px;font-size:12px;line-height:16px;overflow-wrap:anywhere}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick-regions{grid-template-columns:repeat(6,minmax(44px,1fr));gap:4px}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick-regions button{font-size:16px}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick-kinds{grid-template-columns:repeat(5,minmax(44px,1fr));gap:4px}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick-kinds button{font-size:20px}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick-kana{grid-template-columns:repeat(10,minmax(44px,1fr));grid-template-rows:repeat(5,44px);gap:4px;padding:0;overflow:visible}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick-kana button{font-size:25px}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick-tools{position:absolute;left:0;bottom:0;width:230px;gap:6px}
+[data-vehicle-p10] .c-p10-plate .c-plate-quick-tools button{flex:1;min-width:0;padding:4px 6px;font-size:13px;line-height:17px}
+[data-vehicle-p10]:has(.c-p10-plate) .c-vehicle-foot{height:56px;gap:8px}
+[data-vehicle-p10]:has(.c-p10-plate) .c-vehicle-foot-left{gap:8px}
+[data-vehicle-p10]:has(.c-p10-plate) .c-vehicle-foot-left p{font-size:13px;line-height:18px}
+[data-vehicle-p10]:has(.c-p10-plate) .c-vehicle-foot>.c-capsule{height:56px;padding:0 18px;font-size:17px}
+@media(min-width:1000px) and (max-height:630px){
+ [data-vehicle-p10] .c-p10-plate .c-plate-quick-board>section{padding:4px}
+ [data-vehicle-p10] .c-p10-plate .c-plate-quick header{margin-bottom:2px}
+ [data-vehicle-p10] .c-p10-plate .c-plate-quick-clear,[data-vehicle-p10] .c-p10-plate .c-plate-quick-more{top:4px}
+ [data-vehicle-p10] .c-p10-plate .c-plate-quick-board{grid-template-columns:minmax(298px,.4fr) minmax(394px,.6fr)}
+ [data-vehicle-p10] .c-p10-plate .c-plate-quick-kinds{grid-template-columns:repeat(8,minmax(44px,1fr))}
+ [data-vehicle-p10] .c-p10-plate .c-plate-quick-regions button{font-size:14px;line-height:20px;padding:4px 0;white-space:nowrap;height:44px}
+ [data-vehicle-p10] .c-p10-plate .c-vehicle-value{height:106px;padding:4px 8px}
+ [data-vehicle-p10] .c-p10-plate-preview{height:70px}
+ [data-vehicle-p10] .c-p10-plate-preview .jp-size-identity{height:70px;padding:2px 14px}
+ [data-vehicle-p10] .c-p10-plate-preview .jp-top{min-height:18px;font-size:15px;line-height:18px}
+ [data-vehicle-p10] .c-p10-plate-preview .jp-serial{font-size:36px;line-height:40px}
+}
+@media(max-width:999px){
+ [data-vehicle-p10] .c-p10-plate{grid-template-columns:220px minmax(0,1fr)}
+ [data-vehicle-p10] .c-p10-plate .c-plate-quick-tools{width:220px}
+ [data-vehicle-p10] .c-p10-plate .c-plate-quick-board{grid-template-columns:1fr}
+ [data-vehicle-p10] .c-p10-plate .c-plate-quick-regions{grid-template-columns:repeat(5,minmax(44px,1fr))}
+ [data-vehicle-p10] .c-p10-plate .c-plate-quick-kana{grid-template-columns:repeat(10,44px);overflow-x:auto}
+}
+@media(max-width:600px){
+ [data-vehicle-p10] .c-p10-plate{display:flex;flex-direction:column;overflow:auto}
+ [data-vehicle-p10] .c-p10-plate-left{flex:none;padding-bottom:0;overflow:visible}
+ [data-vehicle-p10] .c-p10-plate .c-keypad{flex:none;height:204px}
+ [data-vehicle-p10] .c-p10-plate .c-plate-quick{flex:none;overflow:visible}
+ [data-vehicle-p10] .c-p10-plate .c-plate-quick-tools{position:static;width:auto}
+ [data-vehicle-p10] .c-p10-plate .c-plate-quick h2{margin-right:106px}
+ [data-vehicle-p10]:has(.c-p10-plate) .c-vehicle-foot{height:auto;align-items:stretch;flex-direction:column}
+ [data-vehicle-p10]:has(.c-p10-plate) .c-vehicle-foot>.c-capsule{flex:none;min-height:48px;height:auto}
+}
+
+/* 960 × 480 terminal: the number box, plate preview and keypad fit one column without scrolling, and the undo / clear-all
+   tools leave the keypad (they used to float over its bottom row) and sit in the footer beside the primary button. */
+@media (max-height: 560px) {
+  [data-vehicle-p10]:has(.c-p10-plate) { padding: 6px 12px 8px; gap: 6px; }
+  [data-vehicle-p10] .c-p10-plate { position: static; }
+  [data-vehicle-p10] .c-p10-plate-left { gap: 6px; padding-bottom: 0; overflow: visible; }
+  [data-vehicle-p10] .c-p10-plate .c-vehicle-value { height: 56px; padding: 4px 10px; flex-direction: row; align-items: center; gap: 8px; }
+  [data-vehicle-p10] .c-p10-plate .c-vehicle-value-head { flex-wrap: nowrap; }
+  [data-vehicle-p10] .c-p10-plate .c-vehicle-badge { display: none; }
+  [data-vehicle-p10] .c-p10-plate .c-vehicle-value input { margin-top: 0; height: 44px; font-size: 36px; line-height: 44px; }
+  [data-vehicle-p10] .c-p10-plate-preview { height: 70px; }
+  [data-vehicle-p10] .c-p10-plate-preview .jp-size-identity { height: 70px; padding: 2px 14px; }
+  [data-vehicle-p10] .c-p10-plate-preview .jp-top { min-height: 18px; font-size: 15px; line-height: 18px; }
+  [data-vehicle-p10] .c-p10-plate-preview .jp-serial { font-size: 36px; line-height: 40px; }
+  [data-vehicle-p10] .c-p10-plate .c-keypad { flex: none; height: 196px; min-height: 196px; gap: 4px; padding: 4px; }
+  [data-vehicle-p10] .c-p10-plate .c-plate-quick-tools { position: absolute; left: auto; right: 270px; bottom: 8px; width: 250px; height: 48px; }
+  [data-vehicle-p10] .c-p10-plate .c-plate-quick-tools button { min-height: 44px; }
+}

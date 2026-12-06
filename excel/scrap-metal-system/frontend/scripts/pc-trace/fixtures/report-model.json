@@ -1,0 +1,41 @@
+{
+  "day": "2026-10-23",
+  "weekday": "木",
+  "generatedAt": "20:31",
+  "stats": {
+    "traceCount": 72,
+    "testTraceCount": 3,
+    "printedCount": 72,
+    "eventCount": 14380,
+    "avgSecondsPerSlip": 96,
+    "medianSecondsPerSlip": 90,
+    "vs7Days": { "medianSecondsPerSlip": 79 },
+    "steps": [
+      { "name": "toCustomer", "label": "开单到选客户", "medianMs": 8000, "p90Ms": 21000, "n": 72 },
+      { "name": "pickProduct", "label": "选品目（每行）", "medianMs": 6000, "p90Ms": 19000, "n": 160 },
+      { "name": "weight", "label": "重量输入（每行）", "medianMs": 4000, "p90Ms": 9000, "n": 160 },
+      { "name": "ocr", "label": "派给 OCR → 客人确认完", "medianMs": 52000, "p90Ms": 118000, "n": 60 },
+      { "name": "print", "label": "确认 → 印刷完成", "medianMs": 11000, "p90Ms": 27000, "n": 72 }
+    ],
+    "pcWaitsOcrMs": { "medianMs": 24000, "p90Ms": 71000, "n": 48 },
+    "ocrWaitsPcMs": { "medianMs": 9000, "p90Ms": 38000, "n": 44 },
+    "firstAt": "08:02",
+    "lastAt": "19:48"
+  },
+  "oneLine": "今天慢了 11 秒，主要慢在选品目弹窗（第 1 名），其次是 OCR 回传后等 PC 收下。",
+  "issues": [
+    { "id": "UX-011", "status": "新", "kind": "交互", "where": "开单页 › 选品目弹窗 › 分类标签", "what": "点分类标签后，品目格要等 1.2 秒才换；期间操作员连点同一标签（怒点）", "severity": "影响 23 单 ・ 每单多花 2.6 秒 ・ 合计 60 秒", "evidence": "怒点 41 次，集中在「銅」「真鍮」标签；接口 /products?category= P90 1,180ms", "slips": ["101388", "101405", "101431"], "fix": "切换分类时先用已有缓存立即画，后台再刷新；点下去的标签立刻变色作回执", "ask": false },
+    { "id": "UX-009", "status": "反复", "days": 4, "kind": "流程", "where": "开单页 › 受付条 › 「受け取る」", "what": "客人签完后，PC 平均 9 秒才注意到；P90 38 秒，客人在 iPad 前干等", "severity": "影响 44 单 ・ P90 多等 29 秒 ・ 合计约 7 分钟", "evidence": "OCR 等 PC 时间；提示卡出现后到 PC 首次点击的间隔", "slips": ["101392", "101410"], "fix": "签完时提示音由 1 声改为 3 声——改提示方式，需拍板", "ask": true },
+    { "id": "UX-012", "status": "新", "kind": "排版", "where": "开单页 › 明细第 6〜7 行 › 单价栏", "what": "27 寸屏 125% 缩放时，第 7 行单价栏被下方合计条盖住半行，要滚动", "severity": "影响 9 单 ・ 每单多花 3.4 秒 ・ 合计 31 秒", "evidence": "布局快照：明细区底边超出视口 18px；这些回合都有一次向下滚动", "slips": ["101399", "101420", "101437"], "fix": "合计条改为固定在明细区下方而非浮在上面（布局改动，需拍板）", "ask": true },
+    { "id": "UX-010", "status": "反复", "days": 2, "kind": "报错", "where": "开单页 › 保存", "what": "保存时偶发「ネットワークエラー」，重按一次就成", "severity": "影响 3 单 ・ 每单多花 8 秒 ・ 合计 24 秒", "evidence": "POST /slips 504 共 3 次，均在 12:0x（与每日备份时段重叠）", "slips": ["101403", "101404"], "fix": "把每日备份移出营业时间（缺陷，可以直接修）", "ask": false },
+    { "id": "UX-008", "status": "反复", "days": 6, "kind": "性能", "where": "开单页 › 客户搜索下拉", "what": "车号输 4 位后下拉要 0.9 秒才出来", "severity": "影响 70 单 ・ 每单多花 0.3 秒 ・ 合计 21 秒", "evidence": "接口 /customers/search 中位数 870ms", "slips": ["101386", "101412"], "fix": "输到第 2 位就预取候选（会多一些接口调用；改查询时机需拍板）", "ask": true }
+  ],
+  "fixed": [
+    { "id": "UX-007", "title": "保存后焦点跳回车号栏，要再点一次明细", "before": "每单 +4.1 秒（31 单/天）", "after": "+0.3 秒（2 单/天）", "verdict": "变好了", "since": "v10-21 起" },
+    { "id": "UX-004", "title": "续单拆分提示弹两次", "before": "9 单/天", "after": "6 单/天", "verdict": "没完全好", "since": "v10-21 起" }
+  ],
+  "standardSuggestions": [
+    { "id": "S-1", "title": "主要操作按钮在 27 寸屏上不能需要滚动才看到", "basis": "「明細を送る」所在区块，在 27 寸屏上 18% 的回合被截断；这些回合平均多花 6.2 秒", "slips": ["101402", "101417"] }
+  ],
+  "usage": { "tracesRead": 7, "tokens": "约 18 万" }
+}

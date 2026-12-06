@@ -1,0 +1,12 @@
+{
+  // 型検査のみ。ビルド設定が除外しているテストとフィクスチャ、設定ファイル本体まで見る。
+  // `npm run typecheck` はこちらを使う（build 設定でテストを見ないのは dist を汚さないため）。
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    // dist を吐かないので rootDir の制約は要らない（設定ファイルは src の外に在る）。
+    "rootDir": ".",
+    "types": ["node", "vitest/globals"]
+  },
+  "include": ["src", "vitest.config.mts"]
+}

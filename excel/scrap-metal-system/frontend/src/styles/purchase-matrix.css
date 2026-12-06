@@ -1,0 +1,74 @@
+/* Content gap only: the 64px touch navigation is cleared by PageTransition (PAGE_BOTTOM_NAV_SPACE). */
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+  .purchase-matrix-print-root { padding-bottom: 16px; }
+}
+@media screen { .matrix-print-document { display: none !important; } }
+
+/* Named paper prevents the global three-part slip @page margin:0 rule from taking over.
+   Chrome applies this page only to the matrix document, so ordinary slip PDFs stay unchanged. */
+@page purchase-matrix-sheet {
+  size: A4 portrait;
+  margin: 10mm !important;
+}
+
+/* A body portal isolates paper from shell flex/scroll/min-height and fixed overlays.
+   No screen controls or translated screen labels occupy print layout space. */
+@media print {
+  html:has(.matrix-print-document),
+  body:has(.matrix-print-document) {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+    display: block !important;
+    page: auto !important;
+  }
+  body:has(.matrix-print-document) > :not(.matrix-print-document) { display: none !important; }
+  .matrix-print-document,
+  .matrix-print-document * {
+    visibility: visible !important;
+    color: #111 !important;
+    background: white !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+  .matrix-print-document {
+    page: purchase-matrix-sheet !important;
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 11pt;
+    line-height: 1.35;
+    overflow: visible !important;
+  }
+  .matrix-print-document header { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 3mm; }
+  .matrix-print-document h1 { font-size: 16pt; font-weight: 700; margin: 0; }
+  .matrix-print-document h2 { font-size: 12pt; font-weight: 700; margin: 4mm 0 1.5mm; break-after: avoid; }
+  .matrix-print-document section { break-before: auto; break-after: auto; break-inside: auto; min-height: 0; margin: 0; }
+  .matrix-print-document p { margin: 0; }
+  .matrix-print-document .matrix-print-intro { margin-bottom: 3mm; font-size: 9pt; line-height: 1.4; }
+  .matrix-print-table { border-collapse: collapse; table-layout: fixed; width: 100%; margin: 0; font-size: 10pt; }
+  .matrix-print-table th, .matrix-print-table td { border: 0.3mm solid #c2c7ce; padding: 1.5mm 2mm; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  .matrix-print-table th { font-weight: 600; }
+  .matrix-print-table thead { display: table-header-group; }
+  .matrix-print-table tbody { display: table-row-group; }
+  .matrix-print-table tr { break-inside: avoid; }
+  .matrix-print-table .matrix-print-subtotal > * { border-top: 0.5mm solid #555; }
+  .matrix-print-table .matrix-print-money { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .matrix-print-table p, .matrix-print-table span { font-size: inherit !important; line-height: inherit !important; }
+  .matrix-print-table [class*="space-y-"] > :not([hidden]) ~ :not([hidden]) { margin-top: 0.6mm; margin-bottom: 0; }
+  /* Keep each known unit and its comparison together instead of doubling every row. */
+  .matrix-print-table [data-quantity-breakdown] > div > div > p { display: inline; }
+  .matrix-print-table [data-quantity-breakdown] > div > div > p + p::before { content: ' · '; }
+  .matrix-print-table .matrix-print-note { margin-top: 0.8mm; font-size: 8.5pt !important; font-weight: 400; }
+}

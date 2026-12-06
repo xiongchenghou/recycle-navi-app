@@ -1,0 +1,53 @@
+/*
+ * 「顔で探す」iPad の顔読み取りの頁（大王 2026-11-23・D 稿 PMLXkWKEqJ6rs4S9fTYt72）。
+ * 受付の頁の上に被せる全画面の浮き層（裁定 111: 下の頁は 1px も動かさない）。
+ * この頁だけは暗い地（受付平板の「浅色固定」は下の頁の話。ここは読み取り専用の別頁）。色は草稿の直書き。
+ * 版面は 1180×820 の舞台を画面に合わせて等比で縮める（寸法は全部 px・舞台の中）。
+ */
+.cfs-root {
+  position: fixed; inset: 0; z-index: 900; overflow: hidden; background: #04070D; color: #EAF2FF;
+  font-family: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', 'Noto Sans SC', sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+}
+.cfs-stage { position: absolute; left: 50%; top: 50%; width: 1180px; height: 820px; overflow: hidden; transform-origin: 50% 50%; }
+.cfs-dots { position: absolute; inset: 0; background-image: radial-gradient(rgba(120, 170, 255, .11) 1px, transparent 1.3px); background-size: 28px 28px; }
+.cfs-mono { font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace; }
+.cfs-pre { white-space: pre-line; }
+.cfs-root button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cfs-root button:disabled { opacity: .55; }
+.cfs-root button:active:not(:disabled) { transform: scale(.97); }
+.cfs-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); background: #101B2E; }
+.cfs-arc { transition: stroke-dasharray 420ms ease-out, stroke 300ms linear; }
+
+@keyframes cfsSpin { to { transform: rotate(360deg); } }
+@keyframes cfsSpinR { to { transform: rotate(-360deg); } }
+@keyframes cfsSweep { 0% { top: 10%; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { top: 88%; opacity: 0; } }
+@keyframes cfsPulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes cfsMesh { 0%, 100% { opacity: .72; } 50% { opacity: 1; } }
+@keyframes cfsFlash { 0% { opacity: .8; } 100% { opacity: 0; } }
+@keyframes cfsFlow { to { stroke-dashoffset: -120; } }
+@keyframes cfsScan {
+  0%, 12% { background: rgba(76, 201, 255, .3); border-color: #4CC9FF; }
+  28%, 100% { background: rgba(255, 255, 255, .04); border-color: rgba(120, 160, 220, .28); }
+}
+@keyframes cfsBar { 0% { left: -40%; } 100% { left: 100%; } }
+@keyframes cfsGlow { 0%, 100% { box-shadow: 0 14px 44px rgba(10, 132, 255, .45); } 50% { box-shadow: 0 14px 64px rgba(76, 201, 255, .75); } }
+@keyframes cfsHalo { 0% { transform: scale(.9); opacity: .7; } 100% { transform: scale(1.25); opacity: 0; } }
+@keyframes cfsIn { from { opacity: 0; } to { opacity: 1; } }
+
+.cfs-spin { animation: cfsSpin 18s linear infinite; transform-origin: 50% 50%; }
+.cfs-spinr { animation: cfsSpinR 30s linear infinite; transform-origin: 50% 50%; }
+.cfs-sweep { animation: cfsSweep 2.8s ease-in-out infinite; }
+.cfs-pulse { animation: cfsPulse 1.2s ease-in-out infinite; }
+.cfs-mesh { animation: cfsMesh 2.2s ease-in-out infinite; }
+.cfs-flash { animation: cfsFlash 700ms ease-out both; }
+.cfs-flow { animation: cfsFlow 1.6s linear infinite; }
+.cfs-scan { animation: cfsScan 2.6s linear infinite; }
+.cfs-bar { animation: cfsBar 1.8s ease-in-out infinite; }
+.cfs-glow { animation: cfsGlow 2.6s ease-in-out infinite; }
+.cfs-halo { animation: cfsHalo 2.4s ease-out infinite; }
+.cfs-in { animation: cfsIn 260ms ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cfs-root *, .cfs-root { animation: none !important; transition: none !important; }
+}

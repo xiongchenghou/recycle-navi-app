@@ -1,0 +1,211 @@
+/* 署名欄（大王 2026-10-11 草稿 ③）: 書く前は青い破線の枠が静かに光る。触れたら実線・案内は消える。
+   指のお手本は枠の中で一回だけ（2026-10-30 A v2）。ペンのお手本は枠の上の小窓（counter-sign-mini.css）。
+   🔴 枠の線・案内・下線は全部 canvas の上に重ねた絵（pointer-events: none）。保存する署名の画像には入らない。 */
+.counter-sign-pad {
+  position: relative;
+  border-radius: 18px;
+  background: #ffffff;
+}
+
+.counter-sign-pad > canvas {
+  display: block;
+  border-radius: 18px;
+}
+
+/* 枠の線は重ね絵で描く（canvas に border を付けると、指の座標が線の太さだけずれる） */
+.counter-sign-pad::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid #0071e3;
+  border-radius: 18px;
+  pointer-events: none;
+}
+
+.counter-sign-pad[data-pad="empty"]::after {
+  border-style: dashed;
+  animation: counterSignPadGlow 2400ms ease-in-out infinite;
+}
+
+@keyframes counterSignPadGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(0 113 227 / 28%); }
+  50% { box-shadow: 0 0 0 12px rgb(0 113 227 / 0%); }
+}
+
+.counter-sign-pad__guide {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  pointer-events: none;
+}
+
+.counter-sign-pad__baseline {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  height: 0;
+  border-top: 2px dotted #c7c7cc;
+}
+
+/* 透かし「ご署名」と ×（A v2）: 何も書いていない間だけ。触れたら 0.15 秒で消え、0 画へ戻れば戻る */
+.counter-sign-pad__wm {
+  position: absolute;
+  inset: 0;
+  transition: opacity 150ms ease-out;
+}
+.counter-sign-pad[data-pad="inked"] .counter-sign-pad__wm { opacity: 0; }
+
+.counter-sign-pad__wmt {
+  position: absolute;
+  left: 0;
+  right: 0;
+  color: #eef4fc;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.counter-sign-pad__x {
+  position: absolute;
+  left: 5%;
+  color: #c7c7cc;
+  font-weight: 300;
+  line-height: 1;
+}
+
+/* 枠の中の指のお手本（A v2）: 0.3 秒で書き始め 1.8 秒で書き終え、2.9 秒で淡く消える（SIGN_BOX_DEMO_*_MS）。一回だけ */
+.counter-sign-pad__demo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: counterSignBoxDemoFade 2.9s linear 1 both;
+}
+.counter-sign-pad__demo[data-fading] {
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+  animation: none;
+}
+
+.counter-sign-pad__demo-path {
+  fill: none;
+  stroke: #cfe0f5;
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: counterSignBoxDemoWrite 1.8s ease-in-out 0.3s 1 both;
+}
+
+.counter-sign-pad__demo-hand { opacity: .6; }
+
+@keyframes counterSignBoxDemoWrite { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes counterSignBoxDemoFade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 8 秒書かない（data-nudge）: 枠の光を強く */
+.counter-sign-pad[data-pad="empty"][data-nudge="yes"]::after {
+  animation: counterSignPadGlowStrong 1600ms ease-in-out infinite;
+}
+
+@keyframes counterSignPadGlowStrong {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(0 113 227 / 45%); }
+  50% { box-shadow: 0 0 0 22px rgb(0 113 227 / 0%); }
+}
+
+/* 枠の上の大きい案内（A）: 高さ 40px 固定・折り返さない（字が変わっても行は 1px も動かない・裁定 111） */
+.counter-sign-line {
+  display: flex;
+  height: 40px;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  /* 地を付けても字が横へ動かないよう、左の余白は最初から負の外余白で打ち消しておく */
+  margin-left: -12px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: #0071e3;
+  /* 草稿は 26px だが、この行の右には「ペンでも書けます」の札が残る（裁定 130）。3 語 × 4 段が 1180 幅で切れない大きさ */
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 40px;
+  white-space: nowrap;
+}
+/* 精修 v2 ⑤: 促す段も地を付けない（札に見えた）。青い 24px の字だけ（data-em は残す・見た目は変えない） */
+.counter-sign-line__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.counter-sign-line__arrow {
+  display: inline-block;
+  flex-shrink: 0;
+  animation: counterSignLineBob 1.2s ease-in-out infinite;
+}
+.counter-sign-line[data-arrow="next"] .counter-sign-line__arrow { animation: none; }
+
+@keyframes counterSignLineBob {
+  0%, 100% { transform: translateY(-3px); }
+  50% { transform: translateY(5px); }
+}
+
+/* 書き終えて手が止まったら「書き直す」に青い輪郭（外寸は変えない・内側に描く） */
+.counter-sign-redo[data-redo="yes"] {
+  outline: 2px solid #0071e3;
+  outline-offset: -2px;
+  color: #0058b0;
+  font-weight: 700;
+}
+
+/* 枠の外（副文の行の右端）の「指で／ペンで」 */
+.counter-sign-ways {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 10px;
+}
+
+.counter-sign-pad__way {
+  display: inline-flex;
+  height: 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 20px;
+  background: #eaf3fe;
+  color: #0058b0;
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 押せる「ペンでも書けます」: 外寸は札と同じ。枠線は内側の影（border を足すと 4px 太る） */
+button.counter-sign-pad__way {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  /* 精修 v2 ⑤（大王 11-03）: 押せる札は道具の列と同じ灰枠・白地（青い地と枠は「案内の字」と紛れた） */
+  background: #ffffff;
+  color: #1e293b;
+  box-shadow: inset 0 0 0 2px #cbd5e1;
+}
+button.counter-sign-pad__way svg path { fill: currentColor; }
+
+.counter-sign-pad__way svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* 動きを減らす設定: 枠を光らせない・矢印を跳ねさせない・お手本は書き終えた線を置くだけ（小窓は counter-sign-mini.css） */
+@media (prefers-reduced-motion: reduce) {
+  .counter-sign-pad[data-pad="empty"]::after,
+  .counter-sign-pad[data-pad="empty"][data-nudge="yes"]::after,
+  .counter-sign-line__arrow,
+  .counter-sign-pad__demo,
+  .counter-sign-pad__demo-path {
+    animation: none;
+  }
+  .counter-sign-pad__demo-path { stroke-dashoffset: 0; }
+}

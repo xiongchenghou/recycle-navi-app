@@ -1,0 +1,209 @@
+/* PC 縦サイドバー（大王 2026-10-26・D 草稿 v2 VcZfGxNVBZVU7K6Ebg9ArR）。
+   部品は components/nav/SideMenu.tsx。色は唯一の青 #0071e3（暗色 #2997ff）。
+   ⚠️ entry-shell.css が `.entry-nav [aria-current='page']` に淡い面＋内側の枠を掛けているので、
+   ここでは `.entry-nav.side-menu` で一段強く上書きする（現在地は data-active で塗る）。 */
+
+.side-menu {
+  --sm-blue: #0071e3;
+  --sm-blue-hover: #0062c4;
+  --sm-active-bg: rgba(0, 113, 227, .12);
+  --sm-star: #f5a623;
+  --sm-shadow: 0 12px 32px rgba(15, 23, 42, .16), 0 2px 6px rgba(15, 23, 42, .08);
+  border-right: 1px solid rgb(var(--border-color));
+  transition: width .18s ease, box-shadow .18s ease;
+  overflow: visible;
+}
+.side-menu--right { border-right: 0; border-left: 1px solid rgb(var(--border-color)); }
+.dark .side-menu {
+  --sm-blue: #2997ff;
+  --sm-blue-hover: #4aa8ff;
+  --sm-active-bg: rgba(41, 151, 255, .16);
+  --sm-shadow: 0 12px 32px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3);
+}
+/* 自動で開いた板は頁の上に浮く（頁は押さない＝裁定 111） */
+.system-shell .entry-nav.side-menu.side-menu--floating { box-shadow: var(--sm-shadow); }
+.side-menu__brand { border-bottom: 1px solid rgb(var(--border-color)); }
+
+/* ── 細い列 ── */
+.system-shell .entry-nav.side-menu .side-menu__ri {
+  position: relative;
+  width: 40px; height: 40px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 10px;
+  color: rgb(var(--text-secondary));
+  background: transparent;
+  box-shadow: none;
+  font-weight: 400;
+  flex-shrink: 0;
+}
+.system-shell .entry-nav.side-menu .side-menu__ri:hover { background: rgb(var(--hover-bg)); color: rgb(var(--text-primary)); }
+.system-shell .entry-nav.side-menu .side-menu__ri[data-active] {
+  background: var(--sm-active-bg);
+  color: var(--sm-blue);
+}
+/* 組の絵が現在地を持つときは左に細い縦線 */
+.system-shell .entry-nav.side-menu .side-menu__ri--group[data-active]::before {
+  content: '';
+  position: absolute; left: -8px; top: 9px; bottom: 9px;
+  width: 3px; border-radius: 2px;
+  background: var(--sm-blue);
+}
+.side-menu--right .side-menu__ri--group[data-active]::before { left: auto; right: -8px; }
+.system-shell .entry-nav.side-menu .side-menu__cta,
+.system-shell .entry-nav.side-menu .side-menu__cta[aria-current='page'] {
+  background: var(--sm-blue);
+  color: #fff;
+  border: 0;
+  box-shadow: none;
+}
+.system-shell .entry-nav.side-menu .side-menu__cta:hover { background: var(--sm-blue-hover); color: #fff; }
+.side-menu__rdiv { width: 24px; height: 1px; margin: 6px 0; background: rgb(var(--border-color)); flex-shrink: 0; }
+
+/* ── 開いた板 ── */
+.system-shell .entry-nav.side-menu .side-menu__pcta,
+.system-shell .entry-nav.side-menu .side-menu__pcta[aria-current='page'] {
+  display: flex; align-items: center; gap: 10px;
+  height: 40px; padding: 0 12px;
+  border-radius: 10px; border: 0;
+  background: var(--sm-blue);
+  color: #fff;
+  font-size: 14px; font-weight: 600;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+.system-shell .entry-nav.side-menu .side-menu__pcta:hover { background: var(--sm-blue-hover); color: #fff; }
+.side-menu__plab {
+  display: flex; align-items: center; gap: 4px;
+  padding: 6px 10px 4px;
+  font-size: 11px; font-weight: 600; letter-spacing: .04em;
+  color: rgb(var(--text-tertiary));
+}
+.side-menu__plabstar { color: var(--sm-star); display: inline-flex; }
+.side-menu__plabstar > svg { width: 12px; height: 12px; fill: currentColor; }
+
+.side-menu__row { position: relative; }
+.system-shell .entry-nav.side-menu .side-menu__pi,
+.system-shell .entry-nav.side-menu .side-menu__pi[aria-current='page'] {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 36px; padding: 0 34px 0 10px;
+  border-radius: 8px;
+  font-size: 14px; font-weight: 400;
+  color: rgb(var(--text-secondary));
+  background: transparent;
+  box-shadow: none;
+}
+.system-shell .entry-nav.side-menu .side-menu__pi:hover { background: rgb(var(--hover-bg)); color: rgb(var(--text-primary)); }
+.system-shell .entry-nav.side-menu .side-menu__pi[data-active],
+.system-shell .entry-nav.side-menu .side-menu__pi[data-active]:hover {
+  background: var(--sm-active-bg);
+  color: var(--sm-blue);
+  font-weight: 600;
+}
+.side-menu__pi > span:first-child > svg { width: 18px; height: 18px; }
+.side-menu__nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ★：よく使うは常に黄色、それ以外は行に乗ったときだけ空の星 */
+.system-shell .entry-nav.side-menu .side-menu__star {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 28px; height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 6px;
+  color: rgb(var(--text-tertiary));
+  opacity: 0;
+}
+.system-shell .entry-nav.side-menu .side-menu__star > svg { width: 15px; height: 15px; }
+/* 見せる規則は隠す規則（0,4,0）より強く書く。弱いと外した ★ に二度と乗れない（2026-11-01 sideMenuStarHover.cascade.test.ts） */
+.system-shell .entry-nav.side-menu .side-menu__row:hover .side-menu__star,
+.system-shell .entry-nav.side-menu .side-menu__star:focus-visible { opacity: 1; }
+.system-shell .entry-nav.side-menu .side-menu__star:hover { background: rgb(var(--hover-bg)); color: var(--sm-star); }
+.system-shell .entry-nav.side-menu .side-menu__star[data-on] { opacity: 1; color: var(--sm-star); }
+.side-menu__star[data-on] > svg { fill: currentColor; }
+
+/* 組の見出し */
+.system-shell .entry-nav.side-menu .side-menu__gh {
+  width: 100%;
+  display: flex; align-items: center; gap: 6px;
+  height: 34px; margin-top: 6px; padding: 0 10px 0 6px;
+  border-radius: 8px;
+  color: rgb(var(--text-primary));
+  font-size: 13px; font-weight: 600;
+  text-align: left;
+}
+.system-shell .entry-nav.side-menu .side-menu__gh:hover { background: rgb(var(--hover-bg)); }
+.side-menu__cv { width: 14px; height: 14px; flex-shrink: 0; color: rgb(var(--text-tertiary)); transition: transform .15s ease; }
+.side-menu__ghname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-menu__cnt {
+  font-size: 11px; font-weight: 500;
+  color: rgb(var(--text-tertiary));
+  min-width: 20px; text-align: center;
+  padding: 1px 6px; border-radius: 999px;
+  background: rgb(var(--card-alt));
+}
+/* 畳んだ組が今の頁を持つときは、見出しに青い点＋頁の名前 */
+.side-menu__cur {
+  display: inline-flex; align-items: center; gap: 4px;
+  max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 11px; font-weight: 600; color: var(--sm-blue);
+}
+.side-menu__cur::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--sm-blue); flex-shrink: 0; }
+
+/* ⚙設定は巻く領域と下段の間に固定（大王 2026-11-25）。どの窓の高さでも画面に残る */
+.side-menu__pin { flex-shrink: 0; padding-top: 4px; padding-bottom: 4px; border-top: 1px solid rgb(var(--border-color)); }
+.side-menu__modefoot { margin-top: 10px; border-top: 1px solid rgb(var(--border-color)); }
+.side-menu__seglab { padding: 8px 10px 4px; font-size: 11px; font-weight: 600; color: rgb(var(--text-tertiary)); }
+.side-menu__seg {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px;
+  margin: 0 4px 4px; padding: 2px;
+  border-radius: 8px;
+  background: rgb(var(--card-alt));
+}
+.system-shell .entry-nav.side-menu .side-menu__segbtn {
+  height: 28px; border-radius: 6px;
+  font-size: 12px; font-weight: 500;
+  color: rgb(var(--text-secondary));
+}
+.system-shell .entry-nav.side-menu .side-menu__segbtn[aria-checked='true'] {
+  background: rgb(var(--card-bg));
+  color: var(--sm-blue);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .12);
+}
+
+/* ── 細い列の上に浮かぶもの（fixed・nav の縦巻きに切られない） ── */
+.side-menu__tip {
+  position: fixed; z-index: 60;
+  padding: 5px 10px; border-radius: 6px;
+  background: #1d1d1f; color: #fff;
+  font-size: 12px; font-weight: 500; white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+}
+.side-menu__fly,
+.side-menu__pop {
+  position: fixed; z-index: 60;
+  min-width: 200px; padding: 6px;
+  border-radius: 12px;
+  border: 1px solid rgb(var(--border-color));
+  background: rgb(var(--card-bg));
+  box-shadow: var(--sm-shadow);
+}
+/* 低い窓では小窓の中で巻く（上端は SideMenu が画面の中へ寄せる） */
+.side-menu__fly { max-height: calc(100vh - 16px); overflow-y: auto; }
+.side-menu__ft { padding: 6px 10px 4px; font-size: 11px; font-weight: 600; color: rgb(var(--text-tertiary)); }
+.system-shell .entry-nav.side-menu .side-menu__fly .side-menu__pi { padding-right: 12px; }
+.system-shell .entry-nav.side-menu .side-menu__popitem {
+  width: 100%;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  padding: 8px 10px; border-radius: 8px;
+  text-align: left;
+  color: rgb(var(--text-primary));
+}
+.system-shell .entry-nav.side-menu .side-menu__popitem > span { font-size: 13px; font-weight: 500; }
+.side-menu__popitem > small { font-size: 11px; color: rgb(var(--text-tertiary)); }
+.system-shell .entry-nav.side-menu .side-menu__popitem:hover { background: rgb(var(--hover-bg)); }
+.system-shell .entry-nav.side-menu .side-menu__popitem[aria-checked='true'] { background: var(--sm-active-bg); }
+.system-shell .entry-nav.side-menu .side-menu__popitem[aria-checked='true'] > span { color: var(--sm-blue); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .side-menu, .side-menu__cv { transition: none; }
+}

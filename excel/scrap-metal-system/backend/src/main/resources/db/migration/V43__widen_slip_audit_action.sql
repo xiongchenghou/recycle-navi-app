@@ -1,0 +1,14 @@
+-- 監査ログの action 列を広げる。
+--
+-- slip_audit_log.action は VARCHAR(20) で作られたが、実際に書き込まれる値のうち
+-- 'VBA_UPDATE_AFTER_LEDGER' は **23 文字**あり、INSERT が
+-- 「value too long for type character varying(20)」で落ちる。
+--
+-- ところが SlipAuditService.logAction は
+--     catch (Exception e) { log.error(...); /* 監査ログの失敗は本体処理を妨げない */ }
+-- と例外を握り潰す設計なので、**この監査行だけが誰にも気づかれずに消えていた**。
+-- 記帳後に VBA から伝票が更新された、という一番追跡したい事象が残らない。
+--
+-- 40 にしておけば現行の最長（23）に対して十分な余裕がある。
+-- 既存行には一切触れない（列を広げるだけ・データ変換なし）。
+ALTER TABLE slip_audit_log ALTER COLUMN action TYPE VARCHAR(40);

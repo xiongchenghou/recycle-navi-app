@@ -1,0 +1,107 @@
+{
+  "sourceSha": "90e323740226cd8f06eba16e5cd435d1e71f7e64",
+  "fixtureVersion": "synthetic-parity-v1",
+  "scope": "Synthetic DTO render only; not persisted, not production, no customer data",
+  "cases": [
+    {
+      "id": "purchase-mixed-units-decimal",
+      "data": {
+        "slipNo": 990001, "slipType": "PURCHASE", "transactionDate": "2026-10-01 12:00:00",
+        "customerName": "架空照合用", "plateNo": "0", "remarks": "合成資料・重量過程照合",
+        "items": [
+          {"lineNo": 1, "productName": "合成鉄", "unit": "kg", "grossWeight": 2290, "emptyWeight": 2130, "dustRate": 5, "dustDeduction": 8, "weightDeduction": 52, "netWeight": 100, "unitPrice": 249.5, "amount": 24950},
+          {"lineNo": 2, "productName": "合成本数品", "unit": "本", "grossWeight": 3, "emptyWeight": 0, "dustRate": 0, "dustDeduction": 0, "weightDeduction": 0, "netWeight": 3, "unitPrice": 13000, "amount": 39000}
+        ],
+        "totalNetWeight": 103, "totalAmountBeforeTax": 58136, "taxRate": 10, "taxAmount": 5814, "totalAmount": 63950
+      },
+      "expected": {
+        "headers": ["品名", "総重量", "空車重量", "ダスト引", "重量引", "正味重量", "単価(税込)", "金額(税込)"],
+        "rows": [
+          {"productName": "合成鉄", "grossWeight": "2,290.0kg", "emptyWeight": "2,130.0kg", "dustDeduction": "8.0kg", "weightDeduction": "52.0kg", "netWeight": "100.0kg", "unitPrice": "¥249.5", "amount": "¥24,950"},
+          {"productName": "合成本数品", "grossWeight": "3.0本", "emptyWeight": "", "dustDeduction": "", "weightDeduction": "", "netWeight": "3.0本", "unitPrice": "¥13,000", "amount": "¥39,000"}
+        ],
+        "footer": ["合成資料・重量過程照合", "100.0kg · 3.0本", "内消費税10%", "5,814", "税込額計", "63,950"],
+        "mustNotContain": ["103.0kg", "単価(税抜)"],
+        "displayOnlyStamp": {"stampDuty": "¥200", "actualPayment": "¥63,750"}
+      }
+    },
+    {
+      "id": "sale-eight-percent-net-only",
+      "data": {
+        "slipNo": 990002, "slipType": "SALE", "transactionDate": "2026-10-01 12:00:00",
+        "customerName": "架空販売照合用", "plateNo": "0", "remarks": "合成資料・保存済み正味のみ",
+        "items": [{"lineNo": 1, "productName": "合成正味品", "unit": "kg", "grossWeight": null, "emptyWeight": null, "dustRate": null, "dustDeduction": null, "weightDeduction": null, "netWeight": 100, "unitPrice": 249.5, "amount": 24950}],
+        "totalNetWeight": 100, "totalAmountBeforeTax": 24950, "taxRate": 8, "taxAmount": 1996, "totalAmount": 26946
+      },
+      "expected": {
+        "headers": ["単価(税抜)", "金額(税抜)"],
+        "rows": [{"productName": "合成正味品", "grossWeight": "", "emptyWeight": "", "dustDeduction": "", "weightDeduction": "", "netWeight": "100.0kg", "unitPrice": "¥249.5", "amount": "¥24,950"}],
+        "footer": ["合成資料・保存済み正味のみ", "100.0kg", "税抜合計", "24,950", "消費税8%", "1,996", "税込合計", "26,946"],
+        "mustNotContain": ["単価(税込)", "内消費税", "0.0kg"]
+      }
+    },
+    {
+      "id": "purchase-deduction",
+      "data": {
+        "slipNo": 990003, "slipType": "PURCHASE", "transactionDate": "2026-10-01 12:00:00",
+        "customerName": "架空調整照合用", "plateNo": "0", "remarks": "合成資料・備考を保持",
+        "items": [
+          {"lineNo": 1, "productName": "合成調整基礎品", "unit": "kg", "grossWeight": 2950.3, "emptyWeight": 0, "dustRate": 0, "dustDeduction": 0, "weightDeduction": 0, "netWeight": 2950.3, "unitPrice": 50, "amount": 147515}
+        ],
+        "totalNetWeight": 2950.3, "totalAmountBeforeTax": 131709, "taxRate": 10, "taxAmount": 13171, "totalAmount": 144880, "deductionAmount": 2635, "transitionalRate": 80
+      },
+      "expected": {
+        "headers": ["単価(税込)", "金額(税込)"],
+        "rows": [
+          {"productName": "合成調整基礎品", "grossWeight": "2,950.3kg", "emptyWeight": "", "dustDeduction": "", "weightDeduction": "", "netWeight": "2,950.3kg", "unitPrice": "¥50", "amount": "¥147,515"}
+        ],
+        "footer": ["合成資料・備考を保持", "2,950.3kg", "内消費税10%", "13,171", "144,880", "うち調整 −¥2,635（消費税 13,171 の 20%）"],
+        "mustNotContain": ["0.0kg"]
+      }
+    },
+    {
+      "id": "purchase-manual-adjustment",
+      "data": {
+        "slipNo": 990006, "slipType": "PURCHASE", "transactionDate": "2026-10-01 12:00:00", "customerName": "架空手調整照合用", "plateNo": "0", "remarks": "合成資料・金額のみ調整",
+        "items": [
+          {"lineNo": 1, "productName": "合成通常品", "unit": "kg", "grossWeight": 100, "netWeight": 100, "unitPrice": 249.5, "amount": 24950},
+          {"lineNo": 2, "productName": "合成運賃調整", "unit": "kg", "grossWeight": 0, "emptyWeight": 0, "dustDeduction": 0, "weightDeduction": 0, "netWeight": 0, "unitPrice": 0, "amount": -3000}
+        ],
+        "totalNetWeight": 100, "totalAmountBeforeTax": 19955, "taxRate": 10, "taxAmount": 1995, "totalAmount": 21950
+      },
+      "expected": {"headers": ["単価(税込)", "金額(税込)"], "rows": [
+        {"productName": "合成通常品", "grossWeight": "100.0kg", "netWeight": "100.0kg", "unitPrice": "¥249.5", "amount": "¥24,950"},
+        {"productName": "合成運賃調整", "grossWeight": "", "emptyWeight": "", "dustDeduction": "", "weightDeduction": "", "netWeight": "", "unitPrice": "", "amount": "¥-3,000"}
+      ], "footer": ["合成資料・金額のみ調整", "100.0kg", "1,995", "21,950"], "mustNotContain": ["0.0kg"]}
+    },
+    {
+      "id": "continuation-first",
+      "data": {
+        "slipNo": 990004, "slipType": "PURCHASE", "transactionDate": "2026-10-01 12:00:00", "customerName": "架空続き照合用", "plateNo": "0", "remarks": "合成資料・続き備考", "sheetNo": 1, "sheetCount": 2,
+        "items": [{"lineNo": 1, "productName": "合成続き一", "unit": "kg", "grossWeight": 10, "netWeight": 10, "unitPrice": 249.5, "amount": 2495}],
+        "totalNetWeight": 10, "totalAmountBeforeTax": 2268, "taxRate": 10, "taxAmount": 227, "totalAmount": 2495
+      },
+      "expected": {"headers": ["単価(税込)", "金額(税込)"], "rows": [{"productName": "合成続き一", "grossWeight": "10.0kg", "netWeight": "10.0kg", "unitPrice": "¥249.5", "amount": "¥2,495"}], "footer": ["合成資料・続き備考", "10.0kg", "227", "2,495"], "mustNotContain": ["2 枚合計"]}
+    },
+    {
+      "id": "continuation-last",
+      "data": {
+        "slipNo": 990005, "slipType": "PURCHASE", "transactionDate": "2026-10-01 12:00:00", "customerName": "架空続き照合用", "plateNo": "0", "remarks": "合成資料・続き備考", "sheetNo": 2, "sheetCount": 2, "continuationOfSlipNo": 990004, "groupTotalAmount": 4990,
+        "items": [{"lineNo": 1, "productName": "合成続き二", "unit": "kg", "grossWeight": 10, "netWeight": 10, "unitPrice": 249.5, "amount": 2495}],
+        "totalNetWeight": 10, "totalAmountBeforeTax": 2268, "taxRate": 10, "taxAmount": 227, "totalAmount": 2495
+      },
+      "expected": {"headers": ["単価(税込)", "金額(税込)"], "rows": [{"productName": "合成続き二", "grossWeight": "10.0kg", "netWeight": "10.0kg", "unitPrice": "¥249.5", "amount": "¥2,495"}], "footer": ["合成資料・続き備考", "10.0kg", "227", "2,495", "2 枚合計 ¥4,990"], "mustNotContain": [], "groupFooterForUi": {"total": "¥4,990", "taxAmount": "¥454", "weight": "20.0kg"}}
+    },
+    {
+      "id": "purchase-tire-without-unit",
+      "data": {
+        "slipNo": 990007, "slipType": "PURCHASE", "transactionDate": "2026-10-10 12:00:00", "customerName": "架空照合用", "plateNo": "0",
+        "remarks": "合成資料・単位の記録が無いタイヤ",
+        "items": [{"lineNo": 1, "productName": "合成タイヤ大", "grossWeight": 4, "emptyWeight": 0, "dustRate": 0, "dustDeduction": 0, "weightDeduction": 0, "netWeight": 4, "unitPrice": 1300, "amount": 5200},
+          {"lineNo": 2, "productName": "合成鉄", "grossWeight": 10, "emptyWeight": 0, "dustRate": 0, "dustDeduction": 0, "weightDeduction": 0, "netWeight": 10, "unitPrice": 100, "amount": 1000}],
+        "totalNetWeight": 14, "totalAmountBeforeTax": 5636, "taxRate": 10, "taxAmount": 564, "totalAmount": 6200
+      },
+      "expected": {"headers": ["品名", "総重量", "空車重量", "ダスト引", "重量引", "正味重量", "単価(税込)", "金額(税込)"], "rows": [{"productName": "合成タイヤ大", "grossWeight": "4.0本", "emptyWeight": "", "dustDeduction": "", "weightDeduction": "", "netWeight": "4.0本", "unitPrice": "¥1,300", "amount": "¥5,200"}, {"productName": "合成鉄", "grossWeight": "10.0kg", "emptyWeight": "", "dustDeduction": "", "weightDeduction": "", "netWeight": "10.0kg", "unitPrice": "¥100", "amount": "¥1,000"}], "footer": ["合成資料・単位の記録が無いタイヤ", "4.0本 · 10.0kg"]}
+    }
+  ]
+}

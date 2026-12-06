@@ -1,0 +1,36 @@
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Maven
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+.flattened-pom.xml
+
+# Spring Boot
+.env
+*.log
+
+# Database
+data/
+*.db
+*.mv.db
+
+# Compiled classes
+*.class
+*.jar
+*.war
+
+# Node (if needed)
+node_modules/
+dist/
+build/

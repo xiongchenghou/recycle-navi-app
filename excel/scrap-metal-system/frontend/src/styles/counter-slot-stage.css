@@ -1,0 +1,68 @@
+/* 全屏スロット頁（D 草稿 Kxt825 の .m-* をそのまま移した・大王 2026-11-07）。座標は 1024×768 の舞台の上 */
+.ss-dev{position:fixed;inset:0;z-index:50;overflow:hidden;touch-action:manipulation;background:#0a0806;color:#fff;font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","PingFang SC",sans-serif;user-select:none;-webkit-user-select:none}
+.ss-stage{position:absolute;left:0;top:0;width:1024px;height:768px;transform-origin:0 0}
+.ss-cam{position:absolute;inset:0;transform-origin:600px 345px;transition:transform .45s cubic-bezier(.3,.7,.2,1)}
+.ss-hero{position:absolute;inset:0;width:1024px;height:768px;max-width:none;display:block}
+.ss-cv{position:absolute;display:block}
+.ss-reels{left:280px;top:250px;width:480px;height:256px}
+.ss-lever{left:780px;top:200px;width:244px;height:568px;pointer-events:none}
+.ss-fx{left:0;top:0;width:1024px;height:768px;pointer-events:none}
+.ss-tap{position:absolute;left:190px;top:20px;width:640px;height:700px;cursor:pointer}
+.ss-lever-hit{position:absolute;left:800px;top:170px;width:224px;height:560px;touch-action:none;cursor:grab}
+.ss-bulb{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:radial-gradient(circle,rgba(255,244,214,.95) 0,rgba(255,200,110,.55) 24%,rgba(255,170,60,0) 68%);animation:ss-chase 2.1s linear infinite;animation-delay:calc(var(--i)*.15s);pointer-events:none}
+@keyframes ss-chase{0%,100%{opacity:.16}8%{opacity:1}26%{opacity:.16}}
+.ss-dev[data-phase="spin"] .ss-bulb,.ss-dev[data-phase="pull"] .ss-bulb{animation-duration:.9s;animation-delay:calc(var(--i)*.065s)}
+.ss-dev[data-phase="reach"] .ss-bulb{animation:ss-red .34s steps(2) infinite;background:radial-gradient(circle,rgba(255,220,200,.9) 0,rgba(255,70,40,.55) 26%,rgba(255,40,20,0) 68%)}
+.ss-dev[data-overlay="1"] .ss-bulb{animation-duration:.42s;animation-delay:calc(var(--i)*.03s)}
+@keyframes ss-red{50%{opacity:.25}}
+.ss-sign{position:absolute;left:282px;top:84px;width:468px;height:106px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px;color:#4a2100;pointer-events:none;padding:0 12px}
+.ss-sign-a{font-weight:800;letter-spacing:.01em;line-height:1.12;font-size:38px;text-wrap:balance}
+.ss-sign[data-len="m"] .ss-sign-a{font-size:33px}
+.ss-sign[data-len="l"] .ss-sign-a{font-size:27px}
+.ss-sign-b{font-size:16px;font-weight:600;line-height:1.25;min-height:1.25em;color:#5e3206}
+.ss-dev[data-phase="reach"] .ss-sign{z-index:2}
+.ss-sign[data-tone="reach"] .ss-sign-a{color:#ffd84a;text-shadow:0 2px 0 #7a1200,0 0 26px rgba(255,90,20,.9);font-size:58px;animation:ss-beat .34s ease-in-out infinite alternate}
+@keyframes ss-beat{to{transform:scale(1.06)}}
+.ss-glint{position:absolute;left:288px;top:257px;width:450px;height:240px;overflow:hidden;pointer-events:none;border-radius:6px}
+.ss-glint i{position:absolute;top:-20%;left:-30%;width:18%;height:140%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent);transform:skewX(-16deg);animation:ss-glint 6s ease-in-out infinite}
+@keyframes ss-glint{0%,70%{left:-30%}100%{left:125%}}
+.ss-chip{position:absolute;left:846px;top:186px;padding:5px 11px;border-radius:999px;font-size:15px;font-weight:700;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.28);white-space:nowrap;pointer-events:none;transition:opacity .2s;color:#fff}
+.ss-hand{position:absolute;left:0;top:0;width:66px;height:66px;pointer-events:none;z-index:4;filter:drop-shadow(0 3px 6px rgba(0,0,0,.55))}
+.ss-hand svg{width:100%;height:100%;display:block}
+.ss-hand::before{content:"";position:absolute;left:14px;top:-16px;width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.9);opacity:0}
+.ss-hand[data-press="1"]::before{animation:ss-rip .9s ease-out infinite}
+@keyframes ss-rip{0%{transform:scale(.35);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+.ss-dim{position:absolute;inset:0;background:radial-gradient(ellipse 330px 220px at 600px 345px,rgba(0,0,0,0) 40%,rgba(0,0,0,.84) 100%);opacity:0;transition:opacity .4s;pointer-events:none}
+.ss-dev[data-phase="reach"] .ss-dim{opacity:1}
+.ss-dev[data-phase="reach"] .ss-cam{transform:scale(1.36)}
+.ss-dev[data-result="NONE"] .ss-hero{filter:brightness(.72) saturate(.9);transition:filter .6s}
+.ss-dev[data-phase="reach"] .ss-chrome{opacity:.2}
+.ss-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:7}
+.ss-flash.on{animation:ss-flash .62s ease-out}
+@keyframes ss-flash{0%{opacity:0}12%{opacity:1}42%{opacity:.25}56%{opacity:.8}100%{opacity:0}}
+.ss-win{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;opacity:0;pointer-events:none;transition:opacity .35s;overflow:hidden;background:radial-gradient(circle at 50% 46%,rgba(70,34,0,.93),rgba(8,4,0,.97) 72%)}
+.ss-dev[data-overlay="1"] .ss-win{opacity:1}
+.ss-rays{position:absolute;left:50%;top:46%;width:1500px;height:1500px;margin:-750px 0 0 -750px;background:repeating-conic-gradient(rgba(255,205,90,.2) 0 10deg,rgba(255,205,90,0) 10deg 22deg);animation:ss-spin 14s linear infinite;-webkit-mask:radial-gradient(circle,#000 8%,transparent 66%);mask:radial-gradient(circle,#000 8%,transparent 66%)}
+@keyframes ss-spin{to{transform:rotate(360deg)}}
+.ss-win-disc{position:relative;width:188px;height:188px;border-radius:50%;background:#fff;overflow:hidden;box-shadow:0 0 0 6px #e8b23c,0 0 0 8px #7c5209,0 0 70px rgba(255,190,70,.8);display:grid;place-items:center}
+.ss-win-disc img{width:168px;height:168px;max-width:none;display:block}
+.ss-win-a{position:relative;font-size:64px;font-weight:900;line-height:1.1;background:linear-gradient(#fff8d8,#ffcf56 55%,#d48d13);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 rgba(90,50,0,.9));padding:0 30px;text-wrap:balance}
+.ss-win-b{position:relative;font-size:27px;font-weight:700;color:#fff}
+.ss-chrome{transition:opacity .3s}
+.ss-back{position:absolute;left:14px;top:12px;height:44px;padding:0 14px 0 10px;border:1px solid rgba(255,255,255,.22);border-radius:22px;background:rgba(20,16,12,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font:600 16px/1 inherit;font-family:inherit;display:flex;align-items:center;gap:5px;cursor:pointer;z-index:8}
+.ss-lang{position:absolute;right:14px;top:12px;height:44px;display:flex;align-items:center;padding:3px;border:1px solid rgba(255,255,255,.22);border-radius:22px;background:rgba(20,16,12,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:8}
+.ss-lang button{appearance:none;border:0;background:transparent;color:#fff;font:600 14px/1 inherit;font-family:inherit;height:36px;min-width:44px;padding:0 8px;border-radius:18px;cursor:pointer}
+.ss-lang button[aria-pressed="true"]{background:rgba(255,255,255,.92);color:#1d1d1f}
+.ss-strip{position:absolute;left:0;right:0;bottom:0;height:42px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 16px;font-size:15px;background:linear-gradient(transparent,rgba(0,0,0,.72) 45%);z-index:8;color:#f5f5f7}
+.ss-strip b{font-weight:700}
+.ss-num{font-variant-numeric:tabular-nums}
+.ss-st-l{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ss-st-r{display:flex;align-items:center;gap:8px;white-space:nowrap;flex:none}
+.ss-dots{display:inline-flex;gap:3px}
+.ss-dots i{width:5px;height:5px;border-radius:50%;background:#fff;animation:ss-dot 1.2s infinite}
+.ss-dots i:nth-child(2){animation-delay:.2s}.ss-dots i:nth-child(3){animation-delay:.4s}
+@keyframes ss-dot{0%,100%{opacity:.25}40%{opacity:1}}
+.ss-link{appearance:none;border:0;background:rgba(255,255,255,.92);color:#1d1d1f;font:600 15px/1 inherit;font-family:inherit;height:36px;padding:0 14px;border-radius:18px;cursor:pointer}
+.ss-hand[hidden]{display:none}
+.ss-dev[data-after="1"] .ss-back{visibility:hidden}
+@media (prefers-reduced-motion:reduce){.ss-bulb,.ss-glint i,.ss-rays,.ss-sign-a,.ss-dots i{animation:none!important}.ss-cam{transition:none}}

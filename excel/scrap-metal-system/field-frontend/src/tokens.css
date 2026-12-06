@@ -1,0 +1,142 @@
+/* C「iOS 原生」design tokens — values from spec §2 (docs/design/2026-09-25-ui-redesign-c-ios.md)
+   and the 37 artboards in docs/design/c-ios-drafts. Components use these, never raw hex. */
+:root {
+  /* Surfaces */
+  --c-bg: #F2F2F7;
+  /* B detail keeps white cards distinct from the old grey interaction wash. */
+  --b-detail-bg: #F7F8FA;
+  --b-net-bg: #EFF8F3;
+  --b-card-shadow-color: #14253A06;
+  --c-card: #FFFFFF;
+  --c-tray: #E4E4EA;
+  --c-line: #E5E5EA;
+  --c-handle: #D1D1D6;        /* card grab handle, panel outlines */
+  --c-dash: #C7C7CE;          /* empty drop zone, stepper connector */
+  --c-row-wash: #F7F7F9;      /* 大秤 load rows inside a white list (S3-Big-Sequence / Done) */
+  --c-field-line: #C7C7CC;    /* input and outline-button edge (C-O5 採用値, C-O9) */
+  --c-key-fn: #C4C4CC;        /* keypad function keys (クリア / 1文字消す) */
+  --c-key-press: #CFCFD6;     /* a digit key while the finger is on it */
+  --c-key-fn-press: #A9A9B2;  /* a function key while the finger is on it */
+  --c-ring: #AEAEB5;          /* future stepper circles, unselected outlines */
+  --c-note-bg: #F7F7FA;       /* popover footnote */
+  --c-none-card: #FAFAFC;     /* どれも違う card (C-V2) */
+
+  /* Text */
+  --c-text: #1C1C1E;
+  --c-text2: #4A4A50;
+  --c-text3: #5E5E64;
+  --c-text-body: #3A3A3F;     /* body copy on white (dialogs, secondary buttons) */
+  --c-text-feature: #2C2C30;  /* 車の特徴 on cards */
+  --c-badge: #D13A36;          /* call-number badge on a home bubble (H2-Home, B9): white text 4.81:1 */
+  --c-badge-ink: #FFFFFF;
+  --c-drop-hint-bg: rgba(255,255,255,.7);     /* 「ここで離すと …」 box while dragging (H2-Home-Dragging) */
+  --c-placeholder-edge: #B8B8C0;              /* dashed slot a held bubble came from */
+  --c-placeholder-bg: rgba(255,255,255,.35);
+  --c-disabled: #8E8E93;
+  --c-divider-line: rgba(10,98,208,.45);  /* zone divider line while held (H2-Home-Resize) */
+
+  /* Action blue: only for pressable things and the selected state */
+  --c-action: #0071e3;
+  --c-action-tint: #DCE8FB;
+  --c-action-ink: #0A4FB0;
+  --c-action-wash: #EEF4FD;   /* expanded row (C-F2c) */
+  --c-action-line: #C9DAF3;   /* 閉じる pill outline (C-F2c) */
+  --c-action-edge: #B9CFF0;   /* 候補を使わず新規入力 outline (C-V2) */
+
+  /* Disabled / read-only controls (C-F2b): grey fill + lock icon, never just faded */
+  --c-off-bg: #E9E9EE;
+  --c-off-bg2: #EFEFF3;       /* small controls inside a white list */
+  --c-off-tile: #DCDCE2;      /* icon tile of a disabled rail button */
+  --c-off-ink: #636366;
+
+  /* Read-only reason strip (C-F2b) and offline strip (C-SB), both on --st-wait-bg */
+  --c-reason-ink: #4A3600;
+  --c-reason-line: #EFDDA0;
+  --c-offline-ink: #4F3A00;
+  --c-offline-edge: #D9B75A;
+
+  /* Four visit states, light → dark, always paired with a text label */
+  --st-new-bg: #FAFAFC;
+  --st-new-ink: #3A3A44;
+  --st-work-bg: #B3E0D2;
+  --st-work-ink: #05443B;
+  --st-wait-bar: #D8A928;
+  --st-wait-bg: #FBEFC4;
+  --st-wait-ink: #241900;
+  --st-working-ink: #5C4300;   /* office 対応中 on --st-wait-bg (C-O1) */
+  --st-working-edge: #EBD48A;
+  --st-return-bg: #B8450F;
+  --st-return-ink: #FFFFFF;
+
+  /* Reminder (missing field, 車号 未入力, 印刷確認待ち): dashed, never solid */
+  --c-amber-bg: #FFF4DF;
+  --c-amber-edge: #C4841A;
+  --c-amber-ink: #6B4200;
+  --c-amber-line: #E6C27A;     /* solid outline of amber marks and notes (C-O6〜O10) */
+
+  /* Danger / success */
+  --c-danger: #C62D1F;
+  --c-danger-bg: #FDECEA;
+  --c-danger-ink: #B3261E;
+  --c-danger-line: #F1C9C4;
+  --c-error-ink: #9E1C12;     /* inline error text (C-SB / C-S8) */
+  --c-ok-bg: #D5F0E0;
+  --c-ok-ink: #0B5A2C;
+  --c-ok-text: #1F5E38;       /* 車牌情報 入力済み (C-F2b) */
+
+  /* Japanese number plate */
+  --plate-edge: #1F6B3F;
+  --plate-ink: #135A30;
+  --plate-slot: #6F947C;
+  --plate-screw: #B5C9BC;
+  --plate-ok-bg: #E3F1E8;      /* すべて入力済み badge (C-V2) */
+
+  /* Vehicle colour swatches (C-V7); 白 = --c-card with a --c-disabled ring, 黒 = --c-text */
+  --sw-silver: #B9BDC4;
+  --sw-blue: #2F6FD0;
+  --sw-red: #D23A2E;
+  --sw-green: #2E8B4E;
+  --sw-yellow: #E7C21D;
+  --sw-ring: rgba(28,28,40,.28);
+
+  /* Radii: capsules are height / 2 */
+  --r-card: 22px;
+  --r-key: 20px;
+  --r-tray: 24px;
+
+  /* Shadows */
+  --sh-card: 0 1px 2px rgba(28,28,40,.06), 0 6px 18px rgba(28,28,40,.07);
+  --sh-btn: 0 1px 2px rgba(28,28,40,.06), 0 4px 12px rgba(28,28,40,.06);
+  --sh-primary: 0 1px 2px rgba(10,98,208,.25), 0 6px 16px rgba(10,98,208,.22);
+  --sh-primary-lg: 0 1px 2px rgba(10,98,208,.25), 0 8px 20px rgba(10,98,208,.24);  /* 72–76 px save buttons */
+  --sh-focus-ring: 0 0 0 5px rgba(10,98,208,.10);   /* value box being typed into */
+  --sh-focus-ring-sm: 0 0 0 4px rgba(10,98,208,.12);  /* small editable field (C-O6 模擬単価) */
+  --sh-danger: 0 1px 2px rgba(198,45,31,.25), 0 6px 16px rgba(198,45,31,.20);
+  --sh-key: 0 1px 0 rgba(28,28,40,.10), 0 2px 6px rgba(28,28,40,.06);
+  --sh-dialog: 0 2px 6px rgba(0,0,0,.10), 0 24px 60px rgba(0,0,0,.28);
+  --sh-open: 0 0 0 3px rgba(10,98,208,.35), 0 4px 12px rgba(28,28,40,.10);  /* button whose popover is open */
+  --sh-popover: 0 2px 6px rgba(0,0,0,.10), 0 18px 44px rgba(0,0,0,.22);
+  --sh-badge: 0 1px 3px rgba(28,28,40,.18);   /* call badge / date pill on a home bubble (H2-Home) */
+  --sh-remove: 0 1px 3px rgba(28,28,40,.14);  /* × disc on a home bubble (H2-Home) */
+  --sh-divider: 0 0 0 5px rgba(10,98,208,.16), 0 6px 16px rgba(10,98,208,.28);  /* zone divider grip while held (H2-Home-Resize) */
+  --sh-divider-label: 0 6px 16px rgba(10,98,208,.28);                         /* 「1 : 1 離すと この幅で固定」 */
+  --sh-default-mark: 0 1px 3px rgba(28,28,40,.12);                            /* 「既定 3 : 2」 pill */
+  --sh-lift: 0 4px 10px rgba(28,28,40,.12), 0 24px 48px rgba(28,28,40,.26);        /* card held by the finger (C-S5) */
+  --sh-pending: 0 0 0 4px rgba(216,169,40,.38), 0 0 0 8px rgba(216,169,40,.14), 0 8px 20px rgba(28,28,40,.08);  /* office 未対応 ring (C-O1 来場 2) */
+  --sh-selected: inset 0 0 0 2.5px #0A62D0, 0 1px 2px rgba(10,98,208,.15);  /* chosen tile in a picker (C-V4〜V7) */
+  --sh-tab: 0 1px 2px rgba(28,28,40,.07);                                    /* 地方 tab (C-V4) */
+  --scrim: rgba(28,28,40,.42);
+  --scrim-light: rgba(16,16,24,.18);
+  --scrim-menu: rgba(16,16,24,.36);   /* board dimmed behind the menu sheet (C-S1) */
+
+  /* Demo-only surfaces (C-S1 デモ専用 group, C-S4 role bar and exception card) */
+  --c-demo: #2C2C34;
+  --c-demo-badge: #3A3A44;
+  --c-demo-btn: rgba(255,255,255,.12);
+  --c-demo-edge: rgba(255,255,255,.45);
+  --c-demo-checked: #EAF1FC;          /* ticked exception row */
+
+  /* Type */
+  --f-body: 'Noto Sans JP', sans-serif;
+  --f-num: 'M PLUS 2', 'Noto Sans JP', sans-serif;
+}

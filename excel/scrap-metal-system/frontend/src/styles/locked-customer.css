@@ -1,0 +1,213 @@
+/* 記入済み（閲覧モード）の客区の見た目（大王 2026-10-10「布局太差了」・D 草稿 v2 → 2026-10-11 A 版「名片式」で置き換え）。
+   🔴 見た目だけ。入力欄・釦の DOM と作用は変えない（隠すだけ・値は伝票タブのまま）。
+   対象は `.entry-form__customer--locked`（SlipForm が isLocked のときだけ付ける）。編集中の描き方には触れない。
+   A 版: 三枚のカード（車両｜客｜状態）をやめ、白い 1 枚のカードに 1 行で並べる ——
+   左に車牌の台＋客の名刺（読み・大きな氏名・様・証件の小図、その下に本人確認／発票／住所の丸い札）、
+   右端に操作員・車牌詳細の 2 行、状態＋取引日の丸い印、「更多」。
+   🔴 高さ: 客カードは 160px（枠 1＋上下 8＋行 142）。v2 の 164px を超えない —— 下の明細区（一屏契約 1920×945・2048×1017・2560×1305 で
+   実測している）と、明細区の中に絶対配置した大印章（下の .slip-stamp）の位置を動かさないため。 */
+.entry-form__customer--locked {
+  --lc-card: #fff; --lc-line: #d2d2d7; --lc-ink: #1d1d1f; --lc-muted: #6e6e73; --lc-faint: #aeaeb2;
+  --lc-chip: #f2f2f4; --lc-chip-ink: #515154; --lc-kana: #0058b0;
+  --lc-dot-neutral: #a1a1a6; --lc-dot-amber: #e8890c;
+  --lc-green: #17663d; --lc-plate-bg: #fff; --lc-mount: #e9eee9; --lc-bolt: #c7ccc7;
+  /* 印の色は大印章と同じ状態色（style の --lc-seal）。白地で日付の 12px が 4.5:1 を割らないよう明色では 2 割だけ沈める */
+  --lc-seal-default: #1a7f37; --lc-seal-shade: 80%;
+  --lc-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 8px 24px rgba(0, 0, 0, .05);
+}
+.dark .entry-form__customer--locked {
+  --lc-card: #252b34; --lc-line: #3a4250; --lc-ink: #f5f5f7; --lc-muted: #a1a1a6; --lc-faint: #6e6e73;
+  --lc-chip: #313846; --lc-chip-ink: #d1d1d6; --lc-kana: #6cb4ff;
+  --lc-dot-neutral: #8e8e93; --lc-dot-amber: #fbbf24;
+  --lc-green: #6fcf97; --lc-plate-bg: #1b2a20; --lc-mount: #313846; --lc-bolt: #5b6472;
+  --lc-seal-default: #4ade80; --lc-seal-shade: 100%;
+  --lc-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+}
+
+/* 1 枚の白いカード。紙の地（.slip-paper の !important）より強く、重い枠は出さず影だけ */
+.entry-form .entry-form__customer--locked.slip-paper {
+  background-color: var(--lc-card) !important;
+  border-color: transparent; border-radius: 18px; box-shadow: var(--lc-shadow);
+}
+
+/* 区の名前（車両・客・状態）は A 版では画面に出さない。読み上げ用に残す（DOM・鍵は残る） */
+.entry-form .entry-form__customer--locked .lc-sec {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* 🔴 空の受け皿（食い違いカード等の包み・中身が無いとき）は場所を取らせない。
+   カードは縦の flex（gap 6px）なので、空の div でも 6px の隙間を足し、実測 166px になっていた（2026-10-11 1920×945） */
+.entry-form .entry-form__customer--locked > .pointer-events-auto:empty {
+  display: none;
+}
+
+/* 入力欄の殻は閲覧では出さない（隠すだけ。DOM・テストの鍵は残る） */
+.entry-form .entry-form__customer--locked .entry-form__group-title,
+.entry-form .entry-form__customer--locked .entry-form__plate,
+.entry-form .entry-form__customer--locked .entry-form__plate-detail,
+.entry-form .entry-form__customer--locked .entry-form__name-input,
+.entry-form .entry-form__customer--locked .entry-form__identity-actions > label {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  /* 余白は変数でも持つ（表単カード最上段の外場の線がこの値で余白を打ち消す・entry-compact.css の [data-field-top]） */
+  .entry-form .entry-form__customer--locked.slip-paper { --entry-card-py: 8px; --entry-card-px: 24px; padding: 8px 24px; }
+
+  /* 1 行・縦は中央。行の高さは 142px 以上（受付の帯などが出たときだけ伸びる。切らない） */
+  .entry-form .entry-form__customer--locked .entry-form__identity {
+    display: flex; flex-flow: row nowrap; align-items: center; gap: 26px; min-height: 142px; min-width: 0;
+  }
+  /* 外場の単は最上段に線（印刷済み 40px）が乗る —— その単だけ名刺の行を詰めて 1920×945 で明細 7 行を切らない
+     （10-22 本地実測: 142px のままだと 7 行目が 24px 切れた・118px で 0）。行で一番高い子は車号の札 112px */
+  .entry-form .entry-form__customer--locked.entry-form__customer--field .entry-form__identity { min-height: 118px; }
+  .entry-form .entry-form__customer--locked .entry-form__vehicle-group {
+    display: flex; align-items: center; flex: none; gap: 0; margin: 0; padding: 0;
+  }
+
+  /* 客の名刺: 1 段目＝読み・氏名・様・証件の小図、2 段目＝丸い札（本人確認・発票・住所）。札は入り切らなければ折り返す */
+  .entry-form .entry-form__customer--locked .entry-form__name {
+    display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 6px 8px;
+    flex: 0 1 auto; min-width: 0; max-width: none; margin: 0; padding: 0; border: 0;
+  }
+  .entry-form .entry-form__customer--locked .entry-form__name > .entry-form__name-row {
+    order: -1; flex: 0 0 100%; min-width: 0; margin: 0 0 4px; gap: 14px; align-items: flex-end;
+  }
+  /* 札の入れ物は箱を作らず、札を名刺の 2 段目へそのまま並べる */
+  .entry-form .entry-form__customer--locked .entry-form__identity-actions { display: contents; }
+  .entry-form .entry-form__customer--locked .entry-form__name > .lc-address { order: 1; }
+  /* 読み取りの帯・受付の確認など、出たときだけの行は名刺の下に全幅で */
+  .entry-form .entry-form__customer--locked .entry-form__name > :not(.lc-sec):not(.entry-form__name-row):not(.entry-form__identity-actions):not(.lc-address) {
+    order: 2; flex: 0 0 100%; min-width: 0;
+  }
+
+  /* 本人確認・発票の小札を丸い札に。状態の色（緑・琥珀・青・灰）は各小札の tone のまま、形と点だけ変える。
+     本人確認は IdScanLauncher の殻（span.relative）の最初の子、発票は殻の外の直下の子 */
+  .entry-form .entry-form__customer--locked .entry-form__identity-actions > span.relative > :first-child,
+  .entry-form .entry-form__customer--locked .entry-form__identity-actions > button,
+  .entry-form .entry-form__customer--locked .entry-form__identity-actions > span:not(.relative) {
+    height: 28px; min-height: 28px; max-width: 100%; margin: 0; padding: 0 12px; gap: 6px;
+    border-color: transparent; border-radius: 14px; font-size: 13px; line-height: 1;
+  }
+  /* ▾ 付きの本人確認（殻の padding は !px-0 で 0 のまま）: 押す所 2 つの内側に余白を持たせる */
+  .entry-form .entry-form__customer--locked .entry-form__identity-actions > span.relative > span > button:first-child { padding-inline: 12px 2px; gap: 6px; }
+  .entry-form .entry-form__customer--locked .entry-form__identity-actions > span.relative > span > button + button { padding-inline: 4px 12px; }
+  /* 「何もない」灰の札（未入力・確認中・未取得）は薄い灰の地に。枠の破線は出さない */
+  .entry-form .entry-form__customer--locked .entry-form__identity-actions .border-dashed,
+  .entry-form .entry-form__customer--locked .entry-form__identity-actions .text-content-tertiary {
+    background-color: var(--lc-chip); color: var(--lc-chip-ink);
+  }
+  /* 札の先頭の絵（証件・領収書）を小さな色の点に（点の色＝札の字の色） */
+  .entry-form .entry-form__customer--locked .entry-form__identity-actions svg:first-child {
+    width: 7px; height: 7px; flex: none; border-radius: 50%; background: currentColor;
+  }
+  .entry-form .entry-form__customer--locked .entry-form__identity-actions svg:first-child > * { display: none; }
+  .entry-form .entry-form__customer--locked .entry-form__identity-actions .accent-amber svg:first-child { background: var(--lc-dot-amber); }
+  .entry-form .entry-form__customer--locked .entry-form__identity-actions .border-dashed svg:first-child,
+  .entry-form .entry-form__customer--locked .entry-form__identity-actions .text-content-tertiary svg:first-child { background: var(--lc-dot-neutral); }
+
+  /* 証件の小図は氏名の高さに合わせて少し大きく */
+  .entry-form .entry-form__customer--locked .entry-form__name-row [data-testid='customer-id-thumb'],
+  .entry-form .entry-form__customer--locked .entry-form__name-row [data-testid='customer-id-none'] {
+    flex: none; margin-bottom: 4px; border-radius: 7px; border-color: var(--lc-line);
+  }
+  .entry-form .entry-form__customer--locked .entry-form__name-row [data-testid='customer-id-thumb'] img { height: 42px; border-radius: 6px; }
+
+  /* 右端: 操作員・車牌詳細の 2 行 → 丸い印 → （受付の主釦）→「更多」。空いた所はカードの中ほどに残す */
+  .entry-form .entry-form__customer--locked .entry-zone-c {
+    display: flex; flex-flow: row nowrap; align-items: center; gap: 0;
+    flex: none; width: auto; min-width: 0; margin: 0 0 0 auto; padding: 0; align-self: center;
+  }
+  .entry-form .entry-form__customer--locked .entry-zone-c__main {
+    display: flex; flex-direction: row; align-items: center; gap: 0; width: auto; min-width: 0;
+  }
+  .entry-form .entry-form__customer--locked .entry-zone-c__main > :not(.entry-zone-c__primary),
+  .entry-form .entry-form__customer--locked .entry-zone-c__primary > * { margin-inline-start: 16px; }
+  .entry-form .entry-form__customer--locked .entry-zone-c__main > .counter-handoff,
+  .entry-form .entry-form__customer--locked .entry-zone-c__primary-btn { width: auto; }
+  .entry-form .entry-form__customer--locked .entry-zone-c > .entry-zone-more { order: 1; margin-inline-start: 18px; }
+  /* 使える項が無い「更多」は出さない（条件は ZoneMoreMenu のまま）。元の配置は場所も取らない。
+     新しい配置（右栏）は席を残す（見えないだけ＝entry-compact.css）—— 記入した瞬間に「この取引を取消」で「更多」が現れ、印が左へずれる（111・2026-11-25） */
+  .entry-form:not(.entry-form--rail) .entry-form__customer--locked .entry-zone-c > .entry-zone-more[data-empty='true'] { display: none; }
+  .entry-form .entry-form__customer--locked .entry-zone-more__btn {
+    width: auto; height: 40px; padding: 0 16px; gap: 4px; border-radius: 20px;
+    border: 1px solid var(--lc-line); background: var(--lc-card); color: var(--lc-ink); font-size: 15px; font-weight: 700;
+  }
+  .entry-form .entry-form__customer--locked .entry-zone-more__btn:hover,
+  .entry-form .entry-form__customer--locked .entry-zone-more[data-open='true'] .entry-zone-more__btn { border-color: var(--lc-muted); }
+}
+
+/* 車牌: 灰色の台に白い板・緑の枠・上の角に留め具 2 つ。上段＝地名 分類、下段＝かな＋番号 */
+.lc-vehicle { flex: none; box-sizing: border-box; width: 230px; height: 112px; padding: 6px; border-radius: 12px; background: var(--lc-mount); }
+.lc-plate {
+  position: relative; box-sizing: border-box; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 3px solid var(--lc-green); border-radius: 8px; background: var(--lc-plate-bg); color: var(--lc-green);
+}
+.lc-plate::before, .lc-plate::after { content: ""; position: absolute; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--lc-bolt); }
+.lc-plate::before { left: 8px; }
+.lc-plate::after { right: 8px; }
+.lc-plate__top { max-width: calc(100% - 36px); font-size: 18px; font-weight: 700; letter-spacing: .16em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-plate__top--none { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--lc-muted); }
+.lc-plate__bottom { display: flex; align-items: baseline; justify-content: center; gap: 6px; max-width: 100%; line-height: 1; white-space: nowrap; overflow: hidden; }
+.lc-plate__kana { font-size: 24px; font-weight: 800; }
+.lc-plate__kana--none { color: var(--lc-faint); }
+.lc-plate__no { font-size: 44px; font-weight: 900; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+
+/* 名刺: 読み（小・青・字間あけ）の下に大きな氏名、「様」は小さく灰。長い名前は省略（全文は title） */
+.lc-nameplate { display: flex; flex-direction: column; min-width: 0; }
+.lc-nameplate small { min-height: 20px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: .14em; color: var(--lc-kana); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-nameplate b { font-size: 44px; line-height: 1.05; font-weight: 900; letter-spacing: .04em; color: var(--lc-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-nameplate b em { margin-inline-start: 6px; font-style: normal; font-size: 18px; font-weight: 500; letter-spacing: 0; color: var(--lc-muted); }
+
+/* 住所の札（本人確認・発票と同じ丸い形）。在れば定位アイコン＋住所、無ければ灰の点＋「この伝票に記録なし」 */
+.lc-address {
+  display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 28px; max-width: 100%; min-width: 0; padding: 0 12px;
+  border-radius: 14px; background: var(--lc-chip); color: var(--lc-ink); font-size: 13px; line-height: 1;
+}
+.lc-address svg { flex: none; color: var(--lc-muted); }
+.lc-address--none { color: var(--lc-chip-ink); }
+.lc-address__text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-address__tag { flex: none; white-space: nowrap; color: var(--lc-muted); }
+.lc-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--lc-dot-neutral); }
+
+/* 右端の 2 行（操作員・車牌詳細）と丸い印 */
+.lc-seal { display: flex; align-items: center; gap: 22px; min-width: 0; }
+.lc-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--lc-muted); white-space: nowrap; }
+.lc-meta > span { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.lc-meta b { margin-inline-start: .6em; font-weight: 700; color: var(--lc-ink); }
+.lc-seal__mark {
+  --lc-seal-ink: color-mix(in srgb, var(--lc-seal, var(--lc-seal-default)) var(--lc-seal-shade), #000);
+  flex: none; box-sizing: border-box; width: 104px; height: 104px; border-radius: 50%;
+  border: 4px double var(--lc-seal-ink); color: var(--lc-seal-ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  transform: rotate(-10deg);
+}
+.lc-seal__label { display: flex; flex-direction: column; align-items: center; font-size: 26px; font-weight: 900; letter-spacing: .08em; line-height: 1.1; white-space: nowrap; }
+.lc-seal__mark[data-lines='2'] .lc-seal__label { font-size: 16px; letter-spacing: .02em; }
+.lc-seal__rule { width: 64px; height: 1px; margin: 4px 0; background: currentColor; }
+.lc-seal__date { font-size: 12px; font-weight: 700; letter-spacing: .02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+/* 狭いカード（1280px 幅の画面・側栏を開いたとき ≒ 1000px）: 台・名前・印を一回り小さく。札は折り返す */
+@container entry-customer (max-width: 1180px) {
+  .entry-form .entry-form__customer--locked .entry-form__identity { gap: 18px; }
+  .entry-form .entry-form__customer--locked .lc-vehicle { width: 196px; height: 98px; }
+  .entry-form .entry-form__customer--locked .lc-plate__top { font-size: 16px; letter-spacing: .1em; }
+  .entry-form .entry-form__customer--locked .lc-plate__kana { font-size: 20px; }
+  .entry-form .entry-form__customer--locked .lc-plate__no { font-size: 38px; }
+  .entry-form .entry-form__customer--locked .lc-nameplate b { font-size: 36px; }
+  .entry-form .entry-form__customer--locked .lc-seal { gap: 16px; }
+  .entry-form .entry-form__customer--locked .lc-seal__mark { width: 92px; height: 92px; }
+  .entry-form .entry-form__customer--locked .lc-seal__mark[data-lines='1'] .lc-seal__label { font-size: 22px; }
+}
+
+/* 明細の空行は留白（0.0 kg・¥0・--- を出さない）。行番号だけ薄く残す */
+.entry-form__table tr[data-locked-empty='true'] > td:not(:first-child) { visibility: hidden; }
+.entry-form__table tr[data-locked-empty='true'] > td:first-child { opacity: .45; }
+
+/* 大きな斜めの印は明細の下の空白へ（数字の上に重ねない）。行が多くて空白が無いときだけ重なる */
+.slip-stamp {
+  /* 右下の角を軸に回すと左側が約 60px 下がる。その分を bottom に見込み、枠が明細の枠の下辺で切れないようにする */
+  top: auto; bottom: 80px; left: auto; right: 10%;
+  transform: rotate(-11deg) scale(.7); transform-origin: right bottom;
+}

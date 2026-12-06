@@ -1,0 +1,179 @@
+import re
+import unittest
+from pathlib import Path
+
+from ci_changed_jobs import BACKEND_GUARDS_READING, FIELD_READS_PC, JOBS, ROOT, outputs, select_jobs
+
+REPO = Path(__file__).resolve().parents[2]
+BACKEND_TESTS = REPO / ROOT / "backend" / "src" / "test" / "java"
+
+
+def backend_tests_reading(module):
+    """Backend test classes that open files under ../<module>/ (both spellings in use)."""
+    pattern = re.compile(
+        rf'"\.\./{re.escape(module)}(/|")|Path\.of\(\s*"\.\."\s*,\s*"{re.escape(module)}"'
+    )
+    return {
+        path.stem
+        for path in BACKEND_TESTS.rglob("*.java")
+        if pattern.search(path.read_text(encoding="utf-8"))
+    }
+
+
+def parse(output):
+    return dict(line.split("=", 1) for line in output.splitlines())
+
+
+class SelectJobsTest(unittest.TestCase):
+    def test_single_module_runs_only_its_check(self):
+        self.assertEqual(
+            select_jobs(["excel/scrap-metal-system/frontend/src/App.tsx"]),
+            {"frontend"},
+        )
+
+    def test_scale_agent_change_runs_its_python_check_only(self):
+        # 以前は未知の道として全部の検査が回り、しかも Python の試験はどこでも回っていなかった（#1472 の A 意見 6）
+        result = parse(outputs(select_jobs(["excel/scrap-metal-system/scale-agent/scale_agent/agent.py"])))
+        self.assertEqual(result["scale_agent"], "true")
+        self.assertEqual(result["backend"], "false")
+        self.assertEqual(result["frontend"], "false")
+
+    def test_camera_agent_change_runs_its_python_check_only(self):
+        # 監視カメラ代理（#1503 の A 意見 2）。秤の代理と同じく自分の Python 試験だけ回す
+        result = parse(outputs(select_jobs(["excel/scrap-metal-system/camera-agent/camera_agent/server.py"])))
+        self.assertEqual(result["camera_agent"], "true")
+        self.assertEqual(result["scale_agent"], "false")
+        self.assertEqual(result["backend"], "false")
+
+    def test_multi_module_change_runs_both_checks(self):
+        self.assertEqual(
+            select_jobs([
+                "excel/scrap-metal-system/backend/pom.xml",
+                "excel/scrap-metal-system/scanner-agent/package.json",
+            ]),
+            {"backend", "scanner-agent"},
+        )
+
+    def test_field_change_runs_its_own_check(self):
+        for path in (
+            "excel/scrap-metal-system/field-frontend/src/main.jsx",
+            "excel/scrap-metal-system/field-frontend/package-lock.json",
+            "excel/scrap-metal-system/field-frontend/tests/field-build.test.mjs",
+        ):
+            with self.subTest(path=path):
+                selected = select_jobs([path])
+                self.assertEqual(selected, {"field-frontend"})
+                result = parse(outputs(selected))
+                self.assertEqual(result["field_frontend"], "true")
+                # 外場の解码器が変わったら、後端の回包がそれを通るかを確かめる連接点試験だけは走らせる
+                self.assertEqual(result["backend"], "true")
+                self.assertEqual(result["backend_tests"].split(","), sorted(BACKEND_GUARDS_READING["field-frontend"]))
+                self.assertEqual(result["frontend"], "false")
+
+    def test_field_and_order_ui_changes_keep_both_checks_and_backend_guards(self):
+        selected = select_jobs([
+            "excel/scrap-metal-system/field-frontend/src/main.jsx",
+            "excel/scrap-metal-system/frontend/src/App.tsx",
+        ])
+        self.assertEqual(selected, {"field-frontend", "frontend"})
+        result = parse(outputs(selected))
+        self.assertEqual(result["field_frontend"], "true")
+        self.assertEqual(result["frontend"], "true")
+        self.assertEqual(result["backend"], "true")
+        self.assertEqual(result["backend_tests"].split(","), sorted(
+            set(BACKEND_GUARDS_READING["frontend"]) | set(BACKEND_GUARDS_READING["field-frontend"])))
+
+    def test_unrelated_or_docs_only_changes_do_not_silently_select_field(self):
+        for paths in (
+            ["CLAUDE.md"],
+            ["excel/scrap-metal-system/frontend/src/App.tsx"],
+        ):
+            with self.subTest(paths=paths):
+                self.assertEqual(parse(outputs(select_jobs(paths)))["field_frontend"], "false")
+
+    def test_unknown_path_fails_open_to_all_checks(self):
+        for paths in (
+            [],
+            [".github/workflows/ci.yml"],
+            ["excel/scrap-metal-system/docs/requirements/README.md"],
+            ["excel/scrap-metal-system/frontend/src/App.tsx", "PROJECT-JOURNAL.md"],
+            ["excel/scrap-metal-system/field-frontend-old/package.json"],
+        ):
+            with self.subTest(paths=paths):
+                self.assertEqual(select_jobs(paths), set(JOBS))
+
+    def test_root_files_known_not_to_be_read_by_tests_need_no_module(self):
+        self.assertEqual(select_jobs(["CLAUDE.md", "README.md", ".gitignore"]), set())
+        self.assertEqual(select_jobs([".claude/settings.local.json"]), set())
+        self.assertEqual(
+            select_jobs(["CLAUDE.md", "excel/scrap-metal-system/frontend/src/App.tsx"]),
+            {"frontend"},
+        )
+
+    def test_similar_directory_name_does_not_match(self):
+        self.assertEqual(
+            select_jobs(["excel/scrap-metal-system/backend-old/README.md"]),
+            set(JOBS),
+        )
+
+
+
+class FieldCopiesOfPcFilesTest(unittest.TestCase):
+    def test_pc_plate_file_change_also_runs_the_field_check(self):
+        for path in FIELD_READS_PC:
+            self.assertEqual(select_jobs([path]), {"frontend", "field-frontend"}, path)
+
+    def test_list_matches_the_field_sync_script(self):
+        sync = Path(__file__).resolve().parents[2] / ROOT / "field-frontend/scripts/sync-pc-shared.mjs"
+        names = re.findall(r"'([^']+\.ts)'", re.search(r"PC_SHARED = \[([^\]]*)\]", sync.read_text(encoding="utf-8")).group(1))
+        self.assertTrue(names)
+        self.assertEqual(sorted(FIELD_READS_PC), sorted(f"{ROOT}frontend/src/utils/{n}" for n in names))
+
+
+class BackendGuardsTest(unittest.TestCase):
+    def test_frontend_only_change_still_runs_backend_guards(self):
+        result = parse(outputs(select_jobs(["excel/scrap-metal-system/frontend/src/App.tsx"])))
+        self.assertEqual(result["frontend"], "true")
+        self.assertEqual(result["backend"], "true")
+        self.assertEqual(
+            result["backend_tests"].split(","),
+            sorted(BACKEND_GUARDS_READING["frontend"]),
+        )
+
+    def test_backend_change_runs_full_verify(self):
+        for paths in (
+            ["excel/scrap-metal-system/backend/pom.xml"],
+            [
+                "excel/scrap-metal-system/backend/pom.xml",
+                "excel/scrap-metal-system/frontend/src/App.tsx",
+            ],
+            [".github/workflows/ci.yml"],
+        ):
+            with self.subTest(paths=paths):
+                result = parse(outputs(select_jobs(paths)))
+                self.assertEqual(result["backend"], "true")
+                self.assertEqual(result["backend_tests"], "")
+
+    def test_module_nobody_reads_skips_backend(self):
+        result = parse(outputs(select_jobs(["excel/scrap-metal-system/scanner-agent/package.json"])))
+        self.assertEqual(result["backend"], "false")
+        self.assertEqual(result["backend_tests"], "")
+        result = parse(outputs(select_jobs(["CLAUDE.md"])))
+        self.assertEqual(result["backend"], "false")
+
+    def test_guard_list_matches_backend_tests_that_read_each_module(self):
+        # 母数: the scan must see the backend test tree at all.
+        self.assertGreater(len(list(BACKEND_TESTS.rglob("*Test.java"))), 100)
+        for module in JOBS:
+            if module == "backend":
+                continue
+            with self.subTest(module=module):
+                self.assertEqual(
+                    backend_tests_reading(module),
+                    set(BACKEND_GUARDS_READING.get(module, ())),
+                    "Update BACKEND_GUARDS_READING in ci_changed_jobs.py",
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()

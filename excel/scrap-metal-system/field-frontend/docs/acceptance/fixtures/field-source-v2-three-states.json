@@ -1,0 +1,187 @@
+{
+  "wireVersion": "field-producer/1",
+  "kind": "snapshotV2",
+  "result": {
+    "workId": "00000000-0000-4000-8000-000000000001",
+    "atCursor": {
+      "epoch": 2,
+      "seq": 20
+    },
+    "kernel": {
+      "wireVersion": "sw-wire/1",
+      "kind": "snapshot",
+      "result": {
+        "workId": "00000000-0000-4000-8000-000000000001",
+        "cursor": {
+          "epoch": 2,
+          "seq": 20
+        },
+        "state": {
+          "workId": "00000000-0000-4000-8000-000000000001",
+          "epoch": 2,
+          "seq": 20,
+          "lifecycle": "open",
+          "lines": {
+            "line A": {
+              "lineId": "line A",
+              "version": 8,
+              "fence": 1,
+              "readings": {
+                "reading A": {
+                  "inputs": {
+                    "itemId": "9007199254740993",
+                    "unitCode": "kg",
+                    "weight": "60",
+                    "deductionWeight": "4"
+                  },
+                  "recorded": {
+                    "readingId": "reading A",
+                    "value": 53.0,
+                    "unitCode": "kg",
+                    "source": "small"
+                  },
+                  "createdByRequestId": "synthetic-append-A"
+                },
+                "reading B": {
+                  "inputs": {
+                    "itemId": "9007199254740994",
+                    "unitCode": "本",
+                    "weight": "3.00",
+                    "deductionWeight": "0.00"
+                  },
+                  "recorded": {
+                    "readingId": "reading B",
+                    "value": 3.0,
+                    "unitCode": "本",
+                    "source": "small"
+                  },
+                  "createdByRequestId": "synthetic-append-B"
+                },
+                "reading C": {
+                  "inputs": {
+                    "itemId": "9007199254740995",
+                    "unitCode": "kg",
+                    "weight": "",
+                    "deductionWeight": "0"
+                  },
+                  "recorded": null,
+                  "createdByRequestId": "synthetic-append-C"
+                },
+                "reading D": {
+                  "inputs": {
+                    "weight": "120"
+                  },
+                  "recorded": {
+                    "readingId": "reading D",
+                    "value": 120.0,
+                    "unitCode": "kg",
+                    "source": "truck"
+                  },
+                  "createdByRequestId": "synthetic-legacy-D"
+                }
+              }
+            }
+          },
+          "deletedLineIds": [],
+          "deletedReadingIds": []
+        },
+        "summary": {
+          "workId": "00000000-0000-4000-8000-000000000001",
+          "callDate": "2026-10-03",
+          "callNumber": 1,
+          "plate": {
+            "number": "0",
+            "region": null,
+            "class": null,
+            "kana": null
+          },
+          "vehicleHint": null,
+          "lifecycle": "open",
+          "epoch": 2,
+          "seq": 20
+        },
+        "leases": [
+          {
+            "held": false,
+            "holderRef": null,
+            "expiresAtMs": null,
+            "lineId": "line A"
+          }
+        ],
+        "leaseAsOfMs": 1790985600000
+      }
+    },
+    "fieldState": {
+      "fieldPart": {
+        "status": "weighing",
+        "version": 1,
+        "changedAtCursor": {
+          "epoch": 2,
+          "seq": 20
+        }
+      },
+      "sourceStates": [
+        {
+          "lineId": "line A",
+          "rawLineVersion": 8,
+          "latestSourceVersion": 13,
+          "rawDirty": true,
+          "pendingContext": null,
+          "coreGate": "UNADOPTED"
+        }
+      ]
+    },
+    "readingSources": [
+      {
+        "lineId": "line A",
+        "readingId": "reading A",
+        "currentLineVersion": 8,
+        "sourceStatus": "AUTHORITATIVE",
+        "recordedSource": {
+          "sourceVersion": 11,
+          "sourceEpoch": 2,
+          "sourceLineId": "line A",
+          "sourceLineVersion": 5,
+          "productId": "9007199254740993",
+          "source": "small",
+          "unitCode": "kg",
+          "masterRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "grossDecimal": "55.00",
+          "deductionDecimal": "2.00"
+        }
+      },
+      {
+        "lineId": "line A",
+        "readingId": "reading B",
+        "currentLineVersion": 8,
+        "sourceStatus": "AUTHORITATIVE",
+        "recordedSource": {
+          "sourceVersion": 13,
+          "sourceEpoch": 2,
+          "sourceLineId": "line A",
+          "sourceLineVersion": 7,
+          "productId": "9007199254740994",
+          "source": "small",
+          "unitCode": "本",
+          "masterRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "grossDecimal": "3.00",
+          "deductionDecimal": "0.00"
+        }
+      },
+      {
+        "lineId": "line A",
+        "readingId": "reading C",
+        "currentLineVersion": 8,
+        "sourceStatus": "UNRECORDED",
+        "recordedSource": null
+      },
+      {
+        "lineId": "line A",
+        "readingId": "reading D",
+        "currentLineVersion": 8,
+        "sourceStatus": "UNAVAILABLE",
+        "recordedSource": null
+      }
+    ]
+  }
+}

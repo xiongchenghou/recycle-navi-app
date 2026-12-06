@@ -1,0 +1,28 @@
+{
+  "id": "9c8f06c8-65a4-4f2b-9e1d-18a931d864d8",
+  "deviceId": "d01a77cc-f7c7-4611-82b9-febd4805749b",
+  "deviceName": "手入力試験",
+  "operatorId": 1,
+  "operatorName": "合成担当",
+  "pcTabKey": "manual-first-tab",
+  "plateNo": "0039",
+  "step": "DONE",
+  "status": "COMPLETED",
+  "submittedJson": "{\"declared\":{\"name\":\"合成 手入力初来店\",\"address\":\"合成住所三丁目\",\"phone\":\"000-0000-0088\",\"age\":40,\"registrationKind\":\"INDIVIDUAL\",\"editedByCustomer\":{\"name\":true,\"address\":true}},\"declarationSource\":{\"kind\":\"MANUAL\"}}",
+  "profileConfirmedAt": "2026-10-02T13:14:34.505886",
+  "detailsConfirmedAt": "2026-10-02T13:14:34.51619",
+  "signedAt": "2026-10-02T13:14:34.512569",
+  "submittedAt": "2026-10-02T13:14:34.51619",
+  "collectedAt": "2026-10-02T13:14:34.519411",
+  "createdAt": "2026-10-02T13:14:34.492691",
+  "expiresAt": "2026-10-03T01:14:34.512569",
+  "deviceLastSeenAt": "2026-10-02T13:14:34.488705",
+  "deviceOnline": true,
+  "deviceSoundArmed": false,
+  "details": {
+    "confirmedRev": ""
+  },
+  "partyProfileConfirmed": false,
+  "mode": "PURCHASE",
+  "receptionMode": "STANDARD"
+}

@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── 会社しらべ の配色トークン（RGB を空白区切りで。tailwind.config.js の cssVar() が rgb(var(--x) / a) に包む） ───
+   藍（あい）を主色に、判定の 4 色（登録あり=緑 / 登録なし=灰 / 失効・取消=琥珀 / 注意=山吹）は主色と別系統。
+   「登録なし」は答えであって失敗ではないので、赤は本物の故障にしか使わない。 */
+:root {
+  --ground: 244 245 248;
+  --paper: 255 255 255;
+  --paper-2: 238 240 245;
+  --ink: 27 34 51;
+  --ink-2: 74 83 104;
+  --muted: 110 118 138;
+  --line: 216 220 230;
+  --line-2: 195 201 216;
+  --accent: 47 79 158;
+  --accent-ink: 255 255 255;
+  --accent-soft: 228 234 248;
+  --accent-line: 185 199 234;
+  --ok: 30 122 76;
+  --ok-bg: 221 243 230;
+  --none: 95 103 121;
+  --none-bg: 238 240 243;
+  --warn: 138 95 0;
+  --warn-bg: 255 241 199;
+  --note: 138 90 18;
+  --note-bg: 255 244 219;
+  --note-line: 232 204 142;
+  /* 押下寸法。手機で手袋・片手でも押せる（注文システムと同じ 48px） */
+  --touch-min: 48px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: 17 20 27;
+    --paper: 25 30 41;
+    --paper-2: 34 40 55;
+    --ink: 232 235 243;
+    --ink-2: 195 201 216;
+    --muted: 154 163 184;
+    --line: 44 51 69;
+    --line-2: 59 68 87;
+    --accent: 143 168 232;
+    --accent-ink: 15 22 38;
+    --accent-soft: 30 42 72;
+    --accent-line: 53 80 127;
+    --ok: 123 211 160;
+    --ok-bg: 22 58 41;
+    --none: 174 182 200;
+    --none-bg: 42 48 64;
+    --warn: 231 192 102;
+    --warn-bg: 58 48 17;
+    --note: 226 180 88;
+    --note-bg: 46 37 18;
+    --note-line: 90 69 23;
+    color-scheme: dark;
+  }
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: rgb(var(--ground));
+  color: rgb(var(--ink));
+  font-family: "BIZ UDPGothic", "Noto Sans SC", "Hiragino Sans", Meiryo, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* キーボード操作の焦点。マウスのクリックでは出ない */
+:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

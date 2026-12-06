@@ -1,0 +1,8 @@
+node_modules
+dist/
+*.tsbuildinfo
+logs/
+
+# 鍵が入る。コミット禁止。雛形だけ追跡する。
+.env
+!.env.example

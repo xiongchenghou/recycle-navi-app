@@ -1,0 +1,23 @@
+{
+  "name": "recycle-navi-store-agent",
+  "private": true,
+  "version": "0.2.0",
+  "description": "店舗アプリ（店舗端の統一代理）の守護。6 桁で登録し、サーバーの設定どおりに各モジュール（今は打印・扫描）を動かす",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.typecheck.json",
+    "lint": "eslint src",
+    "test": "tsc -p tsconfig.test.json && node --test --test-reporter=spec \"build-test/**/*.test.js\""
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "22.20.1",
+    "eslint": "9.39.5",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.69.0"
+  }
+}

@@ -1,0 +1,134 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   外場 大秤 (task-22) — docs/design/round2-drafts/S3-Big-Start / Sequence / AssignItem / Deduct / Done.
+   Values from the drafts; touch targets raised to ≥ 44 where a draft drew 40. Colours only through tokens.css.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* Chips: 荷下ろし n (blue), 計量 n (grey), garbage (muted) */
+.c-big-chip{flex:none;height:30px;padding:0 12px;box-sizing:border-box;border-radius:15px;display:inline-flex;align-items:center;font-size:14px;font-weight:800;white-space:nowrap}
+.c-big-chip[data-tone="load"]{background:var(--c-action-tint);color:var(--c-action-ink)}
+.c-big-chip[data-tone="plain"]{height:26px;padding:0 10px;border-radius:13px;background:var(--c-bg);color:var(--c-text-feature);font-size:13px;font-weight:700}
+.c-big-chip[data-tone="muted"]{background:var(--c-line);color:var(--c-text3)}
+.c-big-kg{font-size:15px;font-weight:700;white-space:nowrap}
+.c-big-kg .c-num{font-size:20px;font-weight:800}
+
+/* S3-Big-Start / next / empty: the header card above the value box */
+.c-big-head{flex:none;height:68px;box-sizing:border-box;background:var(--c-card);border-radius:22px;padding:0 16px 0 18px;display:flex;align-items:center;gap:12px;box-shadow:var(--sh-card)}
+.c-big-head-icon{flex:none;width:40px;height:40px;border-radius:12px;background:var(--c-bg);color:var(--c-text);display:flex;align-items:center;justify-content:center}
+.c-big-head h2{flex:1;min-width:0;margin:0;font-size:22px;font-weight:800;line-height:26px}
+.c-big-note{flex:none;margin:0;display:flex;align-items:flex-start;gap:8px;padding:0 8px;font-size:15px;line-height:22px;color:var(--c-text3)}
+.c-big-note svg{flex:none;margin-top:2px}
+.c-entry-preview>span[aria-hidden]{margin:0 4px;color:var(--c-text3)}
+.c-key[data-zeros]{font-size:36px}
+
+/* S3-Big-Sequence */
+.c-big-tally{flex:none;height:56px;padding:0 20px;box-sizing:border-box;border-radius:28px;background:var(--c-bg);color:var(--c-text);display:flex;align-items:center;gap:6px;font-size:16px;font-weight:700;white-space:nowrap}
+.c-big-tally .c-num{font-size:20px;font-weight:800}
+/* Narrow identity row (portrait): the tally keeps its count, 「順序は自由」 gives way so the state never clips. */
+@container (max-width:940px){.c-big-tally-free{display:none}}
+.c-big-latest{font-size:15px;color:var(--c-text3);white-space:nowrap}
+.c-big-latest .c-num{font-size:18px;font-weight:800;color:var(--c-text)}
+.c-big-list{padding:6px 0;display:flex;flex-direction:column;gap:8px}
+.c-big-weighing{flex:none;height:40px;display:flex;align-items:center;gap:10px;padding:0 16px 0 14px}
+.c-big-time{margin-left:auto;font-size:14px;color:var(--c-text3)}
+.c-big-load-item{flex:none;margin:0 14px}
+.c-big-load{width:100%;min-height:52px;box-sizing:border-box;border-radius:14px;background:var(--c-row-wash);color:var(--c-text);display:flex;align-items:center;gap:12px;padding:0 8px 0 12px;text-align:left}
+.c-big-load[data-status="garbage"]{background:var(--c-bg);box-shadow:inset 0 0 0 1.5px var(--c-dash)}
+.c-big-status{min-height:30px;flex:0 1 auto;min-width:0;padding:4px 12px;box-sizing:border-box;border-radius:15px;display:inline-flex;align-items:center;font-size:14px;font-weight:700;line-height:18px;background:var(--c-card);color:var(--c-text);box-shadow:inset 0 0 0 1.5px var(--c-line)}
+.c-big-status[data-status="unassigned"],.c-big-pending{background:var(--c-amber-bg);color:var(--c-amber-ink);box-shadow:inset 0 0 0 1.5px var(--c-amber-edge)}
+.c-big-status[data-status="unassigned"]{border:1.5px dashed var(--c-amber-edge);box-shadow:none}
+.c-big-status[data-status="garbage"]{background:var(--c-line);color:var(--c-text3);box-shadow:none}
+.c-big-go{margin-left:auto;flex:none;height:44px;padding:0 14px 0 16px;box-sizing:border-box;border-radius:22px;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700;white-space:nowrap;color:var(--c-action)}
+.c-big-go[data-primary]{background:var(--c-action);color:var(--c-card)}
+.c-big-rail{padding-top:36px}
+.c-big-rail-note{margin:0;padding:0 12px;font-size:15px;line-height:22px;color:var(--c-text3);min-height:0;overflow:hidden}
+.c-big-closed{flex:none;min-height:64px;box-sizing:border-box;border-radius:22px;background:var(--c-card);padding:10px 18px;display:flex;align-items:center;gap:14px;box-shadow:var(--sh-card)}
+.c-big-closed svg{flex:none}
+.c-big-closed>span{display:flex;flex-direction:column;min-width:0}
+.c-big-closed strong{font-size:18px;font-weight:800}
+.c-big-closed small{font-size:14px;line-height:20px;color:var(--c-text3)}
+.c-big-closed small .c-num{font-weight:700;color:var(--c-text-body)}
+
+/* S3-Big-Done: the block inside the detail item list */
+.c-big-block{margin:0 0 0 10px;padding:8px 10px 10px 6px}
+.c-big-block-head{min-height:30px;display:flex;align-items:center;flex-wrap:wrap;column-gap:10px}
+.c-big-tag{flex:none;height:26px;padding:0 10px;border-radius:13px;background:var(--c-tray);color:var(--c-text);display:inline-flex;align-items:center;font-size:13px;font-weight:700}
+.c-big-block-head strong{font-size:16px;font-weight:700;white-space:nowrap}
+.c-big-block-head strong .c-num{font-weight:800}
+.c-big-block-head small{font-size:13px;color:var(--c-text3);white-space:nowrap}
+.c-big-block-head small .c-num{font-weight:700;color:var(--c-text-feature)}
+.c-big-block-rows{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.c-big-load[data-compact]{min-height:48px;border-radius:12px}
+.c-big-load[data-compact] .c-big-chip{height:26px;padding:0 10px;border-radius:13px;font-size:13px}
+.c-big-load-name{flex:1;min-width:0;padding:4px 0;font-size:16px;font-weight:700;line-height:20px}
+.c-big-load[data-status="garbage"] .c-big-load-name{color:var(--c-text3)}
+.c-big-load[data-status="unassigned"] .c-big-load-name{color:var(--c-amber-ink)}
+.c-big-load-kg{flex:none;display:flex;align-items:baseline;white-space:nowrap}
+.c-big-load-kg .c-big-kg .c-num{font-size:18px}
+.c-big-off{font-size:14px;font-weight:700;color:var(--c-text3)}
+.c-big-load[data-compact] .c-big-go{height:36px;padding:0 6px 0 8px;color:var(--c-disabled)}
+.c-big-load[data-compact] .c-big-go[data-primary]{padding:0 12px 0 14px;border-radius:18px;background:var(--c-action);color:var(--c-card)}
+.c-big-total{min-width:0;white-space:normal;text-align:right;line-height:24px}
+.c-big-total>small{margin-left:2px;font-size:13px;font-weight:500;color:var(--c-text3);white-space:nowrap;line-height:18px}
+/* The total never clips: on a narrow column the garbage note moves to a second line (the head grows). */
+.c-detail-items>.c-list-head:has(.c-big-total),.c-records-list>.c-list-head:has(.c-big-total){height:auto;min-height:30px}
+.c-big-total>small .c-num{font-size:14px;font-weight:700}
+
+/* S3-Big-AssignItem */
+.c-big-assign-top{flex:none;min-height:60px;display:flex;align-items:center;gap:16px}
+.c-big-loadcard{flex:none;height:60px;box-sizing:border-box;padding:0 18px 0 10px;border-radius:20px;background:var(--c-card);display:flex;align-items:center;gap:12px;box-shadow:var(--sh-card)}
+.c-big-loadcard .c-big-kg{font-size:17px}
+.c-big-loadcard .c-big-kg .c-num{font-size:26px}
+.c-big-assign .c-big-garbage{flex:0 1 auto;min-width:0;height:60px;box-sizing:border-box;padding:0 22px;border-radius:20px;background:transparent;border:1.5px dashed var(--c-dash);color:var(--c-text);display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700}
+.c-big-assign .c-big-garbage>span{line-height:20px;text-align:left}
+.c-big-assign .c-big-garbage svg{flex:none}
+.c-big-assign .c-big-garbage[aria-pressed="true"]{background:var(--c-line);border-style:solid;border-color:var(--c-text3)}
+.c-big-later{flex:1;min-width:0;margin:0;text-align:right;font-size:15px;line-height:20px;color:var(--c-text3)}
+.c-catalog .c-catalog-tile[data-selected]{box-shadow:inset 0 0 0 3px var(--c-action),var(--sh-card)}
+.c-catalog .c-catalog-tile[data-selected] .c-catalog-add{background:var(--c-action);color:var(--c-card)}
+.c-catalog .c-catalog-tile:disabled{background:var(--c-off-bg);color:var(--c-off-ink);box-shadow:none;cursor:default}
+
+/* S3-Big-Deduct */
+.c-big-breakdown{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:none;background:var(--c-card);border-radius:22px;padding:14px 20px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--sh-card)}
+.c-big-bd-head{flex:none;min-height:44px;display:flex;align-items:center;gap:12px}
+.c-big-bd-head h2{flex:1;min-width:0;margin:0;font-size:22px;font-weight:800;line-height:26px}
+.c-big-deduct .c-weight-change{flex:none;height:44px;padding:0 16px;border-radius:22px;background:var(--c-action-tint);color:var(--c-action-ink);font-size:15px;font-weight:700;white-space:nowrap}
+.c-big-bd-row{flex:none;min-height:44px;display:flex;align-items:center;gap:10px;font-size:16px;color:var(--c-text2)}
+.c-big-bd-row>span:first-child,.c-big-bd-pick{flex:1;min-width:0}
+.c-big-bd-row>.c-big-kg{margin-left:auto}
+.c-big-bd-row>.c-big-kg .c-num{font-size:22px}
+.c-big-bd-group{flex:none;border-top:1px solid var(--c-line);padding-top:4px;display:flex;flex-direction:column;gap:8px}
+.c-big-deduct .c-big-bd-pick{height:44px;padding:0 10px;margin-left:-10px;border-radius:12px;background:none;color:var(--c-text2);text-align:left;font-size:16px}
+.c-big-deduct .c-big-bd-pick[aria-pressed="true"]{background:var(--c-action-wash);color:var(--c-action-ink);font-weight:700}
+.c-big-minus{flex:none;color:var(--c-danger-ink);font-weight:800;white-space:nowrap}
+.c-big-minus .c-big-kg{color:inherit}
+.c-big-minus .c-big-kg .c-num{font-size:22px}
+.c-big-deduct .c-big-pencil{flex:none;width:44px;height:44px;border-radius:22px;background:var(--c-bg);color:var(--c-text);display:flex;align-items:center;justify-content:center}
+.c-big-deduct .c-big-pencil[aria-pressed="true"]{background:var(--c-action);color:var(--c-card)}
+.c-big-deduct .c-big-pencil[data-filled]:not([aria-pressed="true"]){box-shadow:inset 0 0 0 2px var(--c-action)}
+.c-big-reasons{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.c-big-reasons .c-big-pencil{margin-left:auto}
+.c-big-deduct .c-big-reason{height:44px;padding:0 16px;border-radius:22px;background:var(--c-bg);color:var(--c-text);font-size:15px;font-weight:700;white-space:nowrap}
+.c-big-deduct .c-big-reason[aria-pressed="true"]{background:var(--c-action);color:var(--c-card)}
+.c-big-note-input{flex:none;height:44px;box-sizing:border-box;border:1.5px solid var(--c-field-line);border-radius:12px;padding:0 12px;font-size:16px;color:var(--c-text);background:var(--c-card)}
+.c-big-bd-note{margin:0;font-size:14px;line-height:20px;color:var(--c-text3)}
+.c-big-net{flex:none;margin-top:auto;min-height:56px;border-top:2px solid var(--c-text);display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px}
+.c-big-net>span:first-child{font-size:18px;font-weight:800}
+.c-big-net-kg{font-size:18px;font-weight:700;white-space:nowrap}
+.c-big-net-kg .c-num{font-size:40px;font-weight:800;color:var(--c-action);line-height:44px}
+.c-big-keys{min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px}
+.c-big-keys>.c-keypad{flex:1}
+.c-big-value{flex:none;height:92px;box-sizing:border-box;background:var(--c-card);border:2.5px solid var(--c-action);border-radius:22px;padding:0 20px;display:flex;align-items:center;gap:8px;box-shadow:var(--sh-focus-ring)}
+.c-big-value-label{flex:1;min-width:0;font-size:17px;font-weight:700;line-height:22px;color:var(--c-action-ink)}
+.c-big-value>.c-num{font-size:56px;font-weight:800;line-height:64px}
+.c-big-value-unit{font-size:22px;font-weight:700;color:var(--c-text-body);align-self:flex-end;padding-bottom:18px}
+
+/* The detail rail with 大秤で計量 (4 buttons): on short screens the rail drops its heading offset. */
+@media (max-height:560px){
+  .c-detail-rail[data-count="4"]{padding-top:0;gap:8px}
+  .c-detail-rail[data-count="4"]>.c-rail-button{min-height:56px}
+  .c-big-seq .c-big-rail{padding-top:0}
+  .c-big-value{height:72px}
+  .c-big-value>.c-num{font-size:44px;line-height:52px}
+  .c-big-value-unit{padding-bottom:10px}
+}
+

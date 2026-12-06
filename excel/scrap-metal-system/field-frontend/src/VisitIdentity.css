@@ -1,0 +1,41 @@
+/* C-Detail identity card (IdentityCard). Tokens only. */
+.c-identity{flex:none;background:var(--c-card);border-radius:var(--r-card);overflow:hidden;box-shadow:var(--sh-card);color:var(--c-text);font-family:var(--f-body)}
+.c-identity-row{height:100px;box-sizing:border-box;padding:6px 16px 6px 6px;display:flex;align-items:center;gap:18px}
+.c-identity-row>.japanese-plate{flex:none}
+.c-identity-info{flex:1;min-width:0;overflow:hidden;display:flex;flex-direction:column;gap:2px}
+/* Longer locales: the state label may shorten with an ellipsis rather than slide under the buttons. */
+.c-identity-call>.c-state{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.c-identity-call{display:flex;align-items:center;gap:14px;min-width:0}
+.c-identity-number{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+.c-identity-number>span:not(.c-num){font-size:16px;font-weight:700;color:var(--c-text2)}
+.c-identity-number>.c-num{font-size:34px;font-weight:800;line-height:38px}
+.c-identity-flag{flex:none;height:26px;box-sizing:border-box;padding:0 10px;border-radius:13px;border:1.5px dashed var(--c-amber-edge);background:var(--c-amber-bg);color:var(--c-amber-ink);display:inline-flex;align-items:center;font-size:14px;font-weight:700;white-space:nowrap}
+.c-identity-feature{font-size:17px;font-weight:500;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-identity-date{display:flex;align-items:center;gap:6px;font-size:15px;line-height:20px;color:var(--c-text3);white-space:nowrap;overflow:hidden}
+.c-identity-date svg{flex:none}
+.c-identity-date .c-num{font-weight:700}
+.c-identity-complete{min-width:0;display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--c-ok-text);overflow:hidden;white-space:nowrap}
+.c-identity-vehicle{flex:none;height:56px;box-sizing:border-box;padding:0 14px 0 18px;border:0;margin:0;border-radius:28px;background:var(--c-card);color:var(--c-action);box-shadow:var(--sh-btn);display:flex;align-items:center;gap:8px;font-family:inherit;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}
+.c-identity-vehicle[data-reminder]{padding:0 18px 0 14px;background:var(--c-amber-bg);color:var(--c-amber-ink);border:1.5px dashed var(--c-amber-edge);box-shadow:none}
+.c-identity-vehicle:disabled{opacity:1;cursor:default;padding:0 18px 0 14px;background:var(--c-off-bg);color:var(--c-off-ink);box-shadow:none}
+.c-identity-vehicle svg{flex:none}
+.c-identity-vehicle{max-width:260px}
+.c-identity-vehicle span{white-space:normal;line-height:18px;text-align:left}
+.c-identity-vehicle:focus-visible{outline:3px solid var(--c-action);outline-offset:3px}
+.c-identity-reason{min-height:48px;box-sizing:border-box;display:flex;align-items:center;flex-wrap:wrap;column-gap:10px;padding:6px 18px;background:var(--st-wait-bg);color:var(--c-reason-ink);border-top:1px solid var(--c-reason-line)}
+.c-identity-reason svg{flex:none}
+.c-identity-reason strong{font-size:16px;font-weight:800}
+.c-identity-reason span{font-size:15px;font-weight:500}
+
+/* Field identity (C-Detail, S3-Big-Sequence) — the state never clips (task-22). The badge may wrap onto a second line,
+   and on a narrow row (portrait 820, 960) the vehicle button folds to a 56 × 56 icon (its label stays as the accessible
+   name) so the state keeps room. Office (.c-office) keeps its frozen look. */
+.c-detail .c-identity-row{container-type:inline-size}
+.c-detail .c-identity-call>.c-state{flex:0 1 auto;height:auto;min-height:32px;padding:3px 12px;line-height:17px;white-space:normal;text-align:center;overflow:visible}
+.c-identity-vehicle-icon{display:none}
+@container (max-width:940px){
+  .c-detail .c-identity-vehicle{position:relative;width:56px;max-width:56px;padding:0;justify-content:center}
+  .c-detail .c-identity-vehicle>span:not(.c-identity-vehicle-icon){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .c-detail .c-identity-vehicle>svg:not(:first-child){display:none}
+  .c-detail .c-identity-vehicle-icon{display:flex}
+}

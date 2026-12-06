@@ -1,0 +1,8 @@
+{
+  "date": "2026-11-24",
+  "area": "report",
+  "visible": true,
+  "ja": "「相場のうごき」に「← 戻る」を追加。押すとこのタブを閉じて元の画面へ戻ります",
+  "zh": "「相場のうごき」加了「← 返回」：按一下关掉这个标签，回到原来的画面",
+  "en": "Price trends now has a “← Back” button that closes the tab and returns to where you were"
+}

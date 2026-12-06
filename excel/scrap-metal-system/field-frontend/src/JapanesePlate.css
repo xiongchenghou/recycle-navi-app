@@ -1,0 +1,79 @@
+/* Japanese number plate — sizes lifted from the C artboards:
+   bubble = home board chat bubbles (bubble-wide × 62, R3-Bubble-V3), chip = C-Catalog header (116 × 46),
+   identity = C-Detail (212 × 88), entry = C-V3 (262 × 108).
+   Inner selectors are two classes deep so legacy descendant rules (e.g. `.visit-bubble span`)
+   cannot resize the plate while the old screens still exist. */
+.japanese-plate{position:relative;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;flex:none;background:var(--c-card);color:var(--plate-ink);border:2px solid var(--plate-edge);font-family:var(--f-body);font-style:normal;text-align:center;vertical-align:middle}
+.japanese-plate .jp-screw{position:absolute;top:7px;width:7px;height:7px;box-sizing:border-box;border-radius:4px;border:1.5px solid var(--plate-screw)}
+.japanese-plate .jp-screw-left{left:9px}.japanese-plate .jp-screw-right{right:9px}
+.japanese-plate .jp-top{display:flex;justify-content:center;align-items:center;font-weight:700;white-space:nowrap}
+.japanese-plate .jp-bottom{display:flex;align-items:center}
+.japanese-plate .jp-kana{flex:none;text-align:center;font-weight:700}
+.japanese-plate .jp-slot{flex:none;box-sizing:border-box;border:1.5px dashed var(--plate-slot)}
+.japanese-plate .jp-serial{flex:1;min-width:0;text-align:center;font-weight:800;white-space:nowrap}
+.japanese-plate .jp-missing{flex:1;min-width:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:1.5px dashed var(--c-amber-edge);background:var(--c-amber-bg);color:var(--c-amber-ink);font-family:var(--f-body);font-weight:800;white-space:nowrap}
+.japanese-plate button.jp-missing{margin:0;gap:6px;padding:0 8px;cursor:pointer;text-align:left}
+.japanese-plate .jp-missing-lines{display:flex;flex-direction:column}
+.japanese-plate .jp-missing-lines>:first-child{font-size:14px;font-weight:700;line-height:18px}
+.japanese-plate .jp-missing-lines>:last-child{font-size:16px;font-weight:800;line-height:20px}
+/* The field being edited (vehicle pickers): tinted value, or a solid blue slot when still empty. */
+.japanese-plate .jp-active:not(.jp-slot){border-radius:4px;background:var(--c-action-tint);color:var(--c-action-ink);box-shadow:0 0 0 1.5px var(--c-action)}
+.japanese-plate .jp-region.jp-active,.japanese-plate .jp-kind.jp-active{padding:0 3px}
+.japanese-plate .jp-serial.jp-active{box-shadow:none;border-radius:10px;color:inherit}
+.japanese-plate .jp-slot.jp-active{border:2px solid var(--c-action);background:var(--c-action-tint)}
+
+/* bubble — home board chat bubbles, R3-Bubble-V3 「車牌在下」 (round3-drafts 2026-09-26): the plate across the foot of
+   the bubble — the bubble's content width (156 at 166), 62 tall, serial 36 px; upper row 地名 + 分類番号 and かな 15 px.
+   It reaches 4 px into the bubble's side padding (the text sits that much further in). --jp-scale (default 1) is the
+   board's card scale (BubbleBoard.css). A padding 「・」 takes one digit's width (「・・72」), so short numbers do not spread. */
+.jp-size-bubble{--k:var(--jp-scale,1);align-self:stretch;width:auto;height:calc(62px*var(--k));margin:calc(5px*var(--k)) calc(-4px*var(--k)) 0;border-radius:calc(8px*var(--k));gap:0;padding:0 calc(4px*var(--k))}
+.jp-size-bubble .jp-screw{top:4px;width:5px;height:5px;border-radius:3px;border-width:1.2px}
+.jp-size-bubble .jp-screw-left{left:6px}.jp-size-bubble .jp-screw-right{right:6px}
+.jp-size-bubble .jp-top{gap:calc(5px*var(--k));height:calc(19px*var(--k));font-size:calc(15px*var(--k));line-height:calc(19px*var(--k))}
+.jp-size-bubble .jp-bottom{gap:1px;height:calc(37px*var(--k))}
+.jp-size-bubble .jp-kana{width:calc(18px*var(--k));font-size:calc(15px*var(--k));line-height:1}
+.jp-size-bubble .jp-slot{border-radius:3px}
+.jp-size-bubble .jp-slot-region{width:calc(32px*var(--k));height:calc(14px*var(--k))}.jp-size-bubble .jp-slot-kind{width:calc(27px*var(--k));height:calc(14px*var(--k))}
+.jp-size-bubble .jp-slot-kana{width:calc(15px*var(--k));height:calc(17px*var(--k));margin:0 calc(1.5px*var(--k))}
+.jp-size-bubble .jp-serial{font-size:calc(36px*var(--k));line-height:calc(37px*var(--k));letter-spacing:-.03em}
+.jp-size-bubble .jp-pad{display:inline-block;width:.6em;text-align:center;letter-spacing:0}
+.jp-size-bubble .jp-pad>span{display:inline-block;margin:0 -.2em}
+/* 「車号 未入力」 is one line in ja; longer translations (vi) wrap to two lines inside the same box. */
+.jp-size-bubble .jp-missing{height:calc(29px*var(--k));margin-right:2px;padding:0 2px;border-radius:6px;font-size:calc(15px*var(--k));line-height:calc(14px*var(--k));letter-spacing:-.02em;white-space:normal;text-align:center;word-break:keep-all;overflow-wrap:anywhere}
+
+/* chip — C-Catalog / C-Weight header, dialogs */
+.jp-size-chip{width:116px;height:46px;border-radius:9px;gap:1px;padding:2px 8px}
+.jp-size-chip .jp-top{gap:6px;min-height:14px;font-size:14px;line-height:15px}
+.jp-size-chip .jp-bottom{gap:4px}
+.jp-size-chip .jp-kana{width:14px;font-size:14px;line-height:16px}
+.jp-size-chip .jp-slot{border-radius:3px}
+.jp-size-chip .jp-slot-region{width:26px;height:13px}.jp-size-chip .jp-slot-kind{width:22px;height:13px}.jp-size-chip .jp-slot-kana{width:14px;height:16px}
+.jp-size-chip .jp-serial{font-size:22px;line-height:22px}
+/* C-B12 office chip: 16px wider so 「車号 未入力」 fits, thinner dashes */
+.jp-size-chip.jp-no-number{width:132px;padding:2px 6px}
+.jp-size-chip.jp-no-number .jp-slot{border-width:1.2px}
+.jp-size-chip.jp-no-number .jp-slot-region{width:28px;height:12px}.jp-size-chip.jp-no-number .jp-slot-kind{width:24px;height:12px}.jp-size-chip.jp-no-number .jp-slot-kana{width:12px;height:16px}
+.jp-size-chip .jp-missing{height:22px;border-width:1.2px;border-radius:6px;font-size:14px;line-height:18px}
+
+/* identity — C-Detail / C-V2 candidates */
+.jp-size-identity{width:212px;height:88px;border-width:2.5px;border-radius:16px;gap:2px;padding:4px 14px}
+.jp-size-identity .jp-screw-left{left:10px}.jp-size-identity .jp-screw-right{right:10px}
+.jp-size-identity .jp-top{gap:10px;min-height:22px;font-size:18px;line-height:22px}
+.jp-size-identity .jp-bottom{gap:8px}
+.jp-size-identity .jp-kana{width:22px;font-size:20px}
+.jp-size-identity .jp-slot{border-radius:5px}
+.jp-size-identity .jp-slot-region{width:48px;height:20px}.jp-size-identity .jp-slot-kind{width:40px;height:20px}.jp-size-identity .jp-slot-kana{width:22px;height:24px}
+.jp-size-identity .jp-serial{font-size:46px;line-height:50px}
+.jp-size-identity.jp-no-number{padding:4px 10px}
+.jp-size-identity .jp-missing{height:50px;border-radius:12px;font-size:16px}
+
+/* entry — C-V1 / C-V3 vehicle entry */
+.jp-size-entry{width:262px;height:108px;border-width:2.5px;border-radius:16px;gap:4px;padding:6px 14px}
+.jp-size-entry .jp-screw{top:8px}.jp-size-entry .jp-screw-left{left:11px}.jp-size-entry .jp-screw-right{right:11px}
+.jp-size-entry .jp-top{gap:10px;height:26px;font-size:21px;line-height:26px}
+.jp-size-entry .jp-bottom{gap:8px}
+.jp-size-entry .jp-kana{width:24px;font-size:22px}
+.jp-size-entry .jp-slot{border-radius:5px}
+.jp-size-entry .jp-slot-region{width:52px;height:24px}.jp-size-entry .jp-slot-kind{width:44px;height:24px}.jp-size-entry .jp-slot-kana{width:24px;height:28px}
+.jp-size-entry .jp-serial{font-size:54px;line-height:62px;letter-spacing:-.01em}
+.jp-size-entry .jp-missing{height:58px;border-radius:12px;font-size:20px}

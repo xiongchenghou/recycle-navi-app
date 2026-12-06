@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.jinwa-recycle.com/schemas/catalog-active-state-query-v2.json",
+  "title": "Jinwa catalog active-state query v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "queryType", "eventId"],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "queryType": { "const": "catalog_state" },
+    "eventId": { "type": "string", "format": "uuid" }
+  }
+}

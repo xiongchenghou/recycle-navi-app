@@ -1,0 +1,108 @@
+/*
+ * 全画面の重量鍵盤（手套版 PR4・FieldWeightPad の full）。FieldWeightPadView.tsx が自分で import する（field.css は 2.3 の便が触るので分けた）。
+ * 根は「fm-wpad fwp」: fm-wpad を残すのは FieldPage の「外を押したら取消」の判定のため。浮き鍵盤の寸法（absolute・幅 440px）はここで上書きする。
+ * 中の区は浮き鍵盤と同じ class（lb / dv / kk / ac / why / sg）を残し、秤の札・「上の皮重と同じ」・内場の札の見た目は引き継ぐ。大きさだけ fwp-* で変える。
+ * 手袋で押す: 1200×719 で鍵 1 つ 90px 前後（ダストの切替が出る欄は 85px・実測）・底の釦は高さ 88px。
+ * 🔴 選択子は .fm-wpad.fwp:not(#_)（id 1 つ分の重み）: field.css に .fm-app:not(.cmp):not(.sht) .fm-wpad{top:78px} 等の重い規則が
+ *   画面の高さ別に 10 本以上あり、class だけでは負ける（1200×719 の実測で top:78・鍵の高さ 59px になった）。
+ */
+.fm-wpad.fwp:not(#_){position:fixed;inset:0;left:0;top:0;right:0;bottom:0;width:auto;border:0;border-radius:0;box-shadow:none;padding:10px 24px 12px;gap:8px;z-index:5;background:#fff}
+
+.fm-wpad.fwp:not(#_) .fwp-hd{height:64px;flex:none;gap:14px;font-size:24px}
+.fm-wpad.fwp:not(#_) .fwp-hd .fwp-tt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-wpad.fwp:not(#_) .fwp-hd .fwp-tt small{font-size:18px;color:#1d2935;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.fm-wpad.fwp:not(#_) .fwp-hd button{height:60px;padding:0 22px;font-size:22px;border-radius:12px}
+.fm-wpad.fwp:not(#_) .fwp-hd .fwp-x{flex:none;min-width:120px;color:#1d2935}
+.fm-wpad.fwp:not(#_) .fwp-hd button.cu{height:60px;font-size:16px}
+
+.fm-wpad.fwp:not(#_) .fwp-dv{height:auto;height:96px;flex:none;flex-direction:column;align-items:flex-end;justify-content:center;gap:0;padding:4px 22px}
+/* 足している途中の行は常に在る（中身が無い時も高さを取る・111） */
+.fm-wpad.fwp:not(#_) .fwp-pr{display:block;flex:none;height:28px;line-height:28px;font-size:22px;font-weight:700;color:#52606e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.fm-wpad.fwp:not(#_) .fwp-v{display:flex;align-items:baseline;gap:10px;font-size:56px;line-height:60px;font-weight:800}
+/* 字の大きさが違う 3 つを baseline で揃えると、各々の 60px の行が段違いに積まれて 73.5px になり、上の途中の行が 14.5px へ潰れていた（11-12 実ブラウザ） */
+.fm-wpad.fwp:not(#_) .fwp-v{flex:none;height:60px}
+.fm-wpad.fwp:not(#_) .fwp-v>span{line-height:1}
+.fm-wpad.fwp:not(#_) .fwp-sum{font-size:20px;font-weight:700;color:#52606e}
+.fm-wpad.fwp:not(#_) .fwp-sum[hidden]{display:none}
+.fm-wpad.fwp:not(#_) .fwp-dv .ofc{position:absolute;left:14px;top:50%;transform:translateY(-50%);max-width:45%;font-size:17px;font-weight:800;color:#b25000;background:#fff4e5;border-radius:8px;padding:4px 10px;line-height:1.25;white-space:normal}
+
+/* 電卓の並び: 7 8 9 ⌫ / 4 5 6 ＋（縦 2 段）/ 1 2 3 / 0（横 2）.（横 2） */
+.fm-wpad.fwp:not(#_) .fwp-kk{width:100%;max-width:880px;margin:0 auto;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,minmax(0,1fr));gap:8px}
+.fm-wpad.fwp:not(#_) .fwp-kk button{font-size:44px;border-radius:14px}
+.fm-wpad.fwp:not(#_) .fwp-kk .plus{grid-row:span 2;background:#e3eefc;color:#0060c0;border-color:#c9dcf6;font-size:52px}
+.fm-wpad.fwp:not(#_) .fwp-kk .zero{grid-column:span 2}
+.fm-wpad.fwp:not(#_) .fwp-kk .dot{grid-column:span 2;background:#e3eefc;color:#0060c0;border-color:#c9dcf6;font-size:60px;line-height:1}
+.fm-wpad.fwp:not(#_) .fwp-kk .bs{font-size:40px}
+/* 「＋」が出ない欄の空き枡（位置を取るだけ） */
+.fm-wpad.fwp:not(#_) .fwp-kk .fwp-gap{display:block;border-radius:14px;background:transparent}
+
+/* 理由は値の欄の左上に重ねる（行を取らない・隠しても何も動かない・111） */
+.fm-wpad.fwp:not(#_) .fwp-why{position:absolute;left:14px;top:6px;height:24px;line-height:24px;font-size:17px;font-weight:700;color:#6e6e73;text-align:left}
+.fm-wpad.fwp:not(#_) .fwp-why[hidden]{display:none}
+
+.fm-wpad.fwp:not(#_) .fwp-ac{gap:12px}
+.fm-wpad.fwp:not(#_) .fwp-ac button{height:88px;font-size:24px;border-radius:14px}
+.fm-wpad.fwp:not(#_) .fwp-ac .tk{height:88px}
+.fm-wpad.fwp:not(#_) .fwp-ac .ok{height:88px;font-size:32px}
+.fm-wpad.fwp:not(#_) .fwp-ac .nx{background:#fff;color:#0058b0;border:2px solid #0071e3}
+.fm-wpad.fwp:not(#_) .fwp-ac .sd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#0071e3;color:#fff;border-color:#0071e3;line-height:1.15}
+.fm-wpad.fwp:not(#_) .fwp-ac .sd small{font-size:15px;font-weight:700;white-space:normal}
+.fm-wpad.fwp:not(#_) .fwp-ac .sd:disabled{background:#e5e5ea;border-color:#e5e5ea;color:#3a3a3c}
+.fm-wpad.fwp:not(#_) .fwp-ac .nx:disabled{opacity:.45}
+.fm-wpad.fwp:not(#_) .fwp-ac .gn button{height:88px}
+
+/* ── 11-12 統一（大王「风格严重不统一」・DT3 実機で測った）──
+   ① 鍵は画面の幅いっぱい（max-width 880 だと 1200 幅で左右 136px ずつ空いていた）
+   ② 底の 3 つは押す回数の順に強く: 「決定→次の品目」＝実心の青（いちばん押す・裁定 259 ⑧）／「決定」「決定して送信」＝白地に青枠。
+      どれも同じ高さ・同じ角丸・同じ枠の太さ。字は真ん中
+   ③ 「.」は数字と同じ灰の鍵（「＋」だけが色の付いた鍵＝足す操作の印） */
+.fm-wpad.fwp:not(#_) .fwp-kk{max-width:none}
+.fm-wpad.fwp:not(#_) .fwp-kk .dot{background:#f2f2f7;color:#1d2935;border-color:#d1d1d6;font-size:56px}
+.fm-wpad.fwp:not(#_) .fwp-ac button{border:2px solid #0071e3;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.15}
+.fm-wpad.fwp:not(#_) .fwp-ac .ok{background:#fff;color:#0058b0;font-size:30px}
+.fm-wpad.fwp:not(#_) .fwp-ac .nx{background:#0071e3;color:#fff;font-size:32px;font-weight:800}
+.fm-wpad.fwp:not(#_) .fwp-ac .nx:disabled{background:#e5e5ea;border-color:#e5e5ea;color:#3a3a3c;opacity:1}
+.fm-wpad.fwp:not(#_) .fwp-ac .sd{background:#fff;color:#0058b0;font-size:28px}
+.fm-wpad.fwp:not(#_) .fwp-ac .sd small{font-size:18px}
+.fm-wpad.fwp:not(#_) .fwp-ac .sd:disabled{background:#f2f2f7;border-color:#d1d1d6;color:#6e6e73}
+.fm-wpad.fwp:not(#_) .fwp-dv .u{font-size:28px}
+/* 「決定して送信」の下の注記は空でも場所を取っていて（111）、字が上へ寄っていた。注記は底に重ね、字は常に真ん中 */
+.fm-wpad.fwp:not(#_) .fwp-ac .sd{position:relative}
+.fm-wpad.fwp:not(#_) .fwp-ac .sd small{position:absolute;left:8px;right:8px;bottom:6px;line-height:1.1;text-align:center}
+/* 頭の品名（いま何を量っているか）は 18px で読めなかった。24px・長い名は … で切る（頭の高さ 64px と下の表示の位置は不変・実測） */
+.fm-wpad.fwp:not(#_) .fwp-hd .fwp-tt{font-size:26px;line-height:1.1}
+.fm-wpad.fwp:not(#_) .fwp-hd .fwp-tt small{font-size:24px;line-height:1.1}
+
+/* ── 紙のメモ版（裁定〔仮番〕11-12 ①・D 稿 field-paper-memo v3）──
+   行から「▸ 引く」を外し、鍵盤の頭に「総重量｜引く」の 2 枚札。引くの中は 皮重・ダスト・重量引 の 3 択を値の欄の左に重ねる。
+   札の帯 56px の分だけ鍵が低くなる（1200×719 で 1 つ 84px 前後）。値の欄の高さ・位置は総重量の時と同じ（札を替えても数字は動かない・111）。
+   選ばれた札＝濃い実心（#1d2935）・内場が変えた札＝黄色 */
+.fm-wpad.fwp:not(#_) .fwp-tabs{flex:none;height:56px;display:flex;gap:8px}
+.fm-wpad.fwp:not(#_) .fwp-tabs button{flex:1 1 0;min-width:0;height:56px;border-radius:12px;border:2px solid #d1d1d6;background:#fff;color:#1d2935;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:14px;white-space:nowrap;padding:0 12px}
+.fm-wpad.fwp:not(#_) .fwp-tabs button small{font-size:20px;font-weight:700;color:#52606e;overflow:hidden;text-overflow:ellipsis}
+.fm-wpad.fwp:not(#_) .fwp-tabs button.on{background:#1d2935;border-color:#1d2935;color:#fff}
+.fm-wpad.fwp:not(#_) .fwp-tabs button.on small{color:#e5e5ea}
+.fm-wpad.fwp:not(#_) .fwp-tabs button.chg:not(.on){background:#fff6c2;border-color:#e5c34a}
+.fm-wpad.fwp:not(#_) .fwp-tabs button:disabled{opacity:.45}
+.fm-wpad.fwp:not(#_) .fwp-dv{position:relative}
+.fm-wpad.fwp:not(#_) .fwp-ch{position:absolute;left:14px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:8px;z-index:1}
+.fm-wpad.fwp:not(#_) .fwp-ch>button{width:160px;height:56px;border-radius:12px;border:2px solid #1d2935;background:#fff;color:#1d2935;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;padding:0 6px;position:relative}
+.fm-wpad.fwp:not(#_) .fwp-ch>button.on{background:#1d2935;color:#fff}
+.fm-wpad.fwp:not(#_) .fwp-ch>button.chg:not(.on){background:#fff6c2}
+.fm-wpad.fwp:not(#_) .fwp-ch>button:disabled{border-color:#e5e5ea;background:#f2f2f7;color:#aeaeb2}
+.fm-wpad.fwp:not(#_) .fwp-ch>button .gl{position:absolute;right:5px;top:3px;font-size:14px;font-weight:800;color:#0058b0;line-height:1}
+.fm-wpad.fwp:not(#_) .fwp-ch>button.on .gl{color:#cfe3ff}
+.fm-wpad.fwp:not(#_) .fwp-ch .sg{margin-left:10px;grid-template-columns:repeat(2,104px)}
+.fm-wpad.fwp:not(#_) .fwp-ch .sg button{height:56px;font-size:24px}
+/* 引くの間、内場の札と理由は右上（左は 3 択が使う） */
+.fm-wpad.fwp:not(#_) .fwp-dv.ded .ofc{left:auto;right:22px;top:4px;transform:none;max-width:32%;font-size:16px;padding:2px 8px}
+.fm-wpad.fwp:not(#_) .fwp-dv.ded .fwp-why{left:auto;right:22px}
+/* 底の「決定」「決定して送信」は「次」の段（白地＋濃い 2px 枠＋濃い字）。実心の青は「決定→次の品目」1 つ（一画面に主は 1 つ・規範 2） */
+.fm-wpad.fwp:not(#_) .fwp-ac .ok,.fm-wpad.fwp:not(#_) .fwp-ac .sd{border-color:#1d2935;color:#1d2935}
+.fm-wpad.fwp:not(#_) .fwp-ac .sd:disabled{border-color:#d1d1d6;color:#6e6e73}
+
+/* 浮き鍵盤（full でない方）の「先に総重量」: 鍵の区の上に浮かせる（流れに入れると鍵が縮む・裁定 111・審計 06 #3）。鍵は blocked の間押せない */
+.fm-wpad:not(.fwp) .kk{position:relative}
+.fm-wpad:not(.fwp) .kk>.why{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:90%;padding:12px 18px;border-radius:12px;background:#fff;border:2px solid #d1d1d6;box-shadow:0 4px 12px rgba(0,0,0,.12);color:#3a3a3c;pointer-events:none;z-index:1}
+/* 頭の 1 行目（車番・何行目・品名）: 1 行で省略。長い品名でも頭の 64px は変わらない（裁定 278〔仮番〕・111） */
+.fm-wpad.fwp:not(#_) .fwp-hd .fwp-t1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

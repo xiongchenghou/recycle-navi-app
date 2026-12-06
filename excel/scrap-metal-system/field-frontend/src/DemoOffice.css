@@ -1,0 +1,236 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   内場 (office) — C-O2 detail · C-O3/O4 entry · C-O5〜O10 procedure (7-step progress)
+   Values from docs/design/c-ios-drafts/C-O*.dc.html; colours only through tokens.css.
+   This file loads before the legacy global CSS, so element rules are scoped under .c-office
+   (class + element + state) to win over `button:disabled{opacity:.42}` and friends.
+   ───────────────────────────────────────────────────────────────────────────── */
+.c-office{box-sizing:border-box;display:flex;flex-direction:column;gap:12px;overflow:hidden;padding:12px 20px 16px;background:var(--c-bg);color:var(--c-text);font-family:var(--f-body);-webkit-font-smoothing:antialiased}
+.app.compact-shell>.c-office{flex:1;min-height:0}
+.c-office>.c-navbar{height:56px}
+.c-office button,.c-office input,.c-office textarea{font-family:inherit;margin:0}
+.c-office button{border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.c-office button:disabled{opacity:1;cursor:default}
+.c-office :is(button,input,textarea):focus-visible{outline:3px solid var(--c-action);outline-offset:3px}
+.c-office h2,.c-office h3,.c-office p{margin:0}
+.c-office hr{width:100%;height:1px;border:0;margin:6px 0 2px;background:var(--c-line)}
+
+/* The floating menu toggle sits in the toolbar's reserved slot (same as C-Detail). */
+.app.compact-shell:has(>.c-office)>.navigation-toggle{top:12px;right:20px;width:56px;min-width:56px;max-width:56px;height:56px;min-height:56px;max-height:56px;border:0;border-radius:28px;background:var(--c-card);color:var(--c-text);box-shadow:var(--sh-btn)}
+
+/* Shared pieces */
+.c-office-card{min-width:0;box-sizing:border-box;background:var(--c-card);border-radius:var(--r-card);box-shadow:var(--sh-card)}
+.c-office-body{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);gap:16px;overflow:hidden}
+.c-office-body[data-layout="stack"]{display:flex;flex-direction:column;gap:10px}
+.c-office-body[data-layout="settlement"]{grid-template-columns:minmax(0,1fr) 300px;align-items:start}
+.c-office-body[data-layout="halves"]{grid-template-columns:1fr 1fr}
+.c-office-body[data-layout="aside340"]{grid-template-columns:minmax(0,1fr) 340px}
+.c-office-body[data-layout="confirm"]{grid-template-columns:1.15fr .85fr}
+.c-office-lead{font-size:15px;line-height:22px;color:var(--c-text2)}
+.c-office-label{font-size:16px;font-weight:700;color:var(--c-text2)}
+.c-office-card-title{display:flex;align-items:center;gap:10px}
+.c-office-card-title h2{font-size:19px;font-weight:800;line-height:26px}
+.c-office-tile{flex:none;width:32px;height:32px;border-radius:10px;background:var(--c-bg);color:var(--c-text-body);display:flex;align-items:center;justify-content:center}
+.c-office-tile[data-tone="action"]{width:40px;height:40px;border-radius:13px;background:var(--c-action-tint);color:var(--c-action-ink)}
+.c-office-mark{align-self:flex-start;min-height:32px;box-sizing:border-box;padding:4px 12px;border-radius:10px;display:inline-flex;align-items:center;gap:5px;font-size:15px;font-weight:800;line-height:20px;white-space:nowrap}
+.c-office-mark>svg{flex:none;margin-left:-2px}
+.c-office-mark[data-tone="neutral"]{background:var(--c-line);color:var(--c-text-feature)}
+.c-office-mark[data-tone="ok"]{background:var(--c-ok-bg);color:var(--c-ok-ink)}
+.c-office-mark[data-tone="amber"]{background:var(--c-amber-bg);color:var(--c-amber-ink);box-shadow:inset 0 0 0 1px var(--c-amber-line)}
+.c-office-mark[data-tone="outline"]{background:var(--c-card);color:var(--c-text-feature);box-shadow:inset 0 0 0 1.5px var(--c-field-line);gap:4px}
+.c-office-mark[data-tone="outline"] .c-num{font-size:16px}
+.c-office-marks{display:flex;flex-wrap:wrap;gap:8px}
+.c-office-hint{margin-top:auto;box-sizing:border-box;border-radius:16px;background:var(--c-bg);padding:12px 16px;display:flex;align-items:center;gap:10px;font-size:15px;line-height:22px;color:var(--c-text-body)}
+.c-office-hint svg{flex:none}
+.c-office-spacer{flex:1}
+.c-office-warn{box-sizing:border-box;border-radius:14px;background:var(--c-amber-bg);color:var(--c-amber-ink);box-shadow:inset 0 0 0 1px var(--c-amber-line);padding:9px 14px;font-size:15px;font-weight:700;line-height:22px}
+.c-office-warn[data-icon]{display:flex;align-items:flex-start;gap:8px}
+.c-office-warn[data-icon]>svg{flex:none;margin-top:1px}
+.c-office .c-office-problem{min-height:44px}
+
+/* Footer: back capsule (left, named by its real destination) · note / secondary · next (right) */
+.c-office-footer{height:64px;flex:none;display:flex;align-items:center;gap:12px}
+.c-office-footer>:nth-child(2){margin-left:auto}
+.c-office-footer-note{flex:1;min-width:0;text-align:right;font-size:15px;line-height:22px;color:var(--c-text2)}
+.c-office-footer-note[data-rule]{display:flex;flex-direction:column;font-size:14px;line-height:20px}
+.c-office-footer-note[data-rule] span{white-space:nowrap}
+.c-office-footer-note b{font-weight:800;color:var(--c-text)}
+.c-office .c-office-next{gap:8px}
+.c-office .c-office-next[data-size="64"]{padding:0 24px 0 30px}
+.c-office .c-office-next>span{display:flex;align-items:center;gap:8px}
+.c-office-skip{flex:none;height:56px;box-sizing:border-box;padding:0 20px 0 22px;border-radius:28px;background:var(--c-amber-bg);color:var(--c-amber-ink);display:flex;align-items:center;gap:6px;font-size:16px;font-weight:700;white-space:nowrap;box-shadow:inset 0 0 0 1.5px var(--c-amber-edge)}
+.c-office button.c-office-skip{border:1.5px dashed var(--c-amber-edge);box-shadow:none}
+.c-office button.c-office-skip:disabled{border-color:var(--c-off-ink);background:var(--c-off-bg);color:var(--c-off-ink)}
+
+/* C-O2 detail: the identity card and 62:38 body come from the field detail (TouchScreens.css). */
+.c-office .c-identity .c-capsule{flex:none}
+.c-office .c-identity-row{gap:12px}
+.c-office .c-identity .c-office-next[data-size="64"]{padding:0 20px 0 24px}
+
+.c-office-rail-actions{display:flex;flex-direction:column;gap:10px}
+.c-office-rail-actions>.c-capsule{width:100%;justify-content:flex-start}
+.c-office-rail-note{margin:2px 8px 0;font-size:14px;line-height:21px;color:var(--c-text3)}
+
+/* C-O5 review */
+.c-office-review{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-radius:20px}
+.c-office-review-head,.c-office-review li{display:grid;grid-template-columns:330px 230px minmax(0,1fr);align-items:center;gap:12px;padding:0 16px 0 20px}
+.c-office-review-head{height:40px;flex:none;box-sizing:border-box;background:var(--st-new-bg);border-bottom:1px solid var(--c-line);font-size:14px;font-weight:700;color:var(--c-text2)}
+.c-office-review ul{list-style:none;margin:0;padding:0;min-height:0;overflow-y:auto;overscroll-behavior:none}
+.c-office-review li{height:68px;box-sizing:border-box;border-bottom:1px solid var(--c-line)}
+.c-office-review li:last-child{border-bottom:0}
+.c-office-review-name{min-width:0;display:flex;flex-direction:column}
+.c-office-review-name strong{font-size:18px;font-weight:700;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-office-review-name small{font-size:14px;line-height:20px;color:var(--c-text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-office-review-input{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700;color:var(--c-text-body)}
+.c-office-review-input input{width:140px;height:52px;box-sizing:border-box;border:1.5px solid var(--c-field-line);border-radius:14px;background:var(--c-card);padding:0 14px;text-align:right;color:var(--c-text);font-size:24px;font-weight:800}
+.c-office-review-input input:disabled,.c-office-price-input input:disabled{background:var(--c-off-bg);border-color:var(--c-off-bg);color:var(--c-off-ink);-webkit-text-fill-color:var(--c-off-ink);box-shadow:none}
+.c-office-history{flex:0 1 auto;min-height:64px;box-sizing:border-box;border-radius:20px;padding:12px 18px 12px 12px;display:grid;grid-template-columns:40px auto minmax(0,1fr);align-items:center;column-gap:14px;overflow:hidden}
+.c-office-history h2{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;color:var(--c-text2);white-space:nowrap}
+.c-office-history p{font-size:16px;line-height:22px;color:var(--c-text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-office-history ul{list-style:none;margin:0;padding:0;align-self:stretch;max-height:120px;overflow-y:auto;overscroll-behavior:none;display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:15px;line-height:22px;color:var(--c-text-body)}
+
+/* C-O6 settlement */
+.c-office-price{padding:16px 20px 6px;display:flex;flex-direction:column;max-height:100%;min-height:0}
+.c-office-price>.c-office-lead{margin-top:6px}
+.c-office-price-table{margin-top:10px;flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.c-office-price-rows{min-height:0;overflow-y:auto;overscroll-behavior:none}
+.c-office-price-row{height:62px;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 120px 200px 120px;gap:12px;align-items:center;text-align:right}
+.c-office-price-row[data-head]{height:34px;flex:none;border-bottom:1px solid var(--c-line);font-size:14px;font-weight:700;color:var(--c-text2)}
+.c-office-price-row[data-head]>:first-child{text-align:left}
+.c-office-price-row[data-head]>:nth-child(3){padding-right:30px}
+.c-office-price-rows>.c-office-price-row+.c-office-price-row{border-top:1px solid var(--c-line)}
+.c-office-price-name{text-align:left;font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-office-price-input{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:15px;font-weight:700;color:var(--c-text2)}
+.c-office-price-input>span:first-child{font-size:17px}
+.c-office-price-input input{width:104px;height:48px;box-sizing:border-box;border:1.5px solid var(--c-field-line);border-radius:14px;background:var(--c-card);padding:0 12px;text-align:right;color:var(--c-text);font-size:22px;font-weight:800;outline:none}
+.c-office-price-input input:focus,.c-office-review-input input:focus{border:2.5px solid var(--c-action);box-shadow:var(--sh-focus-ring-sm);outline:none}
+.c-office-price-amount{font-size:20px;font-weight:800;white-space:nowrap}
+.c-office-subtotal{padding:20px 22px;display:flex;flex-direction:column;gap:6px}
+.c-office-subtotal-figure{font-size:46px;font-weight:800;line-height:54px;letter-spacing:-.01em}
+.c-office .c-office-subtotal .c-list-total,.c-office .c-office-signer .c-list-total{font-size:15px;color:var(--c-text-body)}
+.c-office .c-office-subtotal .c-list-total .c-num,.c-office .c-office-signer .c-list-total .c-num{font-size:18px}
+.c-office-subtotal hr{margin:12px 0 8px}
+.c-office-subtotal p{margin-top:6px;font-size:15px;line-height:23px;color:var(--c-text2)}
+
+/* C-O7 OCR */
+.c-office-ocr,.c-office-result{padding:18px 22px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.c-office-result{gap:10px}
+.c-office-ocr h2{margin-top:4px;font-size:22px;font-weight:800;line-height:30px}
+.c-office-ocr>.c-capsule,.c-office-ocr>.c-office-mark:last-child{align-self:center;margin-top:8px}
+.c-office-idcard{position:relative;flex:none;margin:10px auto 0;width:330px;height:196px;box-sizing:border-box;border-radius:18px;background:var(--c-bg);border:2px dashed var(--c-ring);display:flex;align-items:center;justify-content:center}
+.c-office-idcard>div{width:270px;height:150px;box-sizing:border-box;border-radius:12px;background:var(--c-card);border:1.5px solid var(--c-handle);padding:16px;display:flex;gap:14px}
+.c-office-idcard>div>div{flex:1;display:flex;flex-direction:column;gap:10px;padding-top:4px}
+.c-office-idcard>div>div>span{height:10px;border-radius:5px;background:var(--c-line)}
+.c-office-idcard>div>div>span:first-child{background:var(--c-handle)}
+.c-office-idphoto{flex:none;width:76px;height:96px;border-radius:8px;background:var(--c-line);color:var(--c-disabled);display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.c-office-sample{position:absolute;top:10px;right:10px;height:28px;padding:0 10px;border-radius:8px;background:var(--c-text-body);color:var(--c-card);display:inline-flex;align-items:center;font-size:14px;font-weight:800}
+.c-office-person{display:flex;align-items:center;gap:12px}
+.c-office-person strong{font-size:24px;font-weight:800;line-height:30px}
+.c-office-person[data-size="l"]{gap:16px;padding:12px 0 14px;border-bottom:1px solid var(--c-line)}
+.c-office-person[data-size="l"]>div{display:flex;flex-direction:column;gap:6px;min-width:0}
+.c-office-person[data-size="l"] strong{font-size:30px;line-height:38px}
+.c-office-avatar{flex:none;width:52px;height:52px;border-radius:26px;background:var(--c-line);color:var(--c-text3);display:flex;align-items:center;justify-content:center}
+.c-office-person[data-size="l"] .c-office-avatar{width:72px;height:72px;border-radius:36px}
+
+/* C-O8 signature */
+.c-office-sign{padding:18px 22px 20px;display:flex;flex-direction:column;gap:6px;min-height:0}
+.c-office-sign h2{font-size:22px;font-weight:800;line-height:30px}
+.c-office-sign-pad{position:relative;flex:1;min-height:0;margin-top:10px;box-sizing:border-box;border-radius:18px;background:var(--st-new-bg);border:2px dashed var(--c-ring);display:flex;align-items:center;justify-content:center}
+.c-office-sign-tag{position:absolute;top:12px;right:12px}
+.c-office-sign-empty,.c-office-sign-done{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700;color:var(--c-text2)}
+.c-office-sign-done{color:var(--c-ok-ink)}
+.c-office-sign-line{position:absolute;left:40px;right:40px;bottom:48px;height:2px;border-radius:1px;background:var(--c-dash)}
+.c-office-sign-x{position:absolute;left:42px;bottom:60px;display:flex;color:var(--c-disabled)}
+.c-office-signer{padding:18px 20px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.c-office-signer .c-office-hint{align-items:flex-start;padding:12px 14px}
+
+/* C-O8b confirm */
+.c-office-show{padding:16px 22px 18px;display:flex;flex-direction:column;min-height:0}
+.c-office-show .c-office-card-title{justify-content:space-between}
+.c-office-show .c-office-card-title h2{font-size:21px;line-height:30px}
+.c-office-show ul{list-style:none;margin:8px 0 0;padding:0;min-height:0;overflow-y:auto;overscroll-behavior:none}
+.c-office-show li{height:50px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--c-line);font-size:19px;font-weight:700}
+.c-office-show li .c-weight{font-size:16px}
+.c-office-show li .c-weight .c-num{font-size:24px}
+.c-office-show>.c-list-total{height:44px;flex:none;display:flex;align-items:center;justify-content:flex-end;gap:4px}
+.c-office-remark-view{margin-top:auto;flex:none;box-sizing:border-box;border-radius:16px;background:var(--c-bg);padding:12px 16px;display:flex;flex-direction:column;gap:2px}
+.c-office-remark-view>span:first-child{font-size:14px;font-weight:700;color:var(--c-text2)}
+.c-office-remark-view>span:last-child{font-size:18px;font-weight:500;line-height:26px;overflow-wrap:anywhere;max-height:52px;overflow-y:auto}
+.c-office-remark{padding:16px 20px 18px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.c-office-remark label{font-size:17px;font-weight:700}
+.c-office-remark textarea{height:150px;flex:none;box-sizing:border-box;resize:none;border:1.5px solid var(--c-dash);border-radius:16px;background:var(--c-card);padding:12px 14px;font-size:17px;line-height:26px;color:var(--c-text)}
+.c-office-remark textarea::placeholder{color:var(--c-text3)}
+.c-office-signed{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:15px;color:var(--c-text-body)}
+
+/* C-O9 slips (F2 7 items, F8 print confirmation, B12 print gate) */
+.c-office-info{height:24px;flex:none;display:flex;align-items:center;gap:8px;padding:0 6px;font-size:15px;font-weight:500;color:var(--c-text-body)}
+.c-office-info svg{flex:none}
+.c-office-slips{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(100%,auto);gap:16px;overflow-y:auto;overscroll-behavior:none}
+.c-office-slip{padding:16px 20px 18px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.c-office-slip-title{display:flex;align-items:baseline;gap:10px}
+.c-office-slip-title .c-num{font-size:28px;font-weight:800;line-height:34px}
+.c-office-slip-title>span:last-child{font-size:16px;font-weight:700;color:var(--c-text2)}
+.c-office-slip-line{font-size:15px;line-height:22px;color:var(--c-text-body)}
+.c-office-slip-line[data-items]{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.c-office-slip-line b{font-weight:700;color:var(--c-text2)}
+.c-office-slip-done{height:56px;flex:none;border-radius:28px;background:var(--c-line);color:var(--c-text3);display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;font-weight:700}
+.c-office-slip-actions{flex:none;display:grid;grid-template-columns:1fr 1fr;column-gap:12px;row-gap:6px}
+.c-office-slip-actions[data-single]{grid-template-columns:1fr}
+.c-office-slip-actions>.c-capsule{min-width:0}
+.c-office-slip-actions>span{font-size:14px;line-height:20px;color:var(--c-text2);text-align:center;white-space:nowrap}
+.c-office-footnote{flex:none;padding:0 6px;font-size:14px;line-height:21px;color:var(--c-text2)}
+.c-office .c-capsule[aria-pressed="true"]{background:var(--c-action-tint);color:var(--c-action-ink);box-shadow:none}
+
+/* C-O10 payment (F13: one card per payment group) */
+.c-office-pay-head{flex:none;display:flex;align-items:baseline;gap:14px;padding:0 6px}
+.c-office-pay-head h2{font-size:21px;font-weight:800;line-height:30px}
+.c-office-pay-head p{font-size:15px;color:var(--c-text-body)}
+.c-office-groups{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;overflow-y:auto;overscroll-behavior:none}
+.c-office-groups[data-single]>.c-office-group{flex:1}
+.c-office-group{flex:none;padding:16px 20px 18px;display:flex;flex-direction:column;gap:10px}
+.c-office-group-title{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.c-office-group-title h3{display:flex;align-items:baseline;gap:8px}
+.c-office-group-title h3 .c-num{font-size:28px;font-weight:800;line-height:34px}
+.c-office-plus{margin-right:8px;font-size:22px;font-weight:700;color:var(--c-text2)}
+.c-office-group-title>span{font-size:17px;font-weight:700;color:var(--c-text-body);white-space:nowrap}
+.c-office-group ul{list-style:none;margin:0;padding:0;flex:none;background:var(--c-note-bg);border:1px solid var(--c-line);border-radius:16px;overflow:hidden}
+.c-office-group li{height:64px;box-sizing:border-box;display:grid;grid-template-columns:150px minmax(0,1fr) auto;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--c-line)}
+.c-office-group li:last-child{border-bottom:0}
+.c-office-group li>.c-num{font-size:24px;font-weight:800;line-height:30px}
+.c-office-group li>span:nth-child(2){font-size:16px;font-weight:700;color:var(--c-text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-office-group li .c-office-marks{flex-wrap:nowrap}
+.c-office-reason{display:flex;align-items:flex-start;gap:8px;font-size:15px;font-weight:700;line-height:22px;color:var(--c-amber-ink)}
+.c-office-reason svg{flex:none;margin-top:1px}
+.c-office-pay{height:64px;flex:none;border-radius:32px;background:var(--c-action);color:var(--c-card);display:flex;align-items:center;justify-content:center;gap:10px;font-size:19px;font-weight:700;box-shadow:var(--sh-primary)}
+.c-office button.c-office-pay:disabled{background:var(--c-line);color:var(--c-text3);box-shadow:none}
+
+/* C-O3 / C-O4 office entry: a full-screen dialog on the C-S8 shell (.c-editor in TouchScreens.css) */
+.c-office-entry .c-navbar-title span{height:auto;padding:0;border-radius:0;background:none;color:var(--c-text2);line-height:20px}
+.c-catalog-note{margin:0 0 0 auto;font-size:14px;font-weight:500;color:var(--c-text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-office-entry-foot{height:36px;flex:none;margin:-4px 0 0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 8px}
+.c-office-entry-foot p{margin:0;font-size:16px;font-weight:700;color:var(--c-text)}
+.c-office-entry-foot p+p{font-size:14px;font-weight:500;color:var(--c-text2)}
+.c-office-entry .c-entry-main{gap:12px}
+.c-office-entry-item{height:84px;flex:none;box-sizing:border-box;border-radius:22px;background:var(--c-card);padding:0 18px 0 20px;display:flex;align-items:center;gap:12px;text-align:left;color:var(--c-text);box-shadow:var(--sh-card)}
+.c-office-entry-item>span:first-child{flex:1;min-width:0;display:flex;flex-direction:column}
+.c-office-entry-item small{font-size:14px;font-weight:700;line-height:20px;color:var(--c-text2)}
+.c-office-entry-item strong{font-size:24px;font-weight:800;line-height:32px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c-office-entry-item>span:first-child>span{display:flex;align-items:center;gap:10px;min-width:0}
+.c-office-entry-change{flex:none;height:44px;box-sizing:border-box;padding:0 12px 0 16px;border-radius:22px;background:var(--c-action-tint);color:var(--c-action-ink);display:flex;align-items:center;gap:2px;font-size:16px;font-weight:700}
+/* .c-editor (C-S8) lays its value box out as a row; the office value page is the C-Weight column. */
+.c-editor.c-office-entry .c-entry-value{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;padding:14px 20px 10px}
+.c-editor.c-office-entry .c-entry-value>.c-reading-chip{padding:0 13px;font-size:15px;color:var(--c-action-ink)}
+.c-editor.c-office-entry .c-entry-save{height:76px;border-radius:38px}
+.c-office-entry-by{height:40px;flex:none;display:flex;align-items:center;gap:8px;padding:0 6px;font-size:16px;font-weight:500;color:var(--c-text2);white-space:nowrap}
+.c-office-entry-by>span:last-child{height:36px;box-sizing:border-box;padding:0 14px 0 10px;border-radius:18px;background:var(--c-card);color:var(--c-text);display:inline-flex;align-items:center;gap:6px;font-size:16px;font-weight:700;box-shadow:var(--sh-tab)}
+.c-office-entry-message{flex:none;margin:0;min-height:22px;padding:0 6px;font-size:15px;font-weight:500;line-height:22px;color:var(--c-text2)}
+
+/* Portrait / narrow iPad (820 px): the artboards are landscape only. Keep every control whole:
+   the slip footer's rule note takes its own line and the print-result buttons stack. */
+@media (max-width: 900px) {
+  .c-office-footer{height:auto;min-height:64px;flex-wrap:wrap;row-gap:8px}
+  .c-office-footer-note[data-rule]{order:-1;flex-basis:100%;flex-direction:row;flex-wrap:wrap;column-gap:4px;text-align:left}
+  .c-office-footer-note[data-rule]+.c-capsule{margin-left:auto}
+  .c-office-slip-actions{grid-template-columns:1fr}
+  .c-office .c-identity-vehicle{max-width:120px}
+  .c-office-body[data-layout="settlement"]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,auto) auto;align-content:start}
+}

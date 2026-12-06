@@ -1,0 +1,127 @@
+/* C「iOS 原生」shared primitives (src/ui/*). Values lifted from the artboards in
+   docs/design/c-ios-drafts; every colour comes from tokens.css. */
+.c-num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.c-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.c-capsule,.c-key,.c-alert button,.c-lang-button,.c-lang-item{font-family:var(--f-body);border:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+
+/* Capsule buttons: radius = height / 2 */
+.c-capsule{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-weight:700;letter-spacing:.01em}
+.c-capsule[data-size="56"]{height:56px;border-radius:28px;padding:0 24px;gap:6px;font-size:17px}
+.c-capsule[data-size="64"]{height:64px;border-radius:32px;padding:0 30px;gap:10px;font-size:19px;letter-spacing:.02em}
+.c-capsule[data-size="76"]{height:76px;border-radius:38px;padding:0 36px;gap:12px;font-size:21px;letter-spacing:.02em}
+.c-capsule[data-size="56"].c-has-icon{padding:0 22px 0 16px}
+.c-capsule[data-size="64"].c-has-icon{padding:0 28px 0 22px}
+.c-capsule[data-size="76"].c-has-icon{padding:0 34px 0 28px}
+.c-capsule[data-variant="primary"]{background:var(--c-action);color:var(--c-card);box-shadow:var(--sh-primary)}
+.c-capsule[data-variant="tint"]{background:var(--c-action-tint);color:var(--c-action-ink)}
+.c-capsule[data-variant="plain"]{background:var(--c-card);color:var(--c-action);box-shadow:var(--sh-btn)}
+.c-capsule[data-variant="danger"]{background:var(--c-danger-bg);color:var(--c-danger-ink)}
+.c-capsule[data-variant="outline"]{background:var(--c-card);color:var(--c-action);box-shadow:inset 0 0 0 1.5px var(--c-field-line)}
+.c-capsule[data-variant="white"]{background:var(--c-card);color:var(--c-text);box-shadow:var(--sh-btn)}
+.c-capsule:disabled{opacity:1;cursor:default;background:var(--c-line);color:var(--c-text3);box-shadow:none}
+.c-capsule svg{flex:none}
+
+/* Navigation bar: back capsule · centred title · right cluster */
+.c-navbar{height:60px;flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;column-gap:12px}
+.c-navbar>.c-capsule{justify-self:start}
+.c-navbar-title{grid-column:2;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.c-navbar-title h1{margin:0;font-size:20px;font-weight:700;line-height:26px;letter-spacing:.02em;color:var(--c-text);white-space:nowrap}
+.c-navbar-title span{height:22px;padding:0 10px;border-radius:11px;background:var(--c-line);color:var(--c-text-body);display:inline-flex;align-items:center;font-size:14px;font-weight:700;white-space:nowrap}
+.c-navbar-right{grid-column:3;justify-self:end;display:flex;align-items:center;gap:12px}
+
+/* Visit chip: 来場 N 番 (+ date) (+ chip plate) */
+.c-visit-chip{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-width:0;color:var(--c-text)}
+.c-visit-chip:not([data-pill]){flex:1}
+.c-visit-chip[data-pill]{height:56px;background:var(--c-card);border-radius:28px;padding:0 20px 0 18px;box-shadow:var(--sh-btn)}
+.c-visit-chip[data-pill][data-plate]{padding:0 5px 0 18px}
+.c-visit-chip-call{display:flex;align-items:baseline;gap:3px;white-space:nowrap}
+.c-visit-chip-call>span:not(.c-num){font-size:15px;font-weight:700;color:var(--c-text2)}
+.c-visit-chip-call>.c-num{font-size:26px;font-weight:800;line-height:30px}
+.c-visit-chip-date{font-size:15px;font-weight:700;color:var(--c-text3);white-space:nowrap}
+
+/* Visit state: bar (card foot) and badge (detail) — tone + text label, never colour alone */
+.c-state{box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;letter-spacing:.01em;white-space:nowrap}
+.c-state[data-shape="bar"]{height:48px;padding:0 8px}
+.c-state[data-shape="badge"]{display:inline-flex;height:32px;padding:0 14px;border-radius:10px}
+.c-state[data-tone="new"]{background:var(--st-new-bg);color:var(--st-new-ink)}
+.c-state[data-tone="new"][data-shape="bar"]{border-top:1px solid var(--c-line)}
+.c-state[data-tone="new"][data-shape="badge"]{box-shadow:inset 0 0 0 1px var(--c-line)}
+.c-state[data-tone="work"]{background:var(--st-work-bg);color:var(--st-work-ink)}
+.c-state[data-tone="wait"]{background:var(--st-wait-bar);color:var(--st-wait-ink)}
+.c-state[data-tone="working"]{gap:6px;background:var(--st-wait-bg);color:var(--st-working-ink)}
+.c-state[data-tone="working"][data-shape="bar"]{border-top:1px solid var(--st-working-edge)}
+.c-state[data-tone="working"][data-shape="badge"]{box-shadow:inset 0 0 0 1px var(--st-working-edge)}
+.c-state[data-tone="return"]{background:var(--st-return-bg);color:var(--st-return-ink)}
+
+/* Keypad (C-Weight 13 keys; C-V1 12 keys) */
+.c-keypad{box-sizing:border-box;min-width:0;min-height:0;background:var(--c-tray);border-radius:var(--r-tray);padding:14px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:64px repeat(4,1fr);gap:12px}
+.c-keypad[data-layout="integer"]{grid-template-rows:repeat(4,1fr)}
+.c-key{min-height:56px;border-radius:var(--r-key);background:var(--c-card);color:var(--c-text);font-family:var(--f-num);font-size:40px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:var(--sh-key)}
+.c-key[data-fn]{background:var(--c-key-fn)}
+/* Read-only page (大秤 weighing): the keys are off, drawn as such. */
+.c-key:disabled{background:var(--c-off-bg);color:var(--c-off-ink);box-shadow:none;cursor:default}
+.c-key[data-clear]{font-family:var(--f-body);font-size:19px;letter-spacing:.1em}
+.c-keypad>.c-key[data-clear]:first-child{grid-column:1/4;box-shadow:none}
+.c-key[data-dot]{font-size:48px;line-height:1;padding-bottom:14px;box-sizing:border-box}
+/* C7: the pressed look appears the instant a finger lands (no transition), so fast typing feels answered. */
+.c-key:active,.c-key[data-pressed]{background:var(--c-key-press);box-shadow:none;transform:translateY(1px)}
+.c-key[data-fn]:active,.c-key[data-fn][data-pressed]{background:var(--c-key-fn-press)}
+
+/* Office 7-step progress (display only) */
+.c-stepper{height:48px;flex:none;box-sizing:border-box;background:var(--c-card);border-radius:24px;padding:0 6px 0 8px;display:flex;align-items:center;justify-content:center;box-shadow:var(--sh-btn)}
+.c-stepper ol{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:8px}
+.c-step{display:flex;align-items:center;gap:6px;height:36px;font-size:15px;font-weight:500;color:var(--c-text3);white-space:nowrap}
+.c-step-mark{flex:none;width:24px;height:24px;box-sizing:border-box;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;border:1.5px solid var(--c-ring);color:var(--c-text2)}
+.c-step[data-state="done"]{font-weight:700;color:var(--c-text-body)}
+.c-step[data-state="done"] .c-step-mark{border:0;background:var(--c-line);color:var(--c-text)}
+.c-step[aria-current="step"]{gap:7px;padding:0 14px 0 6px;border-radius:18px;background:var(--c-action-tint);color:var(--c-action-ink);font-weight:800}
+.c-step[aria-current="step"] .c-step-mark{border:0;background:var(--c-action);color:var(--c-card);font-weight:800}
+.c-step-link{flex:none;width:12px;height:2px;border-radius:1px;background:var(--c-dash)}
+
+/* Centred iOS alert */
+.c-alert-scrim{position:fixed;inset:0;z-index:80;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px}
+.c-alert{width:480px;max-width:100%;box-sizing:border-box;background:var(--c-card);border-radius:28px;padding:18px 24px 24px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--sh-dialog);color:var(--c-text);font-family:var(--f-body)}
+.c-alert-head{display:flex;align-items:center;gap:12px}
+.c-alert h2{margin:2px 0 0;font-size:24px;font-weight:800;line-height:32px}
+.c-alert p{margin:0;font-size:17px;line-height:28px;color:var(--c-text-body)}
+.c-alert-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
+.c-alert-actions>:only-child{grid-column:1/-1}
+.c-alert .c-alert-error{padding:10px 14px;border-radius:14px;background:var(--c-danger-bg);color:var(--c-danger-ink);font-size:16px;font-weight:700;line-height:24px}
+.c-alert-actions button{height:60px;border-radius:30px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;font-weight:700}
+.c-alert-cancel{background:var(--c-bg);color:var(--c-action)}
+.c-alert-confirm[data-tone="action"]{background:var(--c-action);color:var(--c-card);box-shadow:var(--sh-primary)}
+.c-alert-confirm[data-tone="danger"]{background:var(--c-danger);color:var(--c-card);box-shadow:var(--sh-danger)}
+
+/* 言語 button + popover (C-S2) */
+.c-lang-button{height:56px;padding:0 20px 0 16px;box-sizing:border-box;border-radius:28px;background:var(--c-card);color:var(--c-text);display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;box-shadow:var(--sh-btn);white-space:nowrap}
+.c-lang-button[aria-expanded="true"]{position:relative;z-index:101;box-shadow:var(--sh-open)}
+.c-popover-scrim{position:fixed;inset:0;z-index:100;background:var(--scrim-light)}
+.c-popover{position:fixed;z-index:102;width:300px}
+.c-popover-arrow{position:absolute;top:-7px;width:16px;height:16px;background:var(--c-card);transform:rotate(45deg);border-radius:3px}
+.c-popover-menu{position:relative;background:var(--c-card);border-radius:20px;padding:6px 0 0;overflow:hidden;box-shadow:var(--sh-popover)}
+.c-popover-items{margin:0 8px}
+.c-lang-item{width:100%;height:56px;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:0 16px 0 14px;text-align:left;font-size:18px;font-weight:700;color:var(--c-text);background:none;border-bottom:1px solid var(--c-line)}
+.c-lang-item:last-child{border-bottom:0}
+.c-lang-item[aria-checked="true"]{font-weight:800}
+.c-lang-check{flex:none;width:24px;display:flex;color:var(--c-action)}
+.c-popover-note{margin:6px 0 0;padding:12px 18px 14px;background:var(--c-note-bg);border-top:1px solid var(--c-line);font-size:14px;line-height:20px;color:var(--c-text2)}
+
+.c-capsule:focus-visible,.c-key:focus-visible,.c-alert button:focus-visible,.c-lang-button:focus-visible,.c-lang-item:focus-visible,.japanese-plate button:focus-visible{outline:3px solid var(--c-action);outline-offset:3px}
+
+/* H2-Quick: ＋ 新しい来場 on work pages · the dark-green return pill · the neutral pause note */
+.c-navbar-lead{grid-column:1;justify-self:stretch;position:relative;display:flex;align-items:center;gap:12px;min-width:0}
+.c-navbar-lead>.c-capsule{flex:none}
+.c-navbar-lead-probe{position:absolute;left:0;top:0;width:max-content;display:flex;gap:12px;visibility:hidden;pointer-events:none}
+.c-navbar-lead[data-compact]>.c-quick-new,.c-navbar-lead[data-compact="2"]>.c-capsule.c-has-icon:first-child{width:56px;padding:0;gap:0}
+.c-navbar-lead[data-compact]>.c-quick-new>span,.c-navbar-lead[data-compact="2"]>.c-capsule.c-has-icon:first-child>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.c-capsule.c-quick-new{border:2px solid var(--c-action);background:var(--c-card);color:var(--c-action);font-weight:800;gap:8px;padding:0 22px 0 16px}
+.c-return-pill{height:56px;max-width:100%;box-sizing:border-box;border:0;margin:0;padding:0 22px 0 8px;border-radius:28px;background:var(--st-work-ink);color:#FFFFFF;display:flex;align-items:center;gap:10px;cursor:pointer;font-family:var(--f-body);text-align:left;box-shadow:0 1px 2px rgba(5,68,59,.25),0 6px 16px rgba(5,68,59,.24);-webkit-tap-highlight-color:transparent}
+.c-return-pill:focus-visible{outline:3px solid var(--c-action);outline-offset:3px}
+.c-return-pill-icon{flex:none;width:40px;height:40px;border-radius:20px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center}
+.c-return-pill-text{min-width:0;display:flex;flex-direction:column;align-items:flex-start;line-height:1.15}
+.c-return-pill-title{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:18px;font-weight:800;white-space:nowrap}
+.c-return-pill-title .c-num{font-size:21px}
+.c-return-pill-detail{max-width:100%;font-size:14px;font-weight:700;opacity:.86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-pause-note{min-height:44px;flex:none;margin:0;box-sizing:border-box;padding:4px 14px;border-radius:14px;background:var(--c-tray);display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500;line-height:20px;color:var(--c-text2)}
+.c-pause-note>svg{flex:none;color:var(--c-text2)}
+.c-navbar>.c-return-pill{justify-self:start;grid-column:1;min-width:0}

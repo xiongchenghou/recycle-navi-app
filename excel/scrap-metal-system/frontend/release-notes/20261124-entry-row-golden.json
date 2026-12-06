@@ -1,0 +1,8 @@
+{
+  "date": "2026-11-24",
+  "area": "slip",
+  "visible": true,
+  "ja": "開単の顧客名の欄を広げ、長い会社名も切れません。クリアは上の帯の右端へ移りました",
+  "zh": "开单客户名栏加宽，长公司名不再被截；「清空本单」移到最上面交易条的右端",
+  "en": "Wider customer name box on the slip (long company names fit); Clear moved to the right end of the top bar"
+}

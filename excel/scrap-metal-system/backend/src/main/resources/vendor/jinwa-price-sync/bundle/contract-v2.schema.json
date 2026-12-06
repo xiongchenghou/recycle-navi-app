@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.jinwa-recycle.com/schemas/catalog-publication-wire-v2.json",
+  "title": "Jinwa catalog publication wire v2",
+  "description": "The only outbound wire contract for a new order-system producer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "candidateId",
+    "sourceId",
+    "publisherEpoch",
+    "revision",
+    "baseRevision",
+    "baseChecksum",
+    "origin",
+    "rollbackOfRevision",
+    "mappingVersion",
+    "effectiveAt",
+    "publishedAt",
+    "items",
+    "checksum"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "eventId": { "type": "string", "format": "uuid" },
+    "candidateId": { "type": "string", "format": "uuid" },
+    "sourceId": { "const": "web_order_system" },
+    "publisherEpoch": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "baseRevision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "baseChecksum": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "origin": {
+      "type": "string",
+      "enum": ["order_ui", "excel_emergency", "rollback"]
+    },
+    "rollbackOfRevision": {
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "mappingVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "pattern": "^[A-Za-z0-9._-]+$"
+    },
+    "effectiveAt": { "type": "string", "format": "date-time" },
+    "publishedAt": { "type": "string", "format": "date-time" },
+    "items": {
+      "$ref": "public-price-items-v2.schema.json#/$defs/publicationItems"
+    },
+    "checksum": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "origin": { "const": "rollback" } },
+        "required": ["origin"]
+      },
+      "then": {
+        "properties": {
+          "rollbackOfRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "else": {
+        "properties": { "rollbackOfRevision": { "type": "null" } }
+      }
+    }
+  ]
+}

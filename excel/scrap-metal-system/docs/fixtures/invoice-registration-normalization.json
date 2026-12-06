@@ -1,0 +1,62 @@
+{
+  "$comment": "インボイス登録番号の正規化: 後端 InvoiceRegistrationNormalizer.normalize を実際にコンパイル・実行して得た入出力（2026-09-03 の対照表を 2026-09-16 に frontend/src/utils/invoiceRegistration.test.ts から抽出）。frontend/ と kaisha-web/ の両方のテストがこの 1 つのファイルを読む —— 実装を共有せず、テストベクトルを共有することで 3 つの実装（Java / frontend / kaisha-web）が黙って離れないようにする。行を足すときは Java 側で実測してから。",
+  "source": "backend/src/main/java/com/scrapmetalrecycling/util/InvoiceRegistrationNormalizer.java",
+  "cases": [
+    {
+      "input": "T1234567890123",
+      "expected": "T1234567890123"
+    },
+    {
+      "input": "Ｔ１２３４５６７８９０１２３",
+      "expected": "T1234567890123"
+    },
+    {
+      "input": "t 1234567890123",
+      "expected": "T1234567890123"
+    },
+    {
+      "input": "1234567890123",
+      "expected": "T1234567890123"
+    },
+    {
+      "input": "(1234567890123)",
+      "expected": "T1234567890123"
+    },
+    {
+      "input": "（１２３４５６７８９０１２３）",
+      "expected": "T1234567890123"
+    },
+    {
+      "input": "T12345678901234",
+      "expected": "T12345678901234"
+    },
+    {
+      "input": "",
+      "expected": ""
+    },
+    {
+      "input": "123456789012",
+      "expected": "123456789012"
+    },
+    {
+      "input": "「Ｔ－１２３４５６７８９０１２３」",
+      "expected": "T1234567890123"
+    },
+    {
+      "input": "T1234567890 123",
+      "expected": "T1234567890123"
+    },
+    {
+      "input": "T1234567890 123",
+      "expected": "T1234567890123"
+    },
+    {
+      "input": "T1234567890 123",
+      "expected": "T1234567890123"
+    },
+    {
+      "input": "T1234567890﻿123",
+      "expected": "T1234567890123"
+    }
+  ]
+}

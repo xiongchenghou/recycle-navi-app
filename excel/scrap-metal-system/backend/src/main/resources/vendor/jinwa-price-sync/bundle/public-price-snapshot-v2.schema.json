@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.jinwa-recycle.com/schemas/public-price-snapshot-v2.json",
+  "title": "Jinwa public price snapshot v2",
+  "description": "A versioned exact-18 public projection of one committed catalog publication.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "snapshotType",
+    "sourceId",
+    "publisherEpoch",
+    "revision",
+    "checksum",
+    "effectiveAt",
+    "observedAt",
+    "items"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "snapshotType": { "const": "public_price_snapshot" },
+    "sourceId": { "const": "web_order_system" },
+    "publisherEpoch": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "checksum": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "effectiveAt": { "type": "string", "format": "date-time" },
+    "observedAt": { "type": "string", "format": "date-time" },
+    "items": {
+      "$ref": "public-price-items-v2.schema.json#/$defs/snapshotItems"
+    }
+  }
+}

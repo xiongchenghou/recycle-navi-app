@@ -1,0 +1,174 @@
+/* 作業一覧 — existing grid and controls; 2026-10-01 drag keeps only one unchanged car.
+   C-O1 / C-S0 / C-S5 business behaviour unchanged. Tokens only. */
+.app.compact-shell>.c-board{flex:1;min-height:0}
+.c-board{box-sizing:border-box;display:flex;flex-direction:column;gap:12px;padding:12px 12px 14px;overflow:hidden;background:var(--c-bg);color:var(--c-text);font-family:var(--f-body);-webkit-font-smoothing:antialiased}
+
+/* Header: 新しい来場 · (title, screen readers only on the board) · (menu) */
+.c-board-head{height:56px;flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.c-board-head h1{margin:0;font-size:20px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+/* Task 19 (I3): the divider handle reaches 10 px up out of the zones row (zoneSplit DIVIDER_HANDLE.top), right
+   under the centred return pill. 6 px more under the header keeps every header control ≥ 8 px from the handle
+   (12 + 6 − 10); the board's bottom padding gives those 6 px back (14 → 8), so the zones keep their height and
+   3 rows of V3 bubbles (7 work visits) at 1024×661 小 still fit without scrolling (2 px to spare). */
+.c-board:not(.c-no-visits){padding-bottom:8px}
+.c-board:not(.c-no-visits)>.c-board-head{margin-bottom:6px}
+.c-board:not(.c-no-visits) .c-board-head h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.c-board-new.c-capsule.c-has-icon{justify-self:start;width:auto;max-width:100%;height:56px;border-radius:28px;padding:0 28px 0 22px;gap:10px;font-size:19px;letter-spacing:.02em}
+.c-board-menu-slot{justify-self:end;width:56px;height:56px}
+/* H2-Quick-Board: return pill in the top centre; the slot keeps the right column even when it is absent. */
+.c-board-head>.c-board-return{grid-column:2;justify-self:center;min-width:0}
+.c-board-head>.c-board-menu-slot{grid-column:3}
+/* The Navigation toggle floats over the header's right column (menu sheet itself: Task 9). */
+.app.compact-shell:has(>.c-board)>.navigation-toggle{top:12px;right:12px;width:56px;min-width:56px;max-width:56px;height:56px;min-height:56px;max-height:56px;border:0;border-radius:28px;background:var(--c-card);color:var(--c-text);box-shadow:var(--sh-btn)}
+/* Offline strip (C-SB, 48 px + 12 px gutter) sits above the header: follow the header down. */
+.app.compact-shell:has(>.c-offline):has(>.c-board)>.navigation-toggle{top:72px}
+.c-board-error{flex:none;margin:-4px 0 0;padding:10px 16px;border-radius:14px;background:var(--c-danger-bg);color:var(--c-danger-ink);font-size:16px;font-weight:700;line-height:22px}
+
+/* Two trays, ZONE_GAP (16) apart — set inline from zoneSplit.mjs; 3 : 2 by default, the widths follow the divider (useZoneSplit) */
+.c-board-zones{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+/* Divider (H2-Home-Resize; fix round 1): the handle takes pointer / keyboard only in the zone-header band
+   (position and 44 × 44 size from DIVIDER_HANDLE in zoneSplit.mjs, ≥ 8 px above the zone bodies where bubbles
+   and their × live); a thin line runs the full height so the split stays visible. At rest a small white bar
+   and a grey line; held: the artboard's blue grip and line, the live ratio and the 既定 mark. */
+.c-zone-divider{position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;cursor:col-resize;touch-action:none;outline:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.c-zone-divider-grip{width:8px;height:32px;box-sizing:border-box;border-radius:4px;background:var(--c-card);border:1px solid var(--c-dash);box-shadow:var(--sh-btn);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:width .12s,height .12s,background-color .12s}
+.c-zone-divider-grip>i{display:none;width:4px;height:4px;border-radius:2px;background:var(--c-card)}
+.c-zone-divider:focus-visible>.c-zone-divider-grip{box-shadow:0 0 0 3px var(--c-action)}
+.c-board-zones[data-resizing]>.c-zone-divider{z-index:6}
+.c-board-zones[data-resizing] .c-zone-divider-grip{width:14px;height:40px;border:0;border-radius:7px;background:var(--c-action);box-shadow:var(--sh-divider)}
+.c-board-zones[data-resizing] .c-zone-divider-grip>i{display:block}
+.c-zone-divider-line{position:absolute;z-index:0;top:0;bottom:0;width:2px;margin-left:-1px;border-radius:1px;background:var(--c-dash);pointer-events:none}
+.c-board-zones[data-resizing]>.c-zone-divider-line{z-index:5;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--c-divider-line)}
+.c-zone-divider-label{position:absolute;z-index:7;top:calc(50% + 81px);transform:translateX(-50%);height:36px;padding:0 16px;border-radius:18px;background:var(--c-action);color:var(--c-card);display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;white-space:nowrap;box-shadow:var(--sh-divider-label);pointer-events:none}
+.c-zone-divider-label>.c-num{font-size:20px;font-weight:800}
+.c-zone-divider-default{position:absolute;z-index:5;bottom:14px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none}
+.c-zone-divider-default>i{width:2px;height:10px;border-radius:1px;background:var(--c-disabled)}
+.c-zone-divider-default>span{height:26px;padding:0 10px;border-radius:13px;background:var(--c-card);color:var(--c-text2);font-size:14px;font-weight:700;display:flex;align-items:center;gap:.25em;white-space:nowrap;box-shadow:var(--sh-default-mark)}
+@media(prefers-reduced-motion:reduce){.c-zone-divider-grip{transition:none}}
+.c-zone{min-width:0;min-height:0;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:var(--r-tray);background:var(--c-tray)}
+.c-zone-head{height:34px;flex:none;display:flex;align-items:center;gap:10px;padding:0 6px}
+.c-zone-head h2{margin:0;font-size:19px;font-weight:700;white-space:nowrap}
+.c-zone-count{min-width:32px;height:30px;padding:0 10px;box-sizing:border-box;border-radius:15px;background:var(--c-card);font-size:17px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+/* Only the zone body scrolls; it bleeds into the tray padding (and 8 px up, where the first row's
+   × hit area reaches) so nothing of a bubble is clipped. The canvas starts below the badge room. */
+.c-zone-body{flex:1;min-height:0;margin:calc(-1px*var(--zone-body-pad-top)) calc(-1px*var(--zone-body-pad-right)) -10px -10px;padding:calc(1px*var(--zone-body-pad-top)) calc(1px*var(--zone-body-pad-right)) 10px 10px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none}
+.c-zone-canvas{position:relative}
+/* An empty zone at rest: a quiet line of guidance, no dashed box. */
+.c-zone-empty{margin:0;padding:24px 16px 0;font-size:17px;font-weight:500;line-height:26px;color:var(--c-text2);text-align:center}
+
+/* 2026-10-01 approved truck card: keep the existing 166 × 147 grid, badge, hit boxes and state colours.
+   The cargo box carries the familiar plate, state, feature and one item/quantity preview. FIELD's
+   touch grip stays inside the existing cab corner; the card dimensions and artwork remain unchanged. */
+.c-card-slot{position:absolute;width:var(--card-w);height:var(--card-h);--s:var(--card-scale,1);--b-bg:var(--st-new-bg);--b-ink:var(--st-new-ink);--b-edge:var(--b-bg)}
+.c-card{appearance:none;-webkit-appearance:none;position:relative;isolation:isolate;margin:0;width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:calc(3px*var(--s)) calc(29px*var(--s)) calc(16px*var(--s)) calc(5px*var(--s));overflow:visible;border:0;border-radius:calc(14px*var(--s));background:transparent;color:var(--b-ink);font-family:var(--f-body);text-align:left;cursor:pointer;touch-action:none;--jp-scale:var(--s);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+/* FIELD keeps native scrolling/zoom on the body; only the explicit cab grip owns touch dragging. */
+.c-card[data-touch-drag="handle"]{touch-action:pan-y pinch-zoom}
+.c-card-drag-handle{position:absolute;right:0;bottom:0;z-index:6;display:flex;justify-content:flex-end;align-items:flex-start;width:48px;height:48px;box-sizing:border-box;padding:7px 6px 0 0;touch-action:none;cursor:grab}
+.c-card-drag-grip{display:block;width:16px;height:18px;background:radial-gradient(circle,var(--b-ink) 1.5px,transparent 1.8px) 0 0/8px 6px;pointer-events:none}
+.c-card-drag-handle:active{cursor:grabbing}
+.c-card::before{content:"";position:absolute;z-index:-1;inset:0 calc(25px*var(--s)) calc(13px*var(--s)) 0;box-sizing:border-box;border:2px solid var(--b-edge);border-radius:calc(14px*var(--s));background:var(--b-bg)}
+.c-card>.japanese-plate{height:calc(48px*var(--s));margin:0;border-radius:calc(8px*var(--s));padding:0 calc(2px*var(--s));border-width:1.5px}
+.c-card .jp-size-bubble .jp-top{height:calc(14px*var(--s));font-size:calc(12px*var(--s));line-height:calc(14px*var(--s))}
+.c-card .jp-size-bubble .jp-bottom{height:calc(30px*var(--s))}
+.c-card .jp-size-bubble .jp-serial{font-size:calc(32px*var(--s));line-height:calc(32px*var(--s))}
+.c-card .jp-size-bubble .jp-kana{width:calc(14px*var(--s));font-size:calc(13px*var(--s))}
+.c-card .jp-size-bubble .jp-slot-kana{width:calc(12px*var(--s));margin:0}
+.c-truck-cab{position:absolute;right:0;bottom:calc(13px*var(--s));width:calc(27px*var(--s));height:calc(46px*var(--s));box-sizing:border-box;border:2px solid var(--b-edge);border-radius:calc(10px*var(--s)) calc(14px*var(--s)) calc(5px*var(--s)) 0;background:var(--b-bg);pointer-events:none}
+.c-truck-window{position:absolute;inset:calc(5px*var(--s)) calc(3px*var(--s)) auto;height:calc(19px*var(--s));border-radius:calc(4px*var(--s)) calc(8px*var(--s)) calc(2px*var(--s)) calc(2px*var(--s));background:var(--c-text2);opacity:.85}
+.c-truck-handle{position:absolute;left:calc(4px*var(--s));bottom:calc(10px*var(--s));width:calc(8px*var(--s));height:calc(3px*var(--s));border-radius:2px;background:var(--b-ink)}
+.c-truck-chassis{position:absolute;left:calc(3px*var(--s));right:0;bottom:calc(9px*var(--s));height:calc(8px*var(--s));border-radius:calc(3px*var(--s));background:var(--c-text2);pointer-events:none}
+.c-truck-wheel{position:absolute;bottom:0;width:calc(22px*var(--s));height:calc(22px*var(--s));box-sizing:border-box;border:calc(6px*var(--s)) solid var(--c-text);border-radius:50%;background:var(--c-text3);pointer-events:none}
+.c-truck-wheel-rear{left:calc(18px*var(--s))}.c-truck-wheel-front{right:calc(6px*var(--s))}
+.c-truck-cargo{margin-top:auto;flex:none;height:calc(34px*var(--s));display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:calc(3px*var(--s));font-size:calc(14px*var(--s));font-weight:800;line-height:calc(17px*var(--s));white-space:nowrap}
+.c-truck-item{grid-column:1/-1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.c-truck-quantity{min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.04em}.c-truck-quantity>small{font-size:calc(10px*var(--s));font-weight:700;letter-spacing:0}
+.c-truck-more{flex:none;font-size:calc(10px*var(--s));font-weight:600}
+.c-card-slot[data-tone="work"]{--b-bg:var(--st-work-bg);--b-ink:var(--st-work-ink)}
+.c-card-slot[data-tone="wait"]{--b-bg:var(--st-wait-bar);--b-ink:var(--st-wait-ink)}
+.c-card-slot[data-tone="working"]{--b-bg:var(--st-wait-bg);--b-ink:var(--st-working-ink);--b-edge:var(--st-working-edge)}
+.c-card-slot[data-tone="return"]{--b-bg:var(--st-return-bg);--b-ink:var(--st-return-ink)}
+.c-card:focus-visible{outline:3px solid var(--c-action);outline-offset:3px}
+/* Office 未対応 (C-O1): a gentle gold ring pulse around the bubble + a dot before the state. */
+.c-card[data-motion="pulse-pending"]{box-shadow:var(--sh-pending);animation:c-card-pending 2.8s ease-in-out infinite}
+/* Call badge (B9 option B): solid red, white number and 2 px white outline; the date of an earlier-day visit rides beside it. */
+.c-card-badges{position:absolute;z-index:4;top:calc(-16px*var(--s));left:calc(-11px*var(--s));display:flex;align-items:center;gap:4px;pointer-events:none}
+.c-card-badge{min-width:calc(32px*var(--s));height:calc(32px*var(--s));padding:0 calc(8px*var(--s));box-sizing:border-box;border-radius:calc(16px*var(--s));background:var(--c-badge);color:var(--c-badge-ink);border:2px solid var(--c-badge-ink);font-size:calc(19px*var(--s));font-weight:800;line-height:calc(28px*var(--s));text-align:center;box-shadow:var(--sh-badge)}
+.c-card-date{height:calc(26px*var(--s));padding:0 calc(8px*var(--s));box-sizing:border-box;border-radius:calc(13px*var(--s));background:var(--c-card);color:var(--c-text);font-size:calc(15px*var(--s));font-weight:700;line-height:calc(26px*var(--s));white-space:nowrap;box-shadow:var(--sh-badge)}
+.c-card-text{position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;gap:0;pointer-events:none}
+.c-card-feature{display:block;flex:none;height:calc(14px*var(--s));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(12px*var(--s));font-weight:500;line-height:calc(14px*var(--s))}
+.c-card-state{display:flex;flex:none;align-items:center;gap:calc(4px*var(--s));font-size:calc(14px*var(--s));font-weight:800;line-height:calc(16px*var(--s));letter-spacing:-.03em;white-space:nowrap;overflow:hidden}
+.c-card-state-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* Noto Sans JP's glyph box (≈ 1.45em) is taller than the 1.25em line: the clip edge of a state line sits .15em outside
+   the line box (padding, taken back by the negative margin), so nothing of the text — Vietnamese stacked marks, g / y
+   descenders — is cut, and the line keeps its place. Guarded by the stateClip sweep (task-20-scripts). */
+.c-card-text:not([data-wrap])>.c-card-state:not(.c-card-state-probe),.c-card-text:not([data-wrap])>.c-card-state>.c-card-state-text{padding-block:.15em;margin-block:-.15em}
+/* 「·」 is 0.6em wide in Noto Sans JP; −.1em each side = the V3 artboard's .4em separator box. */
+.c-card-sep{margin:0 -.1em}
+.c-card-state>svg{flex:none;width:calc(15px*var(--s));height:calc(15px*var(--s))}
+.c-card-paused{flex:none;display:flex;align-items:center;margin-right:calc(-2px*var(--s))}
+.c-card-paused>svg{width:calc(14px*var(--s));height:calc(14px*var(--s))}
+/* H2-Quick-Board: the pause mark sits closer so 「⏸ 作業途中 · N 品目」 stays on one line. */
+.c-card-state:has(>.c-card-paused){gap:calc(2px*var(--s))}
+.c-card-pending-dot{flex:none;width:calc(8px*var(--s));height:calc(8px*var(--s));border-radius:50%;background:var(--b-ink)}
+/* Field 内場対応中: the signal rides in the top-right corner of the bubble's top padding, not in the state line. */
+.c-card-signal{position:absolute;z-index:3;top:0;right:calc(8px*var(--s));display:flex;width:calc(16px*var(--s));height:calc(16px*var(--s));pointer-events:none}
+.c-card-signal>svg{width:100%;height:100%}
+.c-card-signal-outer{opacity:.55;animation:c-card-signal 2.4s ease-in-out infinite}
+/* Long state labels wrap to two lines. Keep the feature line and cargo preview below them; any omitted
+   text remains in the card's accessible name/title and the existing detail page. */
+.c-card-text[data-wrap]{gap:0}
+.c-card-text[data-wrap]>.c-card-state:not(.c-card-state-probe){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:calc(16px*var(--s));padding-block:.15em;margin-block:-.15em}
+.c-card-text[data-wrap]>.c-card-state:not(.c-card-state-probe)>*{display:inline}
+.c-card-text[data-wrap]>.c-card-state>svg,.c-card-text[data-wrap]>.c-card-state>.c-card-pending-dot,.c-card-text[data-wrap]>.c-card-state>.c-card-paused{display:inline-block;vertical-align:-2px;margin-right:calc(4px*var(--s))}
+/* The probe keeps its layout width (offsetWidth, ResizeObserver) but is scaled to a point, so its one-line
+   copy never reaches past the screen edge next to a narrow bubble. */
+.c-card-state-probe{position:absolute;left:0;top:0;visibility:hidden;width:max-content;height:0;overflow:hidden;transform:scale(0);transform-origin:0 0}
+/* ×: 28 px white disc centred on the top-right corner (R3-Bubble-V3 .del), over the text band, in a 44 × 44 hit area
+   that reaches 14 px right / 16 px up past the corner. Reach, size and the zone body padding come from bubbleLayout.mjs
+   (REMOVE_REACH / REMOVE_SIZE / ZONE_BODY_PAD, set on .c-board by BubbleBoard.jsx): the zone body clips 14 px out on
+   the right, and the next column / row must stay ≥ 8 px away (gaps 22 / 24). */
+/* Centre the 28px disc on its own plate's top-right corner; keep the full 44px target inside
+   this card horizontally, instead of hanging in the gap beside the next arrival badge. */
+.c-card-remove{position:absolute;top:calc(3px*var(--s) - 22px);right:calc(29px*var(--s) - 22px);z-index:5;width:44px;height:44px;margin:0;padding:0;border:0;background:none;color:var(--st-new-ink);display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.c-card-remove-disc{width:28px;height:28px;box-sizing:border-box;border-radius:14px;background:var(--c-card);border:1.5px solid var(--c-dash);display:flex;align-items:center;justify-content:center;box-shadow:var(--sh-remove)}
+.c-card-remove:focus-visible{outline:3px solid var(--c-action);outline-offset:-2px;border-radius:22px}
+
+/* Arrival; dragging keeps the same size, angle and shadow as the resting car. */
+.c-card-slot.c-card-entering{animation:c-card-arrive .45s cubic-bezier(.2,.8,.2,1) both}
+/* The held bubble follows the finger by a transform written per frame (BubbleBoard.jsx VisitCard): own layer. */
+.c-card-slot.c-card-dragging{pointer-events:none;will-change:transform}
+.c-card-dragging>.c-card-remove{display:none}
+.c-card-dragging>.c-card{animation:none}
+@keyframes c-card-arrive{from{opacity:0;transform:translateY(14px) scale(.96)}}
+@keyframes c-card-pending{50%{box-shadow:0 0 0 0 transparent}}
+@keyframes c-card-signal{50%{opacity:.15}}
+@media(prefers-reduced-motion:reduce){.c-card-slot.c-card-entering,.c-card[data-motion="pulse-pending"],.c-card-signal-outer{animation:none}}
+
+/* No visits (C-S0) — a .c-board without zones */
+.c-no-visits-tray{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;border-radius:var(--r-tray);background:var(--c-tray)}
+.c-no-visits-card{width:520px;max-width:calc(100% - 32px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;padding:40px 40px 36px;border-radius:28px;background:var(--c-card);text-align:center;box-shadow:var(--sh-card)}
+.c-no-visits-icon{width:96px;height:96px;border-radius:48px;background:var(--c-bg);color:var(--c-text3);display:flex;align-items:center;justify-content:center}
+.c-no-visits-card h2{margin:24px 0 0;font-size:26px;font-weight:800;line-height:36px;letter-spacing:.01em}
+.c-no-visits-card p{margin:8px 0 0;font-size:17px;font-weight:500;line-height:26px;color:var(--c-text2)}
+.c-no-visits-new.c-capsule.c-has-icon{margin-top:32px;width:320px;max-width:100%;font-size:20px;gap:10px;padding:0 20px}
+
+/* Cross-zone transfer dialog (C-S5): from → to strip */
+.c-transfer-route{height:44px;box-sizing:border-box;border-radius:14px;background:var(--c-bg);display:flex;align-items:center;justify-content:center;gap:12px;font-size:16px;font-weight:700;color:var(--c-text-body)}
+.c-transfer-route>[data-to]{color:var(--c-action-ink)}
+.c-transfer-route>svg{flex:none;color:var(--c-action)}
+
+/* 内場へ (connected home only): a 44px-tall pill in the empty lower part of the car body (the connected card shows no cargo). */
+.c-card-send{position:absolute;left:calc(8px*var(--s));bottom:calc(20px*var(--s));z-index:5;min-width:84px;height:40px;padding:0 12px;border:1.5px solid var(--c-action);border-radius:20px;background:#fff;color:var(--c-action);font:inherit;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:var(--sh-remove)}
+.c-card-dragging>.c-card-send{display:none}
+/* The approved demo's car cards carry no date capsule and no send button: the number, ×, plate and state only. */
+.c-field-home .c-card-date{display:none!important}
+/* The send pill sits under the truck, so the cargo line stays readable. */
+.c-field-home .c-card-send{left:50%;transform:translateX(-50%);bottom:-34px}
+.c-field-home .c-zone-canvas{margin-bottom:44px}
+/* 入力中: a small yellow tag on the state line (the car colour logic is unchanged) */
+.c-card-slot[data-in-progress] .c-card-state-text{display:inline-block;padding:1px 8px;border-radius:8px;background:#fde68a;color:#7a4b00}
+
+/* Which shift this terminal records into: orange テスト (nothing here is real business) / blue 営業. Shown on the home at all times. */
+.c-board-head>.c-board-shift{grid-column:3;grid-row:1;justify-self:end;align-self:center;margin-right:64px;display:inline-flex;align-items:center;min-height:36px;padding:0 16px;border-radius:18px;font-size:20px;font-weight:800;letter-spacing:.04em;white-space:nowrap}
+.c-board-shift[data-shift-mode="TEST"]{background:#FF7900;color:#1C1C1E}
+.c-board-shift[data-shift-mode="LIVE"]{background:#0071e3;color:#fff}

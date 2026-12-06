@@ -1,0 +1,43 @@
+{
+  "name": "scrap-metal-scanner-agent",
+  "private": true,
+  "version": "1.0.0",
+  "description": "事務所PCで常駐し、複合機(EPSON PX-M791FT)のスキャン+コピーを代行するローカル代理",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "config-check": "node dist/configCheck.js",
+    "slip-test": "node dist/slipPrintTest.js",
+    "probe": "node dist/probe.js",
+    "setup": "node dist/setup.js",
+    "dev": "tsx src/main.ts",
+    "lint": "eslint src",
+    "lint:fix": "eslint src --fix",
+    "format": "prettier --write src",
+    "typecheck": "tsc -p tsconfig.typecheck.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "1.0.9",
+    "fast-xml-parser": "^5.11.1",
+    "jpeg-js": "^0.4.4",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "6.3.289"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.0",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-unused-imports": "^4.4.1",
+    "prettier": "^3.9.6",
+    "tsx": "^4.23.13",
+    "typescript": "^5.5.0",
+    "typescript-eslint": "^8.65.0",
+    "vitest": "^4.1.10"
+  }
+}

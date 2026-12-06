@@ -1,0 +1,97 @@
+# Dependencies
+# 末尾スラッシュを付けない: 付けると「ディレクトリだけ」を意味し、
+# ローカル検証で node_modules を symlink した時にすり抜ける（2026-08-14 に実際に混入した）
+node_modules
+/package-lock.json
+
+# Build outputs
+/excel/scrap-metal-system/frontend/dist/
+/excel/scrap-metal-system/frontend/tsconfig.tsbuildinfo
+/excel/scrap-metal-system/backend/target/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment / secrets
+.env
+.env.local
+
+# Logs
+logs/
+*.log
+
+# Local data
+/data/
+/xvba_excel_backup/
+
+# Local utility scripts (not part of the app)
+/analyze-detail.js
+/analyze-excel.js
+/debug-overflow.js
+/migrate-fix.js
+/migrate.js
+/verify.js
+/config.json
+/package.json
+
+# VBA module exports (already in excel/vba/)
+/xvba_modules/
+
+# Claude Code local files (keep commands/ for portability)
+.claude/settings.local.json
+
+# 凭据文件(禁止提交)
+vercel_token.txt
+aws.txt
+*.pem
+.env
+
+# Claude Code の一時ワークツリー(セッション固有のスクラッチ、コミット対象外)
+**/.claude/worktrees/
+
+# 🔴 DB のダンプは絶対に追跡しない（2026-09-20、`git add -A` で実際に 1 本入りかけた）
+# 毎日 02:00 の自動取得がここへ落ちる。159 表・うち 31 表が顧客/証件/署名 ＝ 個人情報。
+excel/scrap-metal-system/backend/backups/
+*.dump
+*.sql.gz
+
+# --- 不公开（数据在 recycle-navi-private）---
+/customer_import.sql
+/excel/exceldata
+/excel/images
+/excel/vba
+/excel/*.xlsm
+/excel/*.xlsx
+/excel/import_excel_to_db.py
+/tmp_xlsm_analysis
+/vba_tmp
+/vba_*.py
+/evidence
+/output
+/excel/scrap-metal-system/field-frontend/docs/acceptance/evidence
+/excel/scrap-metal-system/frontend/.runtime
+/excel/scrap-metal-system/output
+/excel/scrap-metal-system/design-qa-assets
+/test38866.pdf
+/test-web-pdf.pdf
+/dev-css-output.txt
+/e2e-test.js
+/scrap-metal-app
+/excel/scrap-metal-system/node-backend
+/excel/scrap-metal-system/scrap-metal-system
+
+# --- 交接・草稿・报告不进公开仓库（放 recycle-navi-private）---
+.handoff*
+HANDOFF*.md
+**/HANDOFF*.md
+*草稿*
+*-draft.md
+.superpowers/

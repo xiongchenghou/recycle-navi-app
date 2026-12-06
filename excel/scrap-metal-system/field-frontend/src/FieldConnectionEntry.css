@@ -1,0 +1,95 @@
+.c-field-connection-demo { height:100dvh; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr); overflow:hidden; }
+.c-field-connection-demo-work { min-height:0; height:100%; }
+.c-field-connection-demo .app.compact-shell { height:100%; min-height:0; }
+.c-field-connection-label { box-sizing:border-box; display:flex; align-items:center; padding:6px 24px; line-height:1.4; overflow-wrap:anywhere; background:#fff8df; color:#473500; font-size:18px; }
+.c-field-connection-unavailable label { display:flex; align-items:center; gap:12px; }
+.c-field-connection-unavailable select { min-height:48px; font:inherit; }
+.c-field-connection-live { min-height:100dvh; display:flex; flex-direction:column; }
+/* #56: keep exposed connected canvas and the full-screen item sheet on one background. */
+.c-field-connection-live{background:var(--c-bg)}
+.c-field-connection-live .c-entry-table .c-et-sheet-box{background:var(--c-bg)}
+.c-field-connection-live .c-field-pairing { flex:1; min-height:0; }
+.c-field-connection-note { margin:0; padding:12px 24px; color:#253653; background:#eef3fa; font-size:18px; line-height:1.4; overflow-wrap:anywhere; }
+.c-field-connection-live[hidden] { display:none; }
+/* Protect the real FIELD document even before a compact work is open. A
+   hidden FIELD panel must not change the containing PC page's scroll policy. */
+html:has(.c-field-connection-live:not([hidden])),body:has(.c-field-connection-live:not([hidden])) { overscroll-behavior-y:none; }
+/* Keys already show their immediate fastPress state; draggable cards keep
+   their existing movement. Ordinary actions need feedback while held too. */
+.c-field-connection-live button:not(.c-key):not(.c-card):not(:disabled):not([data-t4] *):active { filter:brightness(.92); }
+.c-field-connection-unavailable { min-height:100dvh; box-sizing:border-box; padding:24px; background:#f4f5f8; color:#253653; font-size:22px; }
+.c-field-connection-unavailable h1 { margin-top:20vh; }
+.c-field-connection-session { flex:1; padding:20px; display:flex; flex-direction:column; gap:24px; background:var(--c-bg); color:var(--c-text); font-family:var(--f-body); }
+.c-field-connection-session[hidden] { display:none; }
+.c-field-connection-session>label { display:flex; align-items:center; align-self:flex-end; gap:12px; }
+.c-field-connection-session select { min-height:56px; font:inherit; }
+.c-field-connection-session-card { box-sizing:border-box; width:min(100%,640px); margin:auto; padding:28px; border-radius:24px; background:var(--c-card); }
+.c-field-connection-session-card p { font-size:22px; line-height:1.5; overflow-wrap:anywhere; }
+.c-field-connection-session-card button { width:100%; min-height:76px; padding:16px; border:0; border-radius:28px; font:inherit; font-size:22px; background:var(--c-action); color:var(--c-card); }
+.c-field-connection-session-card button:disabled { background:var(--c-off-bg); color:var(--c-off-ink); }
+.c-field-connection-has-work { height:100dvh; min-height:0; overflow:auto; }
+.c-field-connection-has-work .c-field-connection-session { flex:0; padding:8px 24px; flex-direction:row; align-items:center; justify-content:space-between; gap:12px; }
+.c-field-connection-has-work .c-field-connection-session-card { width:auto; margin:0; padding:0; }
+.c-field-connection-has-work .c-field-connection-session-card button { min-height:56px; padding:8px 16px; border-radius:16px; }
+.c-field-connection-has-work .c-field-work-entry { flex:none; min-height:0; height:auto; }
+.c-field-connection-has-work .c-field-small-reading { flex:none; height:auto; overflow:visible; }
+.c-field-catalog-panel { flex:none; min-height:0; max-height:45dvh; overflow:auto; background:var(--c-bg,#f4f5f8); }
+.c-field-catalog-panel>summary { min-height:48px; box-sizing:border-box; padding:12px 24px; cursor:pointer; font-size:20px; color:var(--c-text,#253653); }
+.c-field-catalog-panel .c-field-catalog { height:auto; overflow:visible; }
+.c-field-reading-start { padding:12px 24px; color:var(--c-text,#253653); background:var(--c-bg,#f4f5f8); }
+.c-field-reading-start button { min-height:56px; padding:12px 20px; border:0; border-radius:16px; font:inherit; font-size:22px; background:var(--c-action,#1765d1); color:var(--c-card,#fff); }
+.c-field-reading-start p { margin:8px 0 0; font-size:18px; line-height:1.5; overflow-wrap:anywhere; }
+.c-field-reading-drafts { flex:none; min-height:0; padding:8px 24px; color:var(--c-text,#253653); background:var(--c-bg,#f4f5f8); }
+.c-field-reading-drafts h2 { margin:0 0 8px; font-size:20px; }
+.c-field-reading-drafts>div { max-height:25dvh; overflow:auto; display:flex; flex-wrap:wrap; gap:8px; }
+.c-field-reading-drafts button { min-height:56px; min-width:160px; max-width:100%; padding:8px 12px; display:flex; flex-direction:column; gap:4px; text-align:left; border:2px solid transparent; border-radius:12px; background:var(--c-card,#fff); color:inherit; font:inherit; overflow-wrap:anywhere; }
+.c-field-reading-drafts button[aria-pressed="true"] { border-color:var(--c-action,#1765d1); }
+
+.c-field-connection-menu{display:flex;justify-content:flex-end;position:relative;margin:2px 4px}
+.c-field-connection-menu summary{list-style:none;cursor:pointer;width:48px;height:48px;display:grid;place-items:center;border-radius:22px;background:#E4E4EA;color:#1C1C1E;font-size:22px}
+.c-field-connection-menu summary::-webkit-details-marker{display:none}
+.c-field-connection-menu-body{position:absolute;right:0;top:52px;z-index:30;width:320px;background:#fff;border-radius:16px;box-shadow:0 10px 34px rgba(0,0,0,.22);padding:12px;display:grid;gap:12px}
+.c-field-connection-exit-section{border-top:1px solid #d9dee7;margin-top:4px;padding-top:16px}
+.c-field-connection-exit{width:100%;min-height:48px;border:1px solid #e6b8b4;border-radius:10px;background:#fff3f2;color:#B3261E;font:inherit;font-size:17px;font-weight:700;padding:10px 12px;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.c-field-home-back{margin:8px 12px;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #cbd5e1;background:#fff;font-size:16px;font-weight:600}
+.c-field-home-retry{display:block;margin:8px auto;min-height:44px;padding:0 20px;border-radius:22px;border:1px solid #cbd5e1;background:#fff;font-size:16px;font-weight:600}
+
+/* Short screens (the 960 × 480 terminal): the ≡ button leaves the page flow and sits in a right-hand lane beside the header,
+   so the keypad and the record bar keep the height the row used to take. */
+@media (max-height: 560px) {
+  .c-field-connection-live { position: relative; box-sizing: border-box; }
+  .c-field-connection-live:has(>.c-field-connection-menu):not(:has(>.c-field-home)) { padding-right: 56px; }
+  .c-field-connection-menu { position: absolute; top: 4px; right: 4px; margin: 0; z-index: 20; }
+}
+
+.c-field-connection-languages { min-width: 0; margin: 0; padding: 0; border: 0; color: #253653; }
+.c-field-connection-languages legend { padding: 0; margin-bottom: 8px; font-size: 16px; font-weight: 600; }
+.c-field-connection-languages>div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.c-field-connection-languages button { min-height: 48px; min-width: 48px; padding: 8px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #253653; font: inherit; font-size: 17px; cursor: pointer; }
+.c-field-connection-languages button[aria-pressed="true"] { border-color: var(--c-action); background: #edf4ff; color: var(--c-action); font-weight: 700; }
+/* Keep all four language targets in the existing short pairing header, so a
+   refused code still fits with the code, keypad and Connect on one screen. */
+@media (min-width: 701px) and (max-height: 560px) {
+  .c-field-connection-live .c-field-pairing header { grid-template-columns: minmax(0,1fr) minmax(0,2fr) minmax(0,3fr); }
+  .c-field-connection-live .c-field-pairing .c-field-connection-languages>div { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
+  .c-field-connection-live .c-field-pairing .c-field-connection-languages button { padding: 8px; }
+}
+.c-field-connection-menu-body { box-sizing: border-box; max-width: calc(100vw - 16px); max-height: calc(100dvh - 64px); overflow-y: auto; }
+.c-field-fullscreen-button { width: 100%; min-height: 48px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; background: #f4f5f8; color: #1C1C1E; font: inherit; font-size: 16px; font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.c-field-fullscreen-button:disabled { color: #63636b; cursor: default; }
+.c-field-fullscreen-note { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: #253653; overflow-wrap: anywhere; }
+.c-field-fullscreen-fallback { display: flex; justify-content: flex-end; padding: 4px; }
+.c-field-fullscreen-fallback .c-field-fullscreen-control { max-width: min(100%, 320px); }
+.c-field-connection-exit-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; box-sizing: border-box; padding: 16px; background: rgba(15,23,42,.42); }
+.c-field-connection-exit-dialog { box-sizing: border-box; width: min(100%,520px); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 24px; border-radius: 18px; background: #fff; color: #253653; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+.c-field-connection-exit-dialog h2 { margin: 0 0 12px; font-size: 22px; line-height: 1.3; overflow-wrap: anywhere; }
+.c-field-connection-exit-dialog p { margin: 0 0 24px; font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; }
+.c-field-connection-exit-dialog>div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.c-field-connection-exit-dialog button { min-width: 48px; min-height: 56px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #f4f5f8; color: #253653; font: inherit; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; cursor: pointer; }
+.c-field-connection-exit-dialog [data-connection-exit-confirm] { border-color: #b3261e; background: #b3261e; color: #fff; }
+
+/* ⑩ つながったまま「この端末を登録する」（今日だけの端末のメニューだけ）・⑨ と ⑩ の入場の画面は作業の上に重ねる（作業は下に残す） */
+.c-field-connection-upgrade { width: 100%; min-height: 56px; border: 1px solid #b7cdf3; border-radius: 10px; padding: 10px 12px; background: #eef4ff; color: #0058b9; font: inherit; font-size: 17px; font-weight: 700; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.c-field-connection-upgrade small { display: block; font-size: 14px; font-weight: 500; color: #3a4a63; }
+.c-field-entry-overlay { position: fixed; inset: 0; z-index: 900; overflow-y: auto; background: var(--c-card, #fff); }
+.c-field-entry-overlay[hidden] { display: none; }

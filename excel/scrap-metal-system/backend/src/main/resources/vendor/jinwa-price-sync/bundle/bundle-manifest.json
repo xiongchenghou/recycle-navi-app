@@ -1,0 +1,134 @@
+{
+  "contractVersion": "jinwa-price-sync-v2.0.0",
+  "hashAlgorithm": "sha256",
+  "files": [
+    {
+      "path": "DECISIONS.md",
+      "sha256": "1a0b96cc86e0ec3f0810b2b752cc89275f44321a7564fd96bbeab366a1884c57"
+    },
+    {
+      "path": "README.md",
+      "sha256": "09a6e0deb080bd25effc976dc13c55e14824dacac1912c73553f58bcf3ecf58a"
+    },
+    {
+      "path": "acceptance-and-cutover.md",
+      "sha256": "fbea42bfe33a3375a90fdb29ae05042af5f1096d3d721d6cd6071a88c149bc3b"
+    },
+    {
+      "path": "active-state-query-v2.schema.json",
+      "sha256": "1bc2cf5e3efb4fcdf86b3a5bf082556b5378082a71263856b63cf8c0598667d6"
+    },
+    {
+      "path": "active-state-response-v2.schema.json",
+      "sha256": "9532c09e33b35e78b854c4712538c457ad3628195ca4a981137c92d968e292d0"
+    },
+    {
+      "path": "admin-and-excel-workflows.md",
+      "sha256": "aa6e8f79cfd6aefa9aa4dd82f758105d25176110728223aaddb162000c44df5f"
+    },
+    {
+      "path": "canonicalization.md",
+      "sha256": "65a0b354fe0d0b202b7fedac6e5796bc8bec8fabe97321ae1a0f21cce83c7ac9"
+    },
+    {
+      "path": "catalog-items.json",
+      "sha256": "81f8629eae73a52c89da80c624a008106a2b8ca8981c402a5accc6ae27fd95ac"
+    },
+    {
+      "path": "contract-distribution.md",
+      "sha256": "567368fa4ba439d38a8ecc11bd0273652b93d2022dc6aa6e0c14d46476f1c6b1"
+    },
+    {
+      "path": "contract-v2.schema.json",
+      "sha256": "c4b5eb2dc17a862b81529b07eb0e049e849df89fef41ddcdfabb713be43e494b"
+    },
+    {
+      "path": "contract.schema.json",
+      "sha256": "d6c797bec9de5af87a7536ffcbfc77322ada05eaf7d1845a70460e4d5f5e831b"
+    },
+    {
+      "path": "error-v2.schema.json",
+      "sha256": "e3d501f80dc9c95d052c79fc5045d064772a69cd57272cd7a497d177cc1ca3c1"
+    },
+    {
+      "path": "fixtures/catalog-error-v2.json",
+      "sha256": "d5d2c92396473244dd8d1f9218d0459b6dc53aa843a3673cd5d04196b3f298c9"
+    },
+    {
+      "path": "fixtures/catalog-publication-receipt-v2.json",
+      "sha256": "3ba2e94f582155964ebe70bd27f40d873a2271ea80d241c21307b973aa426813"
+    },
+    {
+      "path": "fixtures/catalog-publication-v1.json",
+      "sha256": "6bd8915689abb515a716a8e3637a92678eb9e2cc075301ebe634b201376ad27d"
+    },
+    {
+      "path": "fixtures/catalog-publication-v1.vector.json",
+      "sha256": "a77ab5d73b614342ca7459287a4ae40b1d2a9360aee2139d9d69904ee7aed27c"
+    },
+    {
+      "path": "fixtures/catalog-publication-v2.json",
+      "sha256": "d449dc975b0b1ee60f92b4b7dfc41e0c3ae4e4b945aa5adeadaab7c77f111005"
+    },
+    {
+      "path": "fixtures/catalog-publication-v2.vector.json",
+      "sha256": "c44d0da468efb22291cce615de28eceb49d4366bdba5074eee57c62a9bd67442"
+    },
+    {
+      "path": "fixtures/catalog-shadow-candidate-v2.json",
+      "sha256": "b216ca6c3971658133454607a3536f3946ce277ea8cc7a9a3f617a6bc2002e1a"
+    },
+    {
+      "path": "fixtures/catalog-shadow-candidate-v2.vector.json",
+      "sha256": "7863772fc84d8aa70d9bd5ac94ca19cf2c51f5e8d694edec7fa39cbf74743876"
+    },
+    {
+      "path": "fixtures/catalog-shadow-receipt-v2.json",
+      "sha256": "a3b5740590a37fe6cad21dd1910389c0b77cd81374193d7d88f2e41ce873741a"
+    },
+    {
+      "path": "fixtures/catalog-state-query-v2.json",
+      "sha256": "701c6f1dd52d4cd4d9bbeab6e73d6c4502e48a6bd6861407bd9f18bd616a5f29"
+    },
+    {
+      "path": "fixtures/catalog-state-query-v2.vector.json",
+      "sha256": "ca171fda0d574580970f43d649c022deb29d65ee8c2f70423bf91990d3db010d"
+    },
+    {
+      "path": "fixtures/catalog-state-response-v2.json",
+      "sha256": "de9ecdfe29961e90a9929428368f276b2925e5be6968b894d406751b60bae8e0"
+    },
+    {
+      "path": "fixtures/public-price-snapshot-v2.json",
+      "sha256": "d425c7a1210b5b80ad5e2a88a1c12ae3472aaaea42451dd9969165c146024f5d"
+    },
+    {
+      "path": "integration-api.md",
+      "sha256": "f174dbcbcef4b49945da91b32c559c684937e29f6693a4deb0f688f2dcebceaa"
+    },
+    {
+      "path": "public-price-items-v2.schema.json",
+      "sha256": "d31b8d96c57a61aa08482c48a886af66e2369f93650a62016d3964c0603880d8"
+    },
+    {
+      "path": "public-price-snapshot-v2.schema.json",
+      "sha256": "e8088d568d1d442b5b0eb7bd33338a7a187c64f62280ba68b413aad950d103cf"
+    },
+    {
+      "path": "receipt-v2.schema.json",
+      "sha256": "ac95f5d9b49d33c57db3819b6e0e461fe631bb7fc92bc3d98ae53ca41e5d4305"
+    },
+    {
+      "path": "semantic-validation.md",
+      "sha256": "8b6f955677f22d1cda101b2269c61a56c11b43e27e70d539d2b72481c0264f01"
+    },
+    {
+      "path": "shadow-candidate-v2.schema.json",
+      "sha256": "73a5d3011f5fefd2abb444398685c17609487327dacfd5c016ab990d4c925e5b"
+    },
+    {
+      "path": "shadow-receipt-v2.schema.json",
+      "sha256": "1d24bf401bb41e621296e6b04b92498b2be8a83579486e2f9688ae444845bf65"
+    }
+  ]
+}

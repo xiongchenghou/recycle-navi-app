@@ -1,0 +1,26 @@
+{
+  "contractVersion": "jinwa-price-sync-v2.0.0",
+  "targetWireSchemaVersion": 2,
+  "legacyAuditWireSchemaVersion": 1,
+  "authority": "website canonical public catalog seed; verify production active revision before cutover",
+  "items": [
+    { "publicItemId": "8536d12a-7c89-5437-ae20-08d9eb4a9600", "slug": "iron-scrap", "nameJa": "鉄", "displayMode": "reference", "unit": "kg", "featured": false, "active": true, "sortOrder": 100 },
+    { "publicItemId": "311fdb55-e46a-588f-a887-709831be9bef", "slug": "copper-scrap", "nameJa": "銅", "displayMode": "highest", "unit": "kg", "featured": true, "active": true, "sortOrder": 0 },
+    { "publicItemId": "8a5e56d9-f584-55f2-abc9-64d63abb7748", "slug": "copper-pipe", "nameJa": "銅管・被覆銅管", "displayMode": "quote", "unit": "kg", "featured": false, "active": true, "sortOrder": 120 },
+    { "publicItemId": "73c82bce-0c21-55d2-8f73-52ea3676b6b3", "slug": "single-core-wire", "nameJa": "一本線", "displayMode": "reference", "unit": "kg", "featured": true, "active": true, "sortOrder": 10 },
+    { "publicItemId": "4ad036d5-23b5-5239-88db-45c63c04d387", "slug": "three-core-wire", "nameJa": "三本線", "displayMode": "quote", "unit": "kg", "featured": false, "active": true, "sortOrder": 140 },
+    { "publicItemId": "17fe65be-5777-508b-a4c8-042aa5860417", "slug": "power-tools", "nameJa": "電動工具", "displayMode": "reference", "unit": "kg", "featured": false, "active": true, "sortOrder": 150 },
+    { "publicItemId": "f5969b08-9c7d-5ca4-a8ae-b37e583d4c15", "slug": "gunmetal", "nameJa": "砲金", "displayMode": "highest", "unit": "kg", "featured": true, "active": true, "sortOrder": 20 },
+    { "publicItemId": "da758745-1cde-5bd1-9ff1-5e0cb57d37fb", "slug": "brass", "nameJa": "真鍮", "displayMode": "highest", "unit": "kg", "featured": true, "active": true, "sortOrder": 30 },
+    { "publicItemId": "24796a23-3b13-5ecb-8063-c6c75453d8d5", "slug": "va-wire", "nameJa": "F線", "displayMode": "reference", "unit": "kg", "featured": false, "active": true, "sortOrder": 180 },
+    { "publicItemId": "2877f3a3-acb6-50a2-94a6-d3fd75d5d38c", "slug": "mixed-wire", "nameJa": "雑線", "displayMode": "reference", "unit": "kg", "featured": false, "active": true, "sortOrder": 190 },
+    { "publicItemId": "0fba1dc2-efd6-5f82-acb9-8781edd16cfa", "slug": "stainless-steel", "nameJa": "ステン", "displayMode": "highest", "unit": "kg", "featured": false, "active": true, "sortOrder": 200 },
+    { "publicItemId": "b8765df8-ab78-5628-a53a-7e6ede11ec7f", "slug": "motors", "nameJa": "モーター", "displayMode": "highest", "unit": "kg", "featured": false, "active": true, "sortOrder": 210 },
+    { "publicItemId": "45ed4dfa-6f95-58bc-ba0d-3e0800f16f56", "slug": "aluminum-sash", "nameJa": "アルミサッシ", "displayMode": "reference", "unit": "kg", "featured": false, "active": true, "sortOrder": 220 },
+    { "publicItemId": "9521a228-bb86-5251-a0dd-a49c97b64197", "slug": "aluminum-wheels", "nameJa": "アルミホイール", "displayMode": "reference", "unit": "kg", "featured": false, "active": true, "sortOrder": 230 },
+    { "publicItemId": "3e9dc69d-c2fe-5203-b99c-7300e82c1a0e", "slug": "industrial-mixed-scrap", "nameJa": "工業雑品", "displayMode": "reference", "unit": "kg", "featured": false, "active": true, "sortOrder": 240 },
+    { "publicItemId": "767416e8-a216-5ad3-89bd-d26aee418e8d", "slug": "premium-mixed-scrap", "nameJa": "上雑品", "displayMode": "reference", "unit": "kg", "featured": false, "active": true, "sortOrder": 250 },
+    { "publicItemId": "d4fd87ad-8ec6-53be-a6fa-cd6ee2001699", "slug": "batteries", "nameJa": "バッテリー", "displayMode": "highest", "unit": "kg", "featured": false, "active": true, "sortOrder": 260 },
+    { "publicItemId": "ba4317b0-4a17-5302-9ef8-b8dfdc5075a6", "slug": "water-heaters", "nameJa": "給湯器", "displayMode": "reference", "unit": "kg", "featured": false, "active": true, "sortOrder": 270 }
+  ]
+}

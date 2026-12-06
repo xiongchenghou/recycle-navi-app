@@ -1,0 +1,7 @@
+{
+  // 試験用。テストも含めて build-test/ へ吐き、node --test で走らせる（依存を増やさない）
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "outDir": "build-test", "sourceMap": false },
+  "include": ["src"],
+  "exclude": []
+}

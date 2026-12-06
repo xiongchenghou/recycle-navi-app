@@ -1,0 +1,11 @@
+{
+  "lockVersion": 1,
+  "websiteRepository": "https://github.com/xiongchenghou/jinwa-recycle-modern",
+  "websiteCommit": "1229854b92e62c62a6994201b4ee4aa093229e32",
+  "sourcePath": "docs/integrations/price-sync",
+  "contractVersion": "jinwa-price-sync-v2.0.0",
+  "manifestPath": "bundle-manifest.json",
+  "manifestSha256": "c38b8bc23b9b1fe2583dbed8e7796c7f7b4a765a98b6cab3a04552c28fadc73c",
+  "includedFileCount": 32,
+  "bundleSha256": "8c267f9226a755ecb8b7e65d1758dd603f6e7738f81ba4d4046bf937c7b04d72"
+}

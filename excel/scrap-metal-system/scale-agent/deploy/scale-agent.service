@@ -1,0 +1,29 @@
+# 秤の常駐エージェント（樹莓派）。/etc/systemd/system/ に置く。
+# 鍵は /etc/scale-agent.env（root 600）にだけ置く。仓库には入れない。
+[Unit]
+Description=Scale agent (scrap-metal)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+EnvironmentFile=/etc/scale-agent.env
+WorkingDirectory=/opt/scale-agent
+# -I は -P を含み作業ディレクトリを sys.path に入れない → scale_agent が import できない（#1075 Codex P1）。
+# -s（利用者の site を見ない）＋ -E（PYTHON* の環境変数を見ない）で同じ守りを残し、/opt/scale-agent から読む
+ExecStart=/usr/bin/python3 -s -E -m scale_agent.agent
+# 送れている間は 1 秒ごとに WATCHDOG=1。網・秤が 30 秒黙れば systemd が再起動する
+WatchdogSec=30
+Restart=always
+RestartSec=3
+User=scale
+Group=dialout
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+# SCALE_<秤>_RECORD（現場で 1 日録るとき）を使うならその置き場だけ書けるようにする
+ReadWritePaths=/var/lib/scale-agent
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+{
+  "fixture": "catalog-state-query-v2.json",
+  "purpose": "Wire v2 cross-language test vector only; values are not production credentials or an approved production request.",
+  "canonicalization": "canonicalization.md wire v2",
+  "rawBodyUtf8Bytes": 97,
+  "rawBodySha256": "701c6f1dd52d4cd4d9bbeab6e73d6c4502e48a6bd6861407bd9f18bd616a5f29",
+  "headers": {
+    "x-jinwa-event-id": "66666666-6666-4666-8666-666666666666",
+    "x-jinwa-timestamp": "1893538800",
+    "x-jinwa-key-id": "web-order-primary",
+    "x-jinwa-signature": "v1=2960b37174b8f47a741a2013dd0cbf57420d4fc78ad8505129e1d46645768c8f"
+  },
+  "testSecret": "test-internal-catalog-secret-at-least-32-characters",
+  "warning": "This is an intentionally public non-production test key. Never replace it with a real secret in Git."
+}

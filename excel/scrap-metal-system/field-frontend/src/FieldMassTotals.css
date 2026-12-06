@@ -1,0 +1,5 @@
+.b-mass-totals { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px 16px; max-width:100%; font-size:16px; }
+.b-mass-total-unit { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px 18px; }
+.b-mass-total-unit b { font-size:23px; font-variant-numeric:tabular-nums; }
+.b-mass-total-unit strong { color:var(--c-ok-text); }
+@media(max-width:700px) { .b-mass-totals { justify-content:flex-start; } .b-mass-total-unit { justify-content:flex-start; } }

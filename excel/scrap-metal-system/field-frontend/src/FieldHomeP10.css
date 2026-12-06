@@ -1,0 +1,10 @@
+/* P10 field home: retain the original card, pointer handlers and size preference. */
+[data-home-p10] .c-p10-zone{flex:1;min-height:0;display:flex;flex-direction:column}
+[data-home-p10] .c-zone-head{min-height:44px;height:auto;flex:none;gap:10px;flex-wrap:wrap}
+[data-home-p10] .c-p10-move-note{font-size:14px;font-weight:500;color:var(--c-text2)}
+[data-home-p10] .c-p10-recover{margin-left:auto;min-width:44px;min-height:44px;padding:6px 12px;border:1px solid var(--c-line);border-radius:12px;background:var(--c-card);color:var(--c-action-ink);font:inherit;font-size:14px;font-weight:700}
+[data-home-p10] .c-p10-recover:disabled{color:var(--c-text3);cursor:default}
+[data-home-p10] .c-card-remove:disabled{color:var(--c-text3);cursor:default}
+[data-home-p10] .c-card-remove:disabled .c-card-remove-disc{background:var(--c-bg);box-shadow:none}
+[data-home-p10] .c-p10-recovery-note{margin:0;padding:0 4px;color:var(--c-text2);font-size:14px;line-height:20px}
+@media(max-width:520px){[data-home-p10] .c-p10-move-note{flex-basis:100%;order:4}[data-home-p10] .c-board-head{grid-template-columns:minmax(0,1fr) 56px;gap:8px;height:auto}[data-home-p10] .c-board-head>.c-board-return{grid-column:1;grid-row:2;justify-self:start}[data-home-p10] .c-board-head>.c-board-menu-slot{grid-column:2;grid-row:1}[data-home-p10] .c-board-new.c-capsule{font-size:16px;padding:0 16px;min-width:0}}

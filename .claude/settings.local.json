@@ -1,0 +1,15 @@
+{
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(xargs ls -la)",
+      "Bash(npm install)",
+      "Bash(export PATH=\"/c/Program Files/nodejs:$PATH\")",
+      "Bash(taskkill //F //FI \"WINDOWTITLE eq *scrap*\")",
+      "Bash(taskkill //F //FI \"IMAGENAME eq java.exe\")",
+      "Bash(npm run build)"
+    ]
+  }
+}

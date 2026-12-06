@@ -1,0 +1,8 @@
+{
+  "date": "2026-11-19",
+  "area": "slip",
+  "visible": true,
+  "ja": "☰ の「見た目」で開単の左側を 5 つから選べます（既定は元のまま・人ごとに記憶）",
+  "zh": "☰ 里的「外观」可在 5 种开单左侧样式中选（默认原样・按账号记住）",
+  "en": "☰ › Look: choose one of 5 looks for the order page's left side (default unchanged, saved per account)"
+}

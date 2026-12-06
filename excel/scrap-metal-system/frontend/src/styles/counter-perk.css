@@ -1,0 +1,477 @@
+/* ══════════════════ 5 万以上の特典（大王 2026-10-25・D 草稿 MreiqSQC51Cz1jxUbPMuZZ）══════════════════
+   明細頁の上に<b>重ねるだけ</b>（裁定 111）。黒金の舞台・金の盆・写真が 1 枚ずつ滑り上がる。
+   名前の衝突を避けるため全部を `.cpk` の下に閉じる。 */
+
+.cpk {
+  --cpk-gold: #ffd88a;
+  --cpk-gold-ink: #ffe6b0;
+  --cpk-cream: #e9dcc3;
+}
+
+.cpk-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: radial-gradient(ellipse at 50% 40%, rgba(40, 28, 8, 0.55), rgba(10, 8, 4, 0.82));
+  animation: cpkFade 0.35s ease-out both;
+}
+
+.cpk-stage {
+  position: absolute;
+  inset: 16px 24px;
+  border-radius: 28px;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(180deg, #1d1710, #0f0c08);
+  box-shadow: 0 0 0 1px rgba(232, 196, 120, 0.35), 0 30px 80px rgba(0, 0, 0, 0.5);
+}
+
+/* 開場の言葉（水引の片に重ねる）: 声と一緒に出て、片の終わりの溶暗に揃えて消える。長さは PERK_SPECIAL_OPEN_MS */
+.cpk-open-words {
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  animation: cpkOpenWords 4s linear both;
+}
+
+@keyframes cpkOpenWords {
+  0%, 4% { opacity: 0; transform: translateY(8px); }
+  18% { opacity: 1; transform: none; }
+  90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.cpk-glow {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 70%;
+  height: 60%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse, rgba(255, 214, 140, 0.45), rgba(255, 190, 90, 0.1) 45%, transparent 70%);
+  pointer-events: none;
+}
+
+.cpk-tray-plate {
+  position: absolute;
+  left: 50%;
+  bottom: 70px;
+  width: 80%;
+  height: 90px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 35%, #f6dc9c, #c8973c 55%, #7b5718);
+  box-shadow: 0 0 50px rgba(255, 205, 120, 0.55);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.cpk-item {
+  border: 1.5px solid rgba(255, 220, 150, 0.35);
+  background: rgba(255, 255, 255, 0.06);
+  animation: cpkSlideUp 0.5s cubic-bezier(0.16, 0.72, 0.28, 1) both;
+}
+
+.cpk-item:active,
+.cpk-item[data-selected='true'] {
+  background: rgba(255, 214, 140, 0.22);
+  border-color: var(--cpk-gold);
+  box-shadow: 0 0 0 3px var(--cpk-gold), 0 0 30px rgba(255, 214, 140, 0.6);
+}
+
+.cpk-alt {
+  border: 1.5px solid rgba(255, 230, 180, 0.55);
+  color: #f3e2c0;
+}
+
+.cpk-timer {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.cpk-timer > i {
+  display: block;
+  height: 100%;
+  background: #e6c27a;
+  transform-origin: 0 50%;
+  animation-name: cpkCountdown;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+.cpk-big {
+  animation: cpkPop 0.45s cubic-bezier(0.16, 0.72, 0.28, 1) both;
+}
+
+@keyframes cpkFade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes cpkSlideUp { from { opacity: 0; transform: translateY(60px) } to { opacity: 1; transform: none } }
+@keyframes cpkPop { from { opacity: 0; transform: scale(0.85) } to { opacity: 1; transform: none } }
+@keyframes cpkCountdown { from { transform: scaleX(1) } to { transform: scaleX(0) } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cpk-dim, .cpk-item, .cpk-big { animation: none !important; }
+}
+
+/* ══════════════════ 看板娘（V225・大王 2026-11-21・D 草稿 2ronW8gd5WcHESxNqo4icg）══════════════════
+   盆が全部飲み物で後台が K のときだけ。明細の上に全面で重ねる（裁定 111: 下は動かさない）。
+   開場＝1 本目を全面・盆＝左 52% に 2 本目／右に飲み物の大札・大きく＝左に 3 本目／右に選んだ物。
+   寸法は 1024×744 の草稿を容器の割合（cqw/cqh）へ直したもの —— 容器が違っても崩れない。 */
+
+.cpk-kb {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  container-type: size;
+  overflow: hidden;
+  background: #0d0b09;
+  color: #f6ecd6;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  user-select: none;
+  animation: cpkFade 0.35s ease-out both;
+}
+
+.cpk-kb-vbox {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 100cqw;
+  overflow: hidden;
+  transition: width 0.8s cubic-bezier(0.6, 0, 0.2, 1);
+}
+
+.cpk-kb[data-perk-phase='pick'] .cpk-kb-vbox,
+.cpk-kb[data-perk-phase='confirm'] .cpk-kb-vbox { width: 52cqw; }
+
+/* 静止画を下に敷き、動画を上に重ねる（動画が読めない・遅いときは静止画が見える） */
+.cpk-kb-vbox > img,
+.cpk-kb-vbox > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.3s;
+}
+
+.cpk-kb-vbox > [data-clip='2'] { object-position: 65% 50%; }
+.cpk-kb-vbox > [data-clip='3'] { object-position: 50% 50%; }
+
+.cpk-kb-vign {
+  position: absolute;
+  left: 52cqw;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(120% 80% at 70% 20%, #2c2010 0%, #140f09 55%, #0b0806 100%);
+  box-shadow: inset 1.5px 0 0 rgba(230, 194, 122, 0.55);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s 0.25s;
+}
+
+.cpk-kb[data-perk-phase='pick'] .cpk-kb-vign,
+.cpk-kb[data-perk-phase='confirm'] .cpk-kb-vign { opacity: 1; }
+
+.cpk-kb-sub {
+  position: absolute;
+  left: 4cqw;
+  right: 4cqw;
+  bottom: 34px;
+  text-align: center;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 12px #000, 0 0 2px #000;
+  text-wrap: balance;
+  animation: cpkFade 0.6s 0.2s ease-out both;
+}
+
+.cpk-kb-sub small {
+  display: block;
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.cpk-kb-panel {
+  position: absolute;
+  right: 2.5cqw;
+  width: 43cqw;
+}
+
+.cpk-kb-title {
+  top: 4.6cqh;
+  text-align: center;
+  font-size: 25px;
+  line-height: 1.45;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-wrap: balance;
+  animation: cpkFade 0.5s 0.1s ease-out both;
+}
+
+.cpk-kb-title::after {
+  content: "";
+  display: block;
+  width: 120px;
+  height: 2px;
+  margin: 10px auto 0;
+  background: linear-gradient(90deg, transparent, #e6c27a, transparent);
+}
+
+.cpk-kb-tray {
+  top: 19.9cqh;
+  height: 45.7cqh;
+  display: grid;
+  grid-template-columns: repeat(var(--cpk-kb-cols, 2), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.cpk-kb-drink {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: 22px;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: #120e09;
+  box-shadow: 0 0 0 1.5px rgba(230, 194, 122, 0.7), 0 18px 40px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  animation: cpkKbPop 0.78s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+}
+
+.cpk-kb-drink:active { transform: scale(0.97) !important; }
+
+.cpk-kb-drink > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cpk-kb-drink > .cpk-kb-noimg {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 64px;
+  background: radial-gradient(circle at 50% 40%, #3a2b12, #140f08);
+}
+
+.cpk-kb-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 44px 10px 14px;
+  background: linear-gradient(transparent, rgba(8, 6, 3, 0.92));
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+}
+
+/* 2 行で切る。切る箱に padding を持たせない（持たせると 3 行目が padding の中へ漏れて「…」の下に見える） */
+.cpk-kb-name > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* 3 列（5〜6 品）は札が狭い → 字を詰める（2 字ごとに折れない） */
+.cpk-kb-tray[data-cols="3"] { gap: 14px; }
+.cpk-kb-tray[data-cols="3"] .cpk-kb-name { padding: 30px 6px 10px; font-size: 18px; }
+
+/* 扫光（出た直後と 4 秒後に 1 回ずつ） */
+.cpk-kb-drink::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(115deg, transparent 42%, rgba(255, 240, 200, 0.55) 50%, transparent 58%);
+  transform: translateX(-80%);
+  pointer-events: none;
+  animation: cpkKbShine 1.1s var(--cpk-kb-shine, 0.7s) ease-out forwards, cpkKbShine 1.1s calc(var(--cpk-kb-shine, 0.7s) + 3.8s) ease-out;
+}
+
+.cpk-kb-ring {
+  position: absolute;
+  inset: -2px;
+  border-radius: 24px;
+  pointer-events: none;
+  animation: cpkKbRing 1s var(--cpk-kb-ring, 0.55s) ease-out;
+}
+
+.cpk-kb-sparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cpk-kb-sp {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(#fff7da, #f1c45a 60%, transparent 70%);
+  opacity: 0;
+  animation: cpkKbSp 1.3s ease-out forwards;
+}
+
+.cpk-kb-more {
+  top: 69.6cqh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  animation: cpkFade 0.5s 0.9s ease-out both;
+}
+
+.cpk-kb-more > button {
+  min-height: 64px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.cpk-kb-omk {
+  border: none;
+  color: #2a1d08;
+  background: linear-gradient(180deg, #f1d592, #c99a3e);
+  box-shadow: 0 6px 18px rgba(201, 154, 62, 0.35);
+}
+
+.cpk-kb-dcl {
+  border: 1.5px solid rgba(233, 220, 194, 0.5);
+  color: #e9dcc2;
+  background: transparent;
+}
+
+.cpk-kb-timer {
+  top: 82cqh;
+  height: 4px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.cpk-kb-timer > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #c99a3e, #f1d592);
+  transform-origin: 0 50%;
+  animation-name: cpkCountdown;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+.cpk-kb-ok {
+  top: 12.1cqh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  animation: cpkPop 0.45s cubic-bezier(0.16, 0.72, 0.28, 1) both;
+}
+
+.cpk-kb-okcard {
+  position: relative;
+  width: 24.4cqw;
+  height: 44.4cqh;
+  overflow: hidden;
+  border-radius: 24px;
+  box-shadow: 0 0 0 2px #f1d592, 0 0 60px rgba(241, 197, 90, 0.45);
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 40%, #3a2b12, #140f08);
+  font-size: 30px;
+  font-weight: 800;
+  color: #f1d592;
+}
+
+.cpk-kb-okcard > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cpk-kb-okt {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f1d592;
+}
+
+.cpk-kb-oks {
+  font-size: 21px;
+  line-height: 1.6;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.cpk-kb-back {
+  position: absolute;
+  left: 24px;
+  top: 22px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 18px;
+  color: #f6ecd6;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(246, 236, 214, 0.4);
+}
+
+@keyframes cpkKbPop {
+  0% { opacity: 0; transform: translateX(-260px) scale(0.2) rotate(-10deg); }
+  60% { opacity: 1; transform: translateX(8px) scale(1.06) rotate(1deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes cpkKbShine { to { transform: translateX(80%); } }
+@keyframes cpkKbRing {
+  0% { box-shadow: 0 0 0 0 rgba(255, 214, 120, 0.95); }
+  100% { box-shadow: 0 0 0 26px rgba(255, 214, 120, 0); }
+}
+@keyframes cpkKbSp {
+  0% { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.3); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cpk-kb, .cpk-kb-sub, .cpk-kb-title, .cpk-kb-more, .cpk-kb-ok, .cpk-kb-drink::after, .cpk-kb-ring, .cpk-kb-sp { animation: none !important; }
+  .cpk-kb-drink { animation: none !important; opacity: 1; }
+  .cpk-kb-vbox, .cpk-kb-vign { transition: none; }
+}
+
+/* PC 右上の特典の札（品を選んだとき）: 深い金の札・出た時に 1 回だけ光が走る（看板娘 V225 と揃える） */
+.cpk-pc-item {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1c150c, #3a2a12 60%, #1c150c);
+  box-shadow: inset 0 0 0 1.5px rgba(241, 213, 146, 0.75), 0 10px 24px rgba(0, 0, 0, 0.25);
+  color: #f6ecd6;
+}
+
+.cpk-pc-item::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(115deg, transparent 42%, rgba(255, 240, 200, 0.45) 50%, transparent 58%);
+  transform: translateX(-80%);
+  pointer-events: none;
+  animation: cpkKbShine 1.1s 0.2s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cpk-pc-item::after { animation: none; }
+}

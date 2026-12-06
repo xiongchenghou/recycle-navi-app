@@ -1,0 +1,92 @@
+/* ─── 色の token（明・暗）の正本 ───
+   2026-11-18 index.css から丸ごと移した（値・並び・注釈は 1 字も変えていない）。
+   Excel 加載項（excel-addin/src/tokens.css）が Web と同じ値を読むために、Tailwind を含まない
+   この 1 枚だけを取り込めるようにした。index.css は先頭でこれを @import する。 */
+:root {
+  --layout-bg: 245 245 247;        /* #f5f5f7 Apple 地 */
+  --content-bg: 255 255 255;       /* white */
+  --card-bg: 255 255 255;          /* white */
+  --card-alt: 250 250 252;         /* #fafafc */
+  --text-primary: 29 29 31;        /* #1d1d1f */
+  --text-secondary: 81 81 84;       /* #515154 */
+  /* ⚠️ Tailwind の gray-400 ではない。白地で 2.54:1 しか無く WCAG AA(4.5)を大きく割って
+     いたので 2026-09-02 に暗くした（実ブラウザ 375px で全画面を測って浅色 65 箇所・
+     深色 108 箇所が不合格だったうちの主因）。白・カード地で 4.63:1。
+     ⚠️ これ以上暗くしないこと — secondary(gray-500, 白地 4.83)を追い越すと
+     「補足」が「本文」より目立つ逆転になる。数値上、layout-bg(243 244 246)の上で
+     AA を満たすには secondary より暗くするしかなく**両立しない**ので、
+     主表面(白・カード地)で満たす方を採った。layout-bg 直置きは 4.21 で未達のまま。 */
+  --text-tertiary: 105 105 110;       /* #69696e（白地 5.5:1・#f3f4f6 上 4.9:1）*/
+  --text-heading: 29 29 31;        /* #1d1d1f */
+  --border-color: 229 229 234;     /* #e5e5ea */
+  --border-strong: 210 210 215;    /* #d2d2d7 */
+  --hover-bg: 245 245 247;         /* #f5f5f7 */
+  --input-bg: 255 255 255;         /* white */
+  --input-border: 210 210 215;     /* #d2d2d7 */
+  --table-header: 250 250 252;     /* #fafafc */
+  --table-stripe: 250 250 252;     /* #fafafc */
+  --badge-bg: 245 245 247;         /* #f5f5f7 */
+  --skeleton: 229 229 234;         /* #e5e5ea */
+  --shadow-color: 0 0 0;
+  --shadow-opacity: 0.1;
+  /* ─── 大秤メーター（深色の計器）の色 ───
+     2026-11-18 大王 問答卡「甲：第 2 稿原样」（D 稿 BmDxtGEK・対照 BfpGv8rs）＋「Excel の大秤も同じ一套に」。
+     数字そのものに状態の色: 緑＝安定して取れる／琥珀＝揺れ・予約・ゆれ／白＝入れた（札は緑）／青＝降りた直後の安定値／暗い 0＝空／灰＝未接続。
+     計器は明・暗どちらの画面でも深色（暗色の主題でも値を替えない）。Web は styles/entry-compact.css の右栏、Excel 加載項もこの名前で読む。
+     2026-11-19 大王「黑色的就这样吧…就是有点太黑了，能不能变灰点」→ 問答卡「固定换 A 炭灰（推荐）」「Excel 跟开单页一样（推荐）」
+     （対照 DGJ3QePDbuuBepoyvm7dVf）: 底を深い藍黒 #141e30→#0b1220 から炭灰（基色 #2b313b）へ。数字の 4 色・0・未接続の色は変えない。
+     小字（dim）は卡の地で 4.5 以上になるまで明るくした（#999ca1・最も暗い下端 #262b34 の上で 5.2）。
+     2026-11-22 大王「黑色的太难看了」「色盘也得让我可以换任意一种颜色」→ D 草稿 v4: Web の既定は白 #f5f6f8 に替わった。
+     ここ（:root）の値は今も炭灰のまま＝「暗い頁で既定の白を選んでいる」ときと「炭灰を選んだ」ときだけこの値で描く。
+     白・うすい青・ベージュ・残りの深い色・自選は utils/scaleMeterColor がメーターへ直に載せる（頁の明暗に関わらず同じ値）。 */
+  --scale-meter-bg-top: #383d47;
+  --scale-meter-bg-bottom: #262b34;
+  --scale-meter-line: #4d525a;
+  --scale-meter-line-strong: #62676e;
+  --scale-meter-window: #13161b;
+  --scale-meter-window-line: #0f1215;
+  --scale-meter-track: #40464f;
+  --scale-meter-text: #d5d6d8;
+  --scale-meter-dim: #999ca1;
+  --scale-meter-ready: #3fe08e;
+  --scale-meter-moving: #ffb224;
+  --scale-meter-taken: #f3f6fa;
+  --scale-meter-left: #5cb1ff;
+  --scale-meter-zero: #4c5a72;
+  --scale-meter-off: #5f6b7e;
+  /* 11-22（D 草稿 v4・大王裁定①〜④）: 明るい地・自選のために、白で書いてあった字・釦・窓の影・光り方も変数にした。
+     値は炭灰（深い地）のときの見た目そのまま。明るい地の値は utils/scaleMeterColor.deriveScaleMeterFace がメーターへ直に載せる。 */
+  --scale-meter-strong: #ffffff;
+  --scale-meter-btn-bg: #ffffff;
+  --scale-meter-btn-fg: #262b34;
+  --scale-meter-inset: inset 0 2px 12px rgba(0, 0, 0, .45);
+  --scale-meter-glow: 40%;
+  --scale-meter-led: 8px;
+  color-scheme: light;
+}
+
+.dark {
+  --layout-bg: 0 0 0;   /* Apple 深色の地 #000 */
+  --content-bg: 28 28 30;   /* #1c1c1e */
+  --card-bg: 28 28 30;   /* #1c1c1e */
+  --card-alt: 44 44 46;   /* #2c2c2e */
+  --text-primary: 245 245 247;   /* #f5f5f7 */
+  --text-secondary: 200 200 205;   /* #c8c8cd（hover/card-alt/badge 上でも ≥4.5） */
+  /* ⚠️ 明部側の同じ手当て（元は gray-500 で card-bg 上 3.04:1）。card-bg で 4.63:1。
+     これ以上明るくしないこと — secondary(gray-400, card-bg 上 5.78)を追い越す。
+     card-alt(55 65 81)直置きは 3.25 で未達（同上の理由で両立しない）。 */
+  --text-tertiary: 168 168 173;   /* #a8a8ad（hover-bg #3a3a3c 上 4.8） */
+  --text-heading: 245 245 247;   /* #f5f5f7 */
+  --border-color: 56 56 58;   /* #38383a */
+  --border-strong: 72 72 74;   /* #48484a */
+  --hover-bg: 58 58 60;   /* #3a3a3c */
+  --input-bg: 44 44 46;   /* #2c2c2e */
+  --input-border: 72 72 74;   /* #48484a */
+  --table-header: 28 28 30;   /* #1c1c1e */
+  --table-stripe: 20 20 22;   /* #141416 */
+  --badge-bg: 44 44 46;   /* #2c2c2e */
+  --skeleton: 44 44 46;   /* #2c2c2e */
+  --shadow-color: 0 0 0;
+  --shadow-opacity: 0.3;
+  color-scheme: dark;
+}

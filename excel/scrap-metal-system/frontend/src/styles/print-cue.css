@@ -1,0 +1,223 @@
+/*
+ * 客が明細を確認・署名した後の「印刷してください」（大王 2026-10-13 方案 B・RULINGS 92 ④）。
+ * 判断は utils/printCue.ts、ここは見え方だけ。草稿 DFk51t4yvLvvgR37MLN5jv。
+ *
+ * - 結算条ごと浅い青 #e8f2fd・上沿 3px #0071e3・光が左から一度だけ走る
+ * - 実行の上の 1 行は 16px（行は足さない）
+ * - 細線手は 2 回押して消え、輪が 2 つ広がる → 静かな青い輪だけ残る（押すまで）
+ * - 自動印刷の PC: 青くするが手は出さない
+ */
+
+.entry-form__settlement.entry-form__settlement[data-print-cue] {
+  position: relative;
+  /* 🔴 手と輪は結算条の下沿より外へ出る。親の .entry-form__surface は overflow-y:auto なので、出た分（16〜40px）だけ
+     開単の表全体が滾るようになっていた（D 目視 2026-10-14・r2-1）。縦だけ切り、横は見せる。守衛は printCueCss.guard.test.ts */
+  overflow-x: visible;
+  overflow-y: clip;
+  background: #e8f2fd;
+  border-color: #b7d3f6;
+  box-shadow: inset 0 3px 0 #0071e3;
+}
+
+/* 🔴 結算条の中から上へ開く浮層（備考の候補 RemarkDropdown・扣税の理由 SlipDeductionChip。印は data-settlement-popover）が
+   開いている間は切らない —— 「印刷待ち」は印刷前に備考を足す場面そのもので、候補が上で切れて選べなくなる（A 査読 2026-10-14）。
+   開いている間だけ手が下へはみ出し得るが、浮層が見えないより軽い。結算条へ上に開く浮層を足すときは同じ印を付ける */
+.entry-form__settlement.entry-form__settlement[data-print-cue]:has([data-settlement-popover]) {
+  overflow-y: visible;
+}
+
+.dark .entry-form__settlement.entry-form__settlement[data-print-cue] {
+  background: #13304f;
+  border-color: #1f5a96;
+  box-shadow: inset 0 3px 0 #2997ff;
+}
+
+/* 光は一度だけ（属性が付いた瞬間に走り、付いている間は繰り返さない） */
+.entry-form__settlement[data-print-cue]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 0%, rgb(255 255 255 / 0%) 35%, rgb(255 255 255 / 75%) 50%, rgb(255 255 255 / 0%) 65%, transparent 100%);
+  background-size: 250% 100%;
+  background-position: 120% 0;
+  opacity: 0;
+  animation: printCueSweep 1100ms cubic-bezier(0.4, 0, 0.2, 1) 1;
+}
+
+@keyframes printCueSweep {
+  0% { opacity: 1; background-position: 120% 0; }
+  85% { opacity: 1; background-position: -20% 0; }
+  100% { opacity: 0; background-position: -20% 0; }
+}
+
+/* 実行の上の 1 行。🔴 `.entry-form ` を前に付けて特異性を 0,3,0 にする —— この CSS は TabBar から先に読まれるので、
+   同じ 0,2,0 の `.entry-form--compact .entry-form__action-summary`（12px）と `.entry-form__actions .entry-form__action-summary`
+   （13px/18px）が後から勝ち、16px が 12px に化けていた（A・D 実測 2026-10-14）。守衛は printCueCss.guard.test.ts */
+.entry-form .entry-form__action-summary[data-print-cue] {
+  font-size: 16px;
+  /* 普段の 1 行と同じ 18px（22px だと合図が出た瞬間に結算条が 4px 伸び、表が縮んだ・D 目視） */
+  line-height: 18px;
+  font-weight: 700;
+}
+
+.entry-form .entry-form__action-summary[data-print-cue='waiting'],
+.entry-form .entry-form__action-summary[data-print-cue='preparing'] { color: #0058b9; }
+.entry-form .entry-form__action-summary[data-print-cue='revoked'],
+.entry-form .entry-form__action-summary[data-print-cue='resigning'] { color: #c2410c; }
+.entry-form .entry-form__action-summary[data-print-cue='printedConfirmed'] { color: #047857; }
+.entry-form .entry-form__action-summary[data-print-cue='preparing'] { font-size: 14px; }
+/* 販売で先に印刷した後の確認は「操作不要」なので静かに（草稿 13.5px・600・動かない） */
+.entry-form .entry-form__action-summary[data-print-cue='printedConfirmed'] { font-size: 14px; font-weight: 600; }
+
+.dark .entry-form .entry-form__action-summary[data-print-cue='waiting'],
+.dark .entry-form .entry-form__action-summary[data-print-cue='preparing'] { color: #8cc4ff; }
+.dark .entry-form .entry-form__action-summary[data-print-cue='revoked'],
+.dark .entry-form .entry-form__action-summary[data-print-cue='resigning'] { color: #fdba74; }
+.dark .entry-form .entry-form__action-summary[data-print-cue='printedConfirmed'] { color: #6ee7b7; }
+
+.entry-form__print-cue-text { overflow-wrap: anywhere; }
+
+.entry-form__print-cue-sound {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--entry-muted);
+}
+
+/* 印刷釦の静かな輪（押すまで残る） */
+.entry-form__execute[data-print-cue='waiting'] {
+  border-radius: 5px;
+  /* 草稿どおり白い隙間＋青い輪＋柔らかい光（3px の青縁だけだと浅い青の地で「縁が太った」にしか見えなかった・D 目視） */
+  box-shadow: 0 0 0 3px #fff, 0 0 0 6px rgb(0 113 227 / 55%), 0 8px 22px rgb(0 113 227 / 35%);
+}
+
+/* 手と輪の置き場: 実行釦の塊に重ねる。手は主釦の右寄り中央の点から（絵の位置合わせは counter-next-action.css） */
+.print-cue-hand {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.print-cue-hand__point {
+  position: absolute;
+  top: 50%;
+  left: 62%;
+  width: 0;
+  height: 0;
+}
+
+.print-cue-hand .counter-tap { display: block; left: 0; top: 0; }
+.print-cue-hand .counter-tap__hand,
+.print-cue-hand .counter-tap__ripple { animation-iteration-count: 2; animation-fill-mode: forwards; }
+.print-cue-hand[data-replay] .counter-tap__hand,
+.print-cue-hand[data-replay] .counter-tap__ripple { animation-iteration-count: 1; }
+
+/* ⚠️ forwards が要る: 手の絵の素の様式は「見えている」。回数を限ると終わった後に止まった手が釦に残る */
+
+/* 2 つの青い輪が釦の外へ広がる（手と同じ 2.8 秒・同じ回数） */
+.print-cue-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 7px;
+  border: 2px solid rgb(0 113 227 / 70%);
+  opacity: 0;
+  animation: printCueRing 2800ms cubic-bezier(0.22, 0.61, 0.36, 1) 2 forwards;
+}
+
+.print-cue-ring--late { animation-delay: 300ms; }
+.print-cue-hand[data-replay] .print-cue-ring { display: none; }
+
+@keyframes printCueRing {
+  0%, 38% { opacity: 0; transform: scale(1); }
+  42% { opacity: 0.9; transform: scale(1); }
+  85%, 100% { opacity: 0; transform: scale(1.18, 1.6); }
+}
+
+/* タブの小牌（一行のタブバーに収める・字は 12px） */
+.entry-tab__print-cue {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.entry-tab__print-cue[data-badge='waiting'] {
+  background: #0071e3;
+  color: #fff;
+  animation: printCueBounce 600ms ease-out 3;
+}
+
+/* 選択中の買取タブは地が #0071e3 一色なので、同じ青の札は白字しか残らない（D 目視）→ 白地に青字へ反転 */
+.entry-tab.chrome-tab-active .entry-tab__print-cue[data-badge='waiting'] {
+  background: #fff;
+  color: #0071e3;
+}
+
+/* 確認済は実心の緑（裁定「亮绿色」・草稿 #248a3d 白字）。淡い緑は浅いタブの地に埋もれた */
+.entry-tab__print-cue[data-badge='printedConfirmed'] {
+  background: #248a3d;
+  color: #fff;
+}
+
+/* 裏のタブで自動印刷できた（大王 11-08「那个标签上打勾」）／できなかった（「标签变红」） */
+.entry-tab__print-cue[data-badge='backgroundPrinted'] {
+  background: #248a3d;
+  color: #fff;
+}
+.entry-tab__print-cue[data-badge='backgroundFailed'] {
+  background: #d70015;
+  color: #fff;
+}
+/* 紙が出たか分からない／裏で確認の窓が開いた＝「要確認」は注意の黄（配色憲法「琥珀＝警告」）。赤の「印刷失敗」と色でも分ける。
+   販売タブの橙 #FF7900 とも明度で分かれる。黒字 #1d1d1f は 11:1 */
+.entry-tab__print-cue[data-badge='backgroundAttention'] {
+  background: #ffcc00;
+  color: #1d1d1f;
+}
+
+@keyframes printCueBounce {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entry-form__settlement[data-print-cue]::after,
+  .print-cue-ring,
+  .entry-tab__print-cue[data-badge='waiting'] { animation: none; }
+  /* 動かせないなら手は出さない（止まった手が釦を隠すだけになる）。静かな輪と青い地で足りる */
+  .print-cue-hand { display: none; }
+}
+
+/* 右栏（1813px 以上・utils/entryRail.ts）では合図を右栏の金額・釦の格に付ける（結算条は左の列に残るので青くしない）。
+   見え方は上の結算条と同じ。手と輪は右栏の下沿より外へ出得るので、縦だけ切る（理由は上と同じ） */
+.entry-form__rail[data-print-cue] .entry-form__checkout.entry-form__checkout {
+  overflow-x: visible;
+  overflow-y: clip;
+  background: #e8f2fd;
+  border-color: #b7d3f6;
+  box-shadow: inset 0 3px 0 #0071e3;
+}
+.dark .entry-form__rail[data-print-cue] .entry-form__checkout.entry-form__checkout {
+  background: #13304f;
+  border-color: #1f5a96;
+  box-shadow: inset 0 3px 0 #2997ff;
+}
+.entry-form__rail[data-print-cue] .entry-form__checkout::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 0%, rgb(255 255 255 / 0%) 35%, rgb(255 255 255 / 75%) 50%, rgb(255 255 255 / 0%) 65%, transparent 100%);
+  background-size: 250% 100%;
+  background-position: 120% 0;
+  opacity: 0;
+  animation: printCueSweep 1100ms cubic-bezier(0.4, 0, 0.2, 1) 1;
+}
