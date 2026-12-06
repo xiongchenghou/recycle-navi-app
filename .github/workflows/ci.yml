@@ -40,8 +40,12 @@ on:
 #
 # ⚠️ main への push だけは捨てない —— あれは「main が緑か」の記録そのもので、
 #    途中で消すと後から「あの版は通っていたのか」を答えられなくなる。
+# 🔴 main は提交号ごとに組を分ける（2026-12-07・方案 v2 の 1-3）。同じ組だと待ち行列は 1 本だけで、
+#    続けて合併すると待っていた回が後から来た回に「已取消」にされる（#17、#18 合併後に実測）。
+#    その版は自分の検査結果を持たないまま残る。提交号で分ければ main の各版が必ず 1 回ずつ走る。
+#    main 以外（PR・枝）は従来どおり枝ごとの組で、古い回を取り消す。
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # 🔴 Linux の job を走らせる機械は repo 変数 CI_LINUX_RUNNER 1 か所で切り替える（2026-12-05・大王「自前 runner・事務所の事務 PC」）。
