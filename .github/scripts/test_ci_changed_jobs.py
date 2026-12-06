@@ -2,7 +2,8 @@ import re
 import unittest
 from pathlib import Path
 
-from ci_changed_jobs import BACKEND_GUARDS_READING, DOC_GUARDS, DOCS_RUN_FULL_BACKEND, FIELD_READS_PC, JOBS, ROOT, outputs, select_jobs
+from ci_changed_jobs import (BACKEND_GUARDS_READING, DOC_GUARDS, DOCS_RUN_FULL_BACKEND, FIELD_READS_PC, JOBS, ROOT,
+                             full_run_requested, outputs, select_jobs)
 
 REPO = Path(__file__).resolve().parents[2]
 BACKEND_TESTS = REPO / ROOT / "backend" / "src" / "test" / "java"
@@ -233,6 +234,23 @@ class BackendGuardsTest(unittest.TestCase):
         self.assertGreater(len(readers), 5)  # 母数: the scan must find the known readers
         listed = {t for tests in DOC_GUARDS.values() for t in tests} | set(DOCS_RUN_FULL_BACKEND.values())
         self.assertEqual(readers, listed, "Update DOC_GUARDS in ci_changed_jobs.py")
+
+
+class FullRunTest(unittest.TestCase):
+    """每天定时全量（2026-12-07・方案 v2 的 1-8）：不看差分，全部都跑。"""
+
+    def test_nightly_call_dispatch_and_schedule_run_everything(self):
+        for env in ({"GITHUB_EVENT_NAME": "schedule", "CI_FULL_RUN": "true"},
+                    {"GITHUB_EVENT_NAME": "push", "CI_FULL_RUN": "true"},
+                    {"GITHUB_EVENT_NAME": "workflow_dispatch"},
+                    {"GITHUB_EVENT_NAME": "schedule"}):
+            self.assertTrue(full_run_requested(env), env)
+
+    def test_push_and_pr_still_select_by_diff(self):
+        for env in ({"GITHUB_EVENT_NAME": "push", "CI_FULL_RUN": ""},
+                    {"GITHUB_EVENT_NAME": "pull_request", "CI_FULL_RUN": ""},
+                    {"GITHUB_EVENT_NAME": "pull_request"}):
+            self.assertFalse(full_run_requested(env), env)
 
 
 if __name__ == "__main__":
