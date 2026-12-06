@@ -42,7 +42,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @SpringBootTest(properties={"app.auth.jwt-secret=current-document-choice-test-secret-only-20261002","app.auth.enabled=true",
     "app.counter.code-pepper=synthetic-choice-pepper-only","app.id-document.ocr.enabled=false","app.sync-health.vba-enabled=false","app.public-price.scheduler.enabled=false",
-    "app.product-feed.scheduler.enabled=false","app.excel-emergency.scheduler.enabled=false","app.id-document.scan-jobs.sweep.enabled=false"})
+    "app.product-feed.scheduler.enabled=false","app.excel-emergency.scheduler.enabled=false","app.id-document.scan-jobs.sweep.enabled=false",
+    // 0 時の自動終了が走るとテストの回が閉じ、受付の鍵が 401 になる（CI 2026-11-29 00:00:19 JST に実際に赤）
+    "app.counter.shift-midnight-cron=-","app.field.shift-midnight-cron=-"})
 class CounterDocumentCustomerChoiceIntegrationTest {
     @Container static final PostgreSQLContainer<?> PG=SharedPostgresContainer.migrated("postgres:15-alpine");
     @DynamicPropertySource static void db(DynamicPropertyRegistry r) {

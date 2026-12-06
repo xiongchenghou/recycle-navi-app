@@ -114,7 +114,7 @@ public class FieldShiftService {
         revocations.revoke(id,null,"SHIFT_CLOSED");
         jdbc.update("UPDATE counter_shifts SET closed_at=?,closed_by=? WHERE id=? AND closed_at IS NULL",LocalDateTime.now(JST),actor.name(),id);
     }
-    @Scheduled(cron="0 0 0 * * *",zone="Asia/Tokyo")
+    @Scheduled(cron="${app.field.shift-midnight-cron:0 0 0 * * *}",zone="Asia/Tokyo")
     @Transactional
     public void closeAtMidnight() {
         List<UUID> ids=jdbc.queryForList("SELECT id FROM counter_shifts WHERE purpose='FIELD' AND closed_at IS NULL ORDER BY id FOR UPDATE",UUID.class);

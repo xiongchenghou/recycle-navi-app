@@ -116,7 +116,8 @@ public class CounterShiftService {
         return n;
     }
 
-    @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Tokyo")
+    // 統合テストでは "-" で止める（0 時をまたいだ CI がテストの回を閉じて 401 になった）
+    @Scheduled(cron = "${app.counter.shift-midnight-cron:0 0 0 * * *}", zone = "Asia/Tokyo")
     public void closeAtMidnight() {
         closeAllOpen();
     }
