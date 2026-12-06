@@ -15,7 +15,7 @@ com.scrapmetalrecycling/
   util/       (27 utils)        # CsvUtil, ExpenseAccountNormalizer, FiscalYearUtil, FuriganaUtil, JwtUtil, JapaneseNameNormalizer, MetalsApiConverter, PaymentDueDateCalculator, PdfFontUtil, PinyinUtil, SlipTaxCalculator, CatalogSigner/CatalogWireBuilder等(官网発布系)
 ```
 
-> 現状: リポジトリは **V235 / 次の空きは V236**。本番は V225（2026-11-22 23:02 JST SSM 実測・failed0・後端 app-20261122-041143-060771a34.jar）。新しい移行は合流時に規則Aで番号を確定し、発布前に本番を再実測すること。
+> 現状: リポジトリは **V235 / 次の空きは V236**。本番は V235（2026-12-07 00:38 JST SSM 実測・failed0・後端 app-20261206-221806-eb71e27f8.jar・公開仓库 recycle-navi-app へ切替後の初便）。新しい移行は合流時に規則Aで番号を確定し、発布前に本番を再実測すること。
 > 本番に何版まで適用済みかは分支からは判定できない（実測が要る）。
 > F4(V11/V12)・F5(V13/V14/V15)・F6(V16) は本番稼働済み。本番の適用済みバージョンは
 > `flyway_schema_history` で確認すること（推測しない）。
