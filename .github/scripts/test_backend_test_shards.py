@@ -87,8 +87,33 @@ class CollectTest(unittest.TestCase):
                 f.write("ignored")
             ran, tests, seconds = b.read_reports(reports)
             self.assertEqual(ran, {"p.FooTest", "p.BarTest"})
-            self.assertEqual(tests, 9)
             self.assertEqual(seconds, {"p.FooTest": 2.0, "p.BarTest": 1200.0})
+
+
+class SummaryTest(unittest.TestCase):
+    LOG = "\n".join([
+        "[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.2 s - in p.FooTest",
+        "[INFO] Results:",
+        "[WARNING] Tests run: 2625, Failures: 0, Errors: 0, Skipped: 3",
+        "[INFO] BUILD SUCCESS",
+    ])
+
+    def test_takes_surefire_results_total_not_per_class_lines(self):
+        self.assertEqual(b.read_summary(self.LOG.splitlines()), 2625)
+
+    def test_missing_summary_is_an_error(self):
+        with self.assertRaises(SystemExit):
+            b.read_summary(["[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1 s - in p.FooTest"])
+
+    def test_collect_writes_summary_total(self):
+        with tempfile.TemporaryDirectory() as reports, tempfile.TemporaryDirectory() as out:
+            with open(os.path.join(reports, "TEST-p.FooTest.xml"), "w", encoding="utf-8") as f:
+                f.write('<testsuite name="p.FooTest" tests="1" time="1"/>')
+            log = os.path.join(out, "mvn.log")
+            with open(log, "w", encoding="utf-8") as f:
+                f.write(self.LOG)
+            b.main(["collect", "--reports", reports, "--mvn-log", log, "--out", out])
+            self.assertEqual(b.read_lines(os.path.join(out, "tests.txt")), ["2625"])
 
 
 class GateTest(unittest.TestCase):

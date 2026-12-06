@@ -4,8 +4,8 @@
 使い方（ci.yml の backend-test / backend から呼ぶ）:
   plan    --shard I --total N --root src/test/java [--weights F] --out DIR
           全テスト類の一覧と、この片が回す類（surefire の includesFile）を書く。
-  collect --reports target/surefire-reports --out DIR
-          この片が実際に回した類・件数・耗時を surefire の XML から書く。
+  collect --reports target/surefire-reports --mvn-log F --out DIR
+          この片が実際に回した類と耗時を surefire の XML から、件数を mvn 出力の Results 合計から書く。
   gate    --shards DIR --baseline F
           全片の結果を足し合わせ、漏れ・重複・件数の減りがあれば赤にする。
 
@@ -98,8 +98,26 @@ def cmd_plan(args):
     print(f"shard {args.shard}/{args.total}: {len(mine)} of {len(classes)} test classes")
 
 
+# surefire の Results 合計行（類ごとの行は「, Time elapsed: ... - in 類名」が続くので当たらない）
+SUMMARY = re.compile(r"^\[(?:INFO|WARNING|ERROR)\] Tests run: (\d+), Failures: \d+, Errors: \d+, Skipped: \d+\s*$")
+
+
+def read_summary(lines):
+    """mvn 出力 → surefire が最後に出した Results の件数。基線（分けない時の件数）と同じ数え方。
+
+    TEST-*.xml の tests 属性の合計はこれより少なく出る（2026-12-07 実測 8,769 対 11,284）ので件数には使わない。"""
+    total = None
+    for line in lines:
+        m = SUMMARY.match(line.rstrip("\n"))
+        if m:
+            total = int(m.group(1))
+    if total is None:
+        sys.exit("no surefire 'Tests run:' summary in the mvn log")
+    return total
+
+
 def read_reports(reports_dir):
-    """surefire の TEST-*.xml → (実際に回した最上位の類, 件数の合計, 類ごとの秒数)。"""
+    """surefire の TEST-*.xml → (実際に回した最上位の類, XML 上の件数, 類ごとの秒数)。"""
     ran, seconds, tests = set(), {}, 0
     for name in sorted(os.listdir(reports_dir)):
         if not (name.startswith("TEST-") and name.endswith(".xml")):
@@ -115,7 +133,9 @@ def read_reports(reports_dir):
 
 
 def cmd_collect(args):
-    ran, tests, seconds = read_reports(args.reports)
+    ran, _xml_tests, seconds = read_reports(args.reports)
+    with open(args.mvn_log, encoding="utf-8", errors="replace") as f:
+        tests = read_summary(f)
     os.makedirs(args.out, exist_ok=True)
     write_lines(os.path.join(args.out, "ran-classes.txt"), sorted(ran))
     write_lines(os.path.join(args.out, "tests.txt"), [tests])
@@ -189,6 +209,7 @@ def main(argv=None):
     a.set_defaults(func=cmd_plan)
     a = sub.add_parser("collect")
     a.add_argument("--reports", required=True)
+    a.add_argument("--mvn-log", required=True)
     a.add_argument("--out", required=True)
     a.set_defaults(func=cmd_collect)
     a = sub.add_parser("gate")

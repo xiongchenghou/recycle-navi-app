@@ -132,12 +132,16 @@ jobs:
       #    ⚠️ 旧い私有倉庫の標準 runner（2 核 8GB）でも、公開倉庫の公式 runner（4 核 16GB）でも
       #    4 にすると runner ごと応答を失った（PR #1175 初回・recycle-navi-app PR #4）。2 から上げない。
       # includesFile を渡すと surefire の既定 includes は使われず、この一覧の類だけが回る。
-      - run: mvn -B verify -DforkCount=2 -Dsurefire.includesFile="$RUNNER_TEMP/backend-shard/includes.txt"
-      # この片が<b>実際に</b>回した類と件数を門へ渡す（取りこぼし・二重実行・件数減の検知）。
+      # 件数は surefire の Results 合計で数える（基線と同じ数え方）ので mvn の出力を控える。
+      - run: |
+          set -o pipefail
+          mvn -B verify -DforkCount=2 -Dsurefire.includesFile="$RUNNER_TEMP/backend-shard/includes.txt" \
+            | tee "$RUNNER_TEMP/mvn.log"
+      # この片が実際に回した類と件数を門へ渡す（取りこぼし・二重実行・件数減の検知）。
       - name: Collect what this shard ran
         run: |
           python3 "$GITHUB_WORKSPACE/.github/scripts/backend_test_shards.py" collect \
-            --reports target/surefire-reports --out "$RUNNER_TEMP/backend-shard"
+            --reports target/surefire-reports --mvn-log "$RUNNER_TEMP/mvn.log" --out "$RUNNER_TEMP/backend-shard"
       - uses: actions/upload-artifact@v4
         with:
           name: backend-shard-${{ matrix.shard }}
