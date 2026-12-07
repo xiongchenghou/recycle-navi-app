@@ -30,6 +30,13 @@ on:
   pull_request:
   # A full run remains available before a release or after a CI change.
   workflow_dispatch:
+  # 每天定时全选全量（nightly-full.yml 调用本文件，2026-12-07・方案 v2 的 1-8）。
+  # full=true 时不看改了什么，全部 job 都跑；并发组也和 push/PR 那一轮分开（见下）。
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: false
 
 # 同じ枝へ続けて push したとき、古い実行を捨てる。
 #
@@ -44,8 +51,10 @@ on:
 #    続けて合併すると待っていた回が後から来た回に「已取消」にされる（#17、#18 合併後に実測）。
 #    その版は自分の検査結果を持たないまま残る。提交号で分ければ main の各版が必ず 1 回ずつ走る。
 #    main 以外（PR・枝）は従来どおり枝ごとの組で、古い回を取り消す。
+# 🔴 定时全量（inputs.full・nightly-full.yml から呼ばれる）は自分の組：main の push の回と同じ提交でも互いに待たない。
+#    呼ばれた側の github.workflow は呼んだ側の名前。呼んだ側の組名は別にしてある（同名だと互いに待って詰む）。
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  group: ${{ inputs.full && format('{0}-full-run', github.workflow) || format('{0}-{1}', github.workflow, github.ref == 'refs/heads/main' && github.sha || github.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # 🔴 Linux の job を走らせる機械は repo 変数 CI_LINUX_RUNNER 1 か所で切り替える（2026-12-05・大王「自前 runner・事務所の事務 PC」）。
@@ -76,6 +85,7 @@ jobs:
       - id: select
         env:
           CI_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          CI_FULL_RUN: ${{ inputs.full && 'true' || '' }}
         run: python3 .github/scripts/ci_changed_jobs.py
 
   # 🔴 後端は分片で並行に回す（2026-12-07・後端 30 分の解消・総司令「方案 B」）。
