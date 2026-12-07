@@ -83,7 +83,8 @@ class YardArrivalPostgresIntegrationTest {
     }
 
     private YardArrivalService service(int residentMinutes) {
-        return new YardArrivalService(jdbc, new YardPlateHistory(jdbc), hub, true, 90, 60, residentMinutes, "", 600, clock);
+        return new YardArrivalService(jdbc, new YardPlateHistory(jdbc), hub, true, 90, 60, residentMinutes, "", 600)
+                .useClock(clock);
     }
 
     // ---------- helpers ----------

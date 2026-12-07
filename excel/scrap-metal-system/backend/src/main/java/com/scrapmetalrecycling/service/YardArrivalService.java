@@ -8,7 +8,6 @@ import com.scrapmetalrecycling.util.YardLocations;
 import com.scrapmetalrecycling.util.YardScaleRules;
 import com.scrapmetalrecycling.util.YardScaleRules.ScaleNow;
 import com.scrapmetalrecycling.util.YardSerialVote;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -66,10 +65,8 @@ public class YardArrivalService {
     private final YardLocations locations;
     private final int scaleWindowSeconds;
     /** 「今」と「今日」の出どころ。本番は JST の実時計。テストは固定時刻を渡す（0 時をまたぐ CI で「今日」がずれないように） */
-    private final Clock clock;
+    private volatile Clock clock = Clock.system(JstBusinessDate.ZONE);
 
-    /** 構築子が 2 つあるので、Spring が使う方を明示する（無いと起動で落ちる） */
-    @Autowired
     public YardArrivalService(JdbcTemplate jdbc,
                               YardPlateHistory history,
                               YardArrivalHub hub,
@@ -80,15 +77,7 @@ public class YardArrivalService {
                               @Value("${app.yard.arrivals.resident-minutes:180}") int residentMinutes,
                               @Value("${app.yard.locations:}") String locations,
                               @Value("${app.yard.scale.window-seconds:600}") int scaleWindowSeconds) {
-        this(jdbc, history, hub, enabled, windowMinutes, offlineAfterSeconds, residentMinutes, locations,
-                scaleWindowSeconds, Clock.system(JstBusinessDate.ZONE));
-    }
-
-    public YardArrivalService(JdbcTemplate jdbc, YardPlateHistory history, YardArrivalHub hub, boolean enabled,
-                              int windowMinutes, int offlineAfterSeconds, int residentMinutes, String locations,
-                              int scaleWindowSeconds, Clock clock) {
         this.jdbc = jdbc;
-        this.clock = clock;
         this.history = history;
         this.hub = hub;
         this.enabled = enabled;
@@ -98,6 +87,15 @@ public class YardArrivalService {
         this.residentMinutes = residentMinutes <= 0 ? 0 : Math.max(this.windowMinutes, residentMinutes);
         this.locations = YardLocations.parse(locations);
         this.scaleWindowSeconds = Math.max(60, scaleWindowSeconds);
+    }
+
+    /**
+     * 試験専用：「今」を固定する。構築子は 1 つのまま（2 つにすると Spring が選べない・YardArrivalServiceWiringTest）。
+     * 本番のコードからは呼ばない。
+     */
+    public YardArrivalService useClock(Clock clock) {
+        this.clock = clock;
+        return this;
     }
 
     public Snapshot snapshot() {
