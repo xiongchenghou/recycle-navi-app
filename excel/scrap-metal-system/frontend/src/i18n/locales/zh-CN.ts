@@ -13700,7 +13700,7 @@ export const zhCN: Messages = {
   "counterTablet.faceScan.noted.sub": "工作人员会确认。\n请在原地稍等。",
   "counterTablet.faceScan.many.title": "比对完成",
   "counterTablet.faceScan.many.sub": "有几位登记的顾客长得相似。\n工作人员会确认。",
-  "counterTablet.faceScan.none.title": "欢迎首次光临",
+  "counterTablet.faceScan.none.title": "欢迎光临",
   "counterTablet.faceScan.none.sub": "感谢光临。\n工作人员马上为您办理。",
   "counterTablet.faceScan.retry.title": "没能拍好",
   "counterTablet.faceScan.retry.sub": "请在亮一点的地方，摘下口罩和帽子，\n可以再试一次。",

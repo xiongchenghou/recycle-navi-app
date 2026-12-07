@@ -13726,7 +13726,7 @@ export const jaJP = {
   "counterTablet.faceScan.noted.sub": "係員が確認します。\nこのままお待ちください。",
   "counterTablet.faceScan.many.title": "照合しました",
   "counterTablet.faceScan.many.sub": "似ているお客様が複数いらっしゃいます。\n係員が確認します。",
-  "counterTablet.faceScan.none.title": "はじめてのご来店ですね",
+  "counterTablet.faceScan.none.title": "ようこそ",
   "counterTablet.faceScan.none.sub": "ご来店ありがとうございます。\n係員がご案内します。",
   "counterTablet.faceScan.retry.title": "うまく撮れませんでした",
   "counterTablet.faceScan.retry.sub": "明るいところで、マスクや帽子を外して\nもう一度お試しいただけます。",
