@@ -5,7 +5,7 @@ from pathlib import Path
 import os
 
 from ci_changed_jobs import (BACKEND_GUARDS_READING, DOC_GUARDS, DOCS_RUN_FULL_BACKEND, FIELD_READS_PC, JOBS, ROOT,
-                             UI_TESTS_READ_BACKEND, outputs, select_jobs)
+                             UI_TESTS_READ_BACKEND, full_run_requested, outputs, select_jobs)
 
 REPO = Path(__file__).resolve().parents[2]
 BACKEND_TESTS = REPO / ROOT / "backend" / "src" / "test" / "java"
@@ -283,6 +283,23 @@ class UiTestsReadBackendTest(unittest.TestCase):
                          "Update UI_TESTS_READ_BACKEND in ci_changed_jobs.py")
         for path in found:
             self.assertTrue((REPO / path).is_file(), f"被读的文件不存在：{path}")
+
+
+class FullRunTest(unittest.TestCase):
+    """每天定时全量（2026-12-07・方案 v2 的 1-8）：不看差分，全部都跑。"""
+
+    def test_nightly_call_dispatch_and_schedule_run_everything(self):
+        for env in ({"GITHUB_EVENT_NAME": "schedule", "CI_FULL_RUN": "true"},
+                    {"GITHUB_EVENT_NAME": "push", "CI_FULL_RUN": "true"},
+                    {"GITHUB_EVENT_NAME": "workflow_dispatch"},
+                    {"GITHUB_EVENT_NAME": "schedule"}):
+            self.assertTrue(full_run_requested(env), env)
+
+    def test_push_and_pr_still_select_by_diff(self):
+        for env in ({"GITHUB_EVENT_NAME": "push", "CI_FULL_RUN": ""},
+                    {"GITHUB_EVENT_NAME": "pull_request", "CI_FULL_RUN": ""},
+                    {"GITHUB_EVENT_NAME": "pull_request"}):
+            self.assertFalse(full_run_requested(env), env)
 
 
 if __name__ == "__main__":

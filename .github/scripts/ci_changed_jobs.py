@@ -154,8 +154,13 @@ def changed_paths(base, head):
     return [os.fsdecode(path) for path in result.stdout.split(b"\0") if path]
 
 
+def full_run_requested(env):
+    """手动触发、或定时全量（nightly-full.yml 经 workflow_call 传 full=true）时不看差分，全部都跑。"""
+    return env.get("GITHUB_EVENT_NAME") in ("workflow_dispatch", "schedule") or env.get("CI_FULL_RUN") == "true"
+
+
 def main():
-    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+    if full_run_requested(os.environ):
         selected = set(JOBS)
     else:
         try:

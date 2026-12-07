@@ -4,6 +4,8 @@ name: Freshness (daily)
 # PR と main の必須検査には入れない＝日付で他人の PR が赤くならない。ここは必須検査ではない。
 # 🔴 この守衛は過去 4 回「赤のまま誰も見ない」で腐った。赤になったら固定タイトルの issue を開き
 #    （開いている同名 issue があれば評論を足すだけ）、緑に戻ったら自動で閉じる。外部の密鑰は使わない。
+# 方案 v3（2026-12-07）：赤は issue だけで知らせる。検査の 2 ステップは continue-on-error で、
+#    運行そのものは成功で終わる＝失敗メールを出さない。「赤」は上の固定タイトルの issue が開いているかで読む。
 on:
   schedule:
     - cron: '30 15 * * *'   # 15:30 UTC = 日本 00:30
@@ -34,10 +36,13 @@ jobs:
           cache: maven
       - name: Run freshness test with the clock
         id: test
+        continue-on-error: true
         working-directory: excel/scrap-metal-system/backend
         run: mvn -B test -Dtest=ProductionVersionFreshnessTest -Dfreshness.clock=true
       # 開関が効かず時計の検査が「飛ばされて緑」になるのを防ぐ（skipped が 1 件でもあれば赤）。
       - name: Clock check really ran (no skipped tests)
+        id: clock
+        continue-on-error: true
         working-directory: excel/scrap-metal-system/backend
         run: |
           set -e
@@ -46,7 +51,7 @@ jobs:
           grep -o 'tests="[0-9]*"[^>]*skipped="[0-9]*"' "$f" | head -1
           grep -q 'skipped="0"' "$f"
       - name: Open or update the issue (red)
-        if: failure()
+        if: ${{ steps.test.outcome != 'success' || steps.clock.outcome != 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -61,8 +66,9 @@ jobs:
           else
             gh issue create -R "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body "$body"
           fi
+          echo "::warning::新鲜度检查红了，已开/更新 issue「$ISSUE_TITLE」"
       - name: Close the issue (green again)
-        if: success()
+        if: ${{ steps.test.outcome == 'success' && steps.clock.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

@@ -28,6 +28,13 @@ vi.mock('../api/counter', async importOriginal => ({
   getCounterDetailsReceipt: receipt,
   listCounterSessionsByTab: vi.fn().mockResolvedValue([]),
 }));
+// 🔴 上で止めていない読み（秤・外場・写真・伝票本体など）は実の XHR で失敗し、その答えが実時間で届く。
+//    混んだ CI 機では数えている窓へ落ちて 1 回ぶれた（run 44724257080）→ 返事の来ない読みにして実時間から切り離す
+vi.mock('../api/client', async importOriginal => {
+  const actual = await importOriginal<typeof import('../api/client')>();
+  const never = () => new Promise(() => {});
+  return { ...actual, default: { ...actual.default, get: never, post: never, put: never, patch: never, delete: never, request: never } };
+});
 import SlipForm from './SlipForm';
 
 /**

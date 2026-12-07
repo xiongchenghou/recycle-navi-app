@@ -373,6 +373,9 @@ describe('更新後: 同じ席に「更新済み」・押すと今回入った�
     expect(screen.queryByTestId('app-new-build-notice')).toBeNull();
     expect(rt.write).not.toHaveBeenCalled();   // 開くまでは覚えない（押さずに閉じた画面は次も出す）
 
+    // 札が DOM に出た直後は、mode の変化で pop を閉じる被動 effect（[pathname, mode, incoming]）がまだ走っていない。
+    // その隙に押すと、押した描画の頭でその effect が走って開いた pop を閉じる（CI で 3 回）。effect を流し切ってから押す
+    await settle();
     fireEvent.click(badge);
     const pop = screen.getByTestId('nav-new-build-pop');
     expect(pop.getAttribute('data-pop-kind')).toBe('updated');
