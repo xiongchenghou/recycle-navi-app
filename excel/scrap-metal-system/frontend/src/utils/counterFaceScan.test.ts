@@ -6,6 +6,9 @@ import {
   faceScanStep, faceScanStreak, faceScanTarget, type FaceScanScreen,
   faceCameraEdge, faceScanBeginDetail, faceScanEncode, faceScanLayout, faceScanVisible,
 } from './counterFaceScan';
+import { jaJP } from '../i18n/locales/ja-JP';
+import { enUS } from '../i18n/locales/en-US';
+import { zhCN } from '../i18n/locales/zh-CN';
 
 const ALL: CounterFaceLookupStage[] = ['WAITING', 'ALIGNING', 'MATCHING', 'FOUND', 'NOT_FOUND', 'ERROR', 'NO_SHOT', 'DECLINED', 'STOPPED', 'CAMERA_FAILED'];
 const SCREENS: FaceScanScreen[] = ['intro', 'scan', 'lock', 'match', 'done', 'retry', 'declined', 'camera', 'failed'];
@@ -61,7 +64,7 @@ describe('顔で探す・iPad にどの頁を出すか', () => {
     expect(faceScanStep('intro', 60_000, 'NO_SHOT').screen).toBeNull();
   });
 
-  it('🔴 見つかった（結果を知らない後端）・探索が消えた、どちらも同じ頁を同じ間で出す。見つからないは同じ間で「はじめて」（大王 2026-12-04）', () => {
+  it('🔴 見つかった（結果を知らない後端）・探索が消えた、どちらも同じ頁を同じ間で出す。見つからないは同じ間で none（大王 2026-12-04）', () => {
     const found = play('scan', 'FOUND');
     const notFound = play('scan', 'NOT_FOUND');
     const gone = play('lock', null); // PC が「見つからない」をすぐ閉じた
@@ -324,5 +327,13 @@ describe('「おかえりなさいませ」の頁に出す形', () => {
   });
   it('🔴 来店回数は頁に出す形に入れない（後端が送ってきても捨てる・大王 2026-12-04）', () => {
     expect(Object.keys(faceGreetingView({ name: '山田', visits: 23 } as never))).toEqual(['name', 'lastVisit', 'plateTail']);
+  });
+});
+
+describe('見つからない時の見出し', () => {
+  it('🔴 顔を登録していない常連も来るので「はじめて」と言わない（大王 2026-12-07）', () => {
+    const titles = [jaJP, enUS, zhCN].map(m => m['counterTablet.faceScan.none.title']);
+    expect(titles).toEqual(['ようこそ', 'Welcome', '欢迎光临']);
+    for (const t of titles) expect(t).not.toMatch(/はじめて|初めて|first|首次|初次/i);
   });
 });

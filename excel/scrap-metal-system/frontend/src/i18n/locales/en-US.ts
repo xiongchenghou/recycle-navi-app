@@ -13696,7 +13696,7 @@ export const enUS: Messages = {
   "counterTablet.faceScan.noted.sub": "Our staff will check.\nPlease wait here.",
   "counterTablet.faceScan.many.title": "Checked",
   "counterTablet.faceScan.many.sub": "Several registered customers look similar.\nOur staff will check.",
-  "counterTablet.faceScan.none.title": "Welcome — your first visit?",
+  "counterTablet.faceScan.none.title": "Welcome",
   "counterTablet.faceScan.none.sub": "Thank you for coming.\nOur staff will assist you.",
   "counterTablet.faceScan.retry.title": "We couldn't get a clear photo",
   "counterTablet.faceScan.retry.sub": "In a brighter spot, with mask and hat off,\nyou can try once more.",
