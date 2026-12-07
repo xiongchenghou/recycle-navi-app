@@ -31,7 +31,7 @@ on:
   # A full run remains available before a release or after a CI change.
   workflow_dispatch:
   # 每天定时全选全量（nightly-full.yml 调用本文件，2026-12-07・方案 v2 的 1-8）。
-  # full=true 时不看改了什么，全部 job 都跑；并发组也和 push/PR 那一轮分开（见下）。
+  # full=true 时不看改了什么，job 全选（Windows 2 个仍只在手动触发时跑）；并发组也和 push/PR 那一轮分开（见下）。
   workflow_call:
     inputs:
       full:
@@ -57,16 +57,13 @@ concurrency:
   group: ${{ inputs.full && format('{0}-full-run', github.workflow) || format('{0}-{1}', github.workflow, github.ref == 'refs/heads/main' && github.sha || github.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-# 🔴 Linux の job を走らせる機械は repo 変数 CI_LINUX_RUNNER 1 か所で切り替える（2026-12-05・大王「自前 runner・事務所の事務 PC」）。
-#    未設定 = GitHub の ubuntu-latest（従来どおり・分単位で課金）。
-#    自前の runner が動いたら Settings → Secrets and variables → Actions → Variables に
-#    CI_LINUX_RUNNER = ["self-hosted","linux","office"]（JSON）を置く。PC が止まったら変数を消せば即座に戻る。
-#    10 月の課金は Linux だけで約 14 万分（PR の push ごとの全量再実行が 8 割）。手順は docs/CI-self-hosted-runner.md。
-#    Windows の 2 job は件数が少ない（月 3 千分台）ので GitHub のまま。
+# 🔴 検査は全部 GitHub の公開倉庫の無料機（ubuntu-latest / windows-latest）で走らせる（2026-12-07・大王の底線
+#    「大王のどの PC でも検査を走らせない」）。自前 runner へ切り替える repo 変数（CI_LINUX_RUNNER・CI_WINDOWS_RUNNER）は撤去した。
 jobs:
   changes:
     name: Select required checks
-    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       backend: ${{ steps.select.outputs.backend }}
       backend_tests: ${{ steps.select.outputs.backend_tests }}
@@ -102,7 +99,7 @@ jobs:
     name: Backend test (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     needs: changes
     if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests == ''
-    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     # 1 片は約 10 分の見込み。固まった runner を 57 分待たない（PR #4 の失聯）。
     timeout-minutes: 25
     strategy:
@@ -168,7 +165,8 @@ jobs:
     needs: [changes, backend-test]
     # always(): 片が失敗・取消されても必ずここまで来て赤を出す（飛ばされて「必須検査が無い」にしない）。
     if: ${{ always() }}
-    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: excel/scrap-metal-system/backend
@@ -250,7 +248,7 @@ jobs:
     name: Frontend lint + typecheck + build
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
@@ -284,7 +282,7 @@ jobs:
     name: Frontend test (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       # 1 つの分片が落ちても他は最後まで回す（どの分片で何件落ちたかを 1 回で全部見せる）
@@ -350,7 +348,8 @@ jobs:
     name: Frontend (lint + typecheck + test + build)
     needs: [changes, frontend-checks, frontend-test]
     if: ${{ !cancelled() }}
-    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check selection result
         env:
@@ -402,7 +401,8 @@ jobs:
     name: Kaisha Web (lint + typecheck + test + build)
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: excel/scrap-metal-system/kaisha-web
@@ -441,7 +441,8 @@ jobs:
     name: Scanner Agent (lint + typecheck + test + build)
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: excel/scrap-metal-system/scanner-agent
@@ -483,7 +484,8 @@ jobs:
     name: Field Frontend (test + build + subpath)
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: excel/scrap-metal-system/field-frontend
@@ -529,7 +531,8 @@ jobs:
     name: Scale Agent (Python unittest)
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: excel/scrap-metal-system/scale-agent
@@ -559,7 +562,8 @@ jobs:
     name: Camera Agent (Python unittest)
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: excel/scrap-metal-system/camera-agent
@@ -587,7 +591,8 @@ jobs:
     name: Store Agent (lint + typecheck + test)
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: excel/scrap-metal-system/store-agent
@@ -625,9 +630,8 @@ jobs:
     needs: changes
     # 🔴 Windows の 2 job は手動実行（workflow_dispatch）のときだけ走る（2026-12-06・大王「平时不跑，发布前手动跑」）。
     #    GitHub の Windows 機は分単位で課金され、予算 $0 では起動すらしない。PR・main への push では走らせない。
-    #    走らせる機械は repo 変数 CI_WINDOWS_RUNNER（JSON・未設定なら windows-latest）。
     if: github.event_name == 'workflow_dispatch' && (needs.changes.outputs.store_agent == 'true' || needs.changes.outputs.scanner_agent == 'true')
-    runs-on: ${{ fromJSON(vars.CI_WINDOWS_RUNNER || '"windows-latest"') }}
+    runs-on: windows-latest
     timeout-minutes: 20
     defaults:
       run:
@@ -683,9 +687,8 @@ jobs:
     needs: changes
     # 🔴 Windows の 2 job は手動実行（workflow_dispatch）のときだけ走る（2026-12-06・大王「平时不跑，发布前手动跑」）。
     #    GitHub の Windows 機は分単位で課金され、予算 $0 では起動すらしない。PR・main への push では走らせない。
-    #    走らせる機械は repo 変数 CI_WINDOWS_RUNNER（JSON・未設定なら windows-latest）。
     if: github.event_name == 'workflow_dispatch' && needs.changes.outputs.scanner_agent == 'true'
-    runs-on: ${{ fromJSON(vars.CI_WINDOWS_RUNNER || '"windows-latest"') }}
+    runs-on: windows-latest
     timeout-minutes: 10
     defaults:
       run:
