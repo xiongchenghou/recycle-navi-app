@@ -1,0 +1,26 @@
+name: Public repo shape guard
+# PR 差分里有实例号形状、带账号的 ARN、不公开路径、交接/草稿类文档时标红（2026-12-07・方案 v2 的 4-3）。
+# 规则在 .github/scripts/pr_shape_guard.py。客户名比对不在这里（名单不进公开仓库），只在本机钩子。
+# 不是必检；红了请 A 审和 1.0 合并前看一眼。只读，不用密钥。
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shape-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shape:
+    name: Public repo shape guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - run: python3 -m unittest discover -s .github/scripts -p 'test_pr_shape_guard.py'
+      - run: python3 .github/scripts/pr_shape_guard.py "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
