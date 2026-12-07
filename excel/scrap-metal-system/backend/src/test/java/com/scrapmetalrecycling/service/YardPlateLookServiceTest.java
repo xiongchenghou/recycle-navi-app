@@ -926,6 +926,24 @@ class YardPlateLookServiceTest {
     }
 
     @Test
+    void 読めた枠の位置を通道ごとにログへ出す_字は出さない(CapturedOutput out) {
+        UUID id = begin(s);
+        answers.add(new RawPlate("clear", "湘南", "330", "す", "12-34", null, 0.4, 0.4, 0.6, 0.6, "truck"));
+        s.frame(id, 6, JPEG);
+        assertThat(out.getAll()).contains("channel=6 spot=0.40,0.40,0.60,0.60 rank=5 path=whole");
+        answers.add(full("12-34"));
+        s.frame(id, 6, JPEG);
+        assertThat(out.getAll()).as("2 枚目は覚えた枠から読む").contains("channel=6 spot=0.40,0.40,0.60,0.60 rank=5 path=focus");
+        assertThat(out.getAll()).doesNotContain("湘南").doesNotContain("12-34").doesNotContain("1234");
+    }
+
+    @Test
+    void 枠が無ければ位置は出さない() {
+        assertThat(YardPlateLookService.spotOf(null)).isNull();
+        assertThat(YardPlateLookService.spotOf(new YardPlateLookService.Cam())).isNull();
+    }
+
+    @Test
     void 読み直しも日の上限に数える() {
         YardPlateLookService capped = service(true, 2);
         agentOnline();
