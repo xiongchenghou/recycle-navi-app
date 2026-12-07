@@ -82,7 +82,7 @@ suite 层的 `tests="…"` 属性因大量 `@Nested` 而少计,不可用。
 ### 統合テストは `@Testcontainers(disabledWithoutDocker = true)` を必ず付ける
 
 付け忘れると、Docker が無い機器で**そのクラスだけがスキップされずに Error を投げ、
-`mvn clean package` を落とす** ——`deploy-backend.sh` が**誰の便でも構築段階で止まる**。
+`mvn clean package` を落とす** ——当時は `deploy-backend.sh` が**誰の便でも構築段階で止まった**（2026-12-08 以降、配布の打包はテストを走らせない＝方案 v3 2-2。今は Docker の無い機器での `mvn test`／CI が落ちる）。
 2026-09-04 に `CashCloseConcurrencyPostgresIntegrationTest`（兄弟 11 本は全部付いていた）で
 実際に踏んだ。朝は Docker が起動していて通っていたので、機器の状態次第で現れる。
 
