@@ -336,6 +336,47 @@ else
   echo "⚠️ GitHub の issue が読めない（gh 未ログイン／障害）。每日全量の赤を確かめずに進む" >&2
 fi
 
+# ⓪'' 出す提交そのものが GitHub で全部通っているか（A2 12-08 指摘）。
+#    今は「main へは 1.0 の合流門を通った提交しか入らない」＋「HEAD＝origin/main 先端」で保証しているが、
+#    合流の作法（integrate.sh が原提交号のまま main へ早送りする）に寄りかからず、ここで直接読む。
+#    見るのは main の保護が要求する必検の名前全部（今は 6 項・1.0-merge-gate 含む）。
+#    各名前に成功が 1 件以上あり、完了済みの失敗が 0 件なら通る（main への push で同名がもう一周走行中でも数えない）。
+#    GitHub が読めないときは警告だけ（上の每日全量と同じ理由）。
+#    1.0 が判断して出すときだけ: DEPLOY_ALLOW_UNCHECKED_HEAD='理由'
+check_head_on_github() {
+  local repo=xiongchenghou/recycle-navi-app sha req runs st name ok=1 succ bad
+  sha=$(git rev-parse HEAD)
+  req=$(gh api "repos/$repo/branches/main/protection/required_status_checks" --jq '.checks[].context' 2>/dev/null) || return 2
+  [ -n "$req" ] || return 2
+  runs=$(gh api --paginate "repos/$repo/commits/$sha/check-runs?per_page=100" --jq '.check_runs[] | [.name, .status, (.conclusion // "")] | @tsv' 2>/dev/null) || return 2
+  st=$(gh api "repos/$repo/commits/$sha/status" --jq '.statuses[] | [.context, .state] | @tsv' 2>/dev/null) || return 2
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    succ=$( { printf '%s\n' "$runs" | awk -F'\t' -v n="$name" '$1==n && $2=="completed" && $3=="success"'; \
+              printf '%s\n' "$st"   | awk -F'\t' -v n="$name" '$1==n && $2=="success"' | head -1; } | grep -c . || true)
+    bad=$(printf '%s\n' "$runs" | awk -F'\t' -v n="$name" '$1==n && $2=="completed" && $3!="success" && $3!="skipped" && $3!="neutral"' | grep -c . || true)
+    if [ "${succ:-0}" -ge 1 ] && [ "${bad:-0}" -eq 0 ]; then
+      echo "   ✅ $name"
+    else
+      echo "   ❌ $name（成功 ${succ:-0}・失敗 ${bad:-0}）" >&2; ok=0
+    fi
+  done <<<"$req"
+  [ $ok = 1 ]
+}
+echo "== GitHub で HEAD $(git rev-parse --short HEAD) の必検を確認 =="
+set +e; check_head_on_github; head_rc=$?; set -e
+if [ $head_rc = 2 ]; then
+  echo "⚠️ GitHub から必検の結果が読めない（gh 未ログイン／障害）。確かめずに進む" >&2
+elif [ $head_rc != 0 ]; then
+  if [ -n "${DEPLOY_ALLOW_UNCHECKED_HEAD:-}" ]; then
+    echo "⚠️ 必検が揃っていない HEAD を出す（理由: ${DEPLOY_ALLOW_UNCHECKED_HEAD}）— 発布記録に残すこと"
+  else
+    echo "❌ この HEAD は GitHub の必検が全部通っていない。出さない。" >&2
+    echo "   1.0 が判断して出すなら DEPLOY_ALLOW_UNCHECKED_HEAD='理由' を付けて再実行" >&2
+    exit 1
+  fi
+fi
+
 JAR_NAME="app-${STAMP}-${HASH}.jar"
 S3_KEY="${DEPLOY_PREFIX}/${JAR_NAME}"
 
