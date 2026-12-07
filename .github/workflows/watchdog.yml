@@ -1,0 +1,154 @@
+name: Watchdog (hourly)
+# 每小时一次的「事后报警」（2026-12-07・GitHub 流水线方案 v2 的 1-4b 补充和 4-3）。
+# 服务器端拦不住推送，这里只能事后发现；发现了就开固定标题的 issue（已开着就不重复开、不刷评论）。
+# 不用任何外部密钥，只用本次运行的 GITHUB_TOKEN。不是必检，不挡任何 PR。
+#
+# 1) 定时检查有没有按时成功：
+#    - freshness.yml（生产版本记录过期检查）：main 上最近一次成功超过 36 小时 → 红（开它自己的那个 issue，
+#      freshness 下次转绿时会自动关）。
+#    - nightly-full.yml（每天全量）：超过 36 小时没有成功 → 只提示（开提示 issue，转好后自动关）。
+#    - 工作流文件还不在 main 上 = 还没启用，只在摘要里写一行，不报警。
+#    最近一次成功的时间写在本次运行的摘要里；督办也可以直接查：
+#      gh run list -R xiongchenghou/recycle-navi-app -w freshness.yml -b main -s success -L 1
+# 2) 分支和标签的根提交：每个远端分支、标签、PR 头（refs/pull/*/head）的根提交必须等于 main 的根提交。
+#    不等于 = 有人把旧完整历史（含客户资料、旧密钥）推上来了 → 开 issue。
+#    ⚠️ 推上来又马上删掉的分支查不到（GitHub 仍可按提交号访问），所以本机钩子仍是第一道。
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+concurrency:
+  group: watchdog-hourly
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  stale-runs:
+    name: Scheduled checks ran on time
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      LIMIT_HOURS: '36'
+      FRESHNESS_TITLE: '【定时检查】生产版本记录过期（ProductionVersionFreshnessTest）'
+      NIGHTLY_TITLE: '【定时检查】每日全量检查 36 小时没有成功结果'
+    steps:
+      - name: Last success of each scheduled workflow
+        run: |
+          set -euo pipefail
+          open_issue() {  # $1 标题  $2 正文；同名 issue 开着就什么都不做
+            local n
+            n=$(gh issue list --state open --search "\"$1\" in:title" --json number,title \
+                  --jq "map(select(.title == \"$1\")) | .[0].number // empty")
+            if [ -z "$n" ]; then gh issue create --title "$1" --body "$2"; fi
+          }
+          close_issue() {  # $1 标题  $2 评论
+            for n in $(gh issue list --state open --search "\"$1\" in:title" --json number,title \
+                         --jq "map(select(.title == \"$1\")) | .[].number"); do
+              gh issue close "$n" --comment "$2"
+            done
+          }
+          echo "| 定时检查 | main 上最近一次成功 | 距今（小时） | 判定 |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          check() {  # $1 工作流文件  $2 issue 标题  $3 red|hint
+            local wf=$1 title=$2 kind=$3 last age age_s verdict
+            if ! gh api "repos/$GH_REPO/contents/.github/workflows/$wf?ref=main" --silent 2>/dev/null; then
+              echo "| $wf | — | — | 还没启用（main 上没有这个文件） |" >> "$GITHUB_STEP_SUMMARY"
+              return 0
+            fi
+            last=$(gh run list -w "$wf" -b main -s success -L 1 --json createdAt --jq '.[0].createdAt // empty')
+            if [ -n "$last" ]; then
+              age_s=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+            else
+              last="从没成功过"; age_s=999999999
+            fi
+            age=$(awk "BEGIN{printf \"%.1f\", $age_s/3600}")
+            if [ "$age_s" -le $(( LIMIT_HOURS * 3600 )) ]; then
+              verdict="正常"
+              # freshness 的 issue 只由 freshness 自己转绿时关（它红着的时候这里不能替它关）
+              if [ "$kind" = hint ]; then close_issue "$title" "最近一次成功：$last（$RUN_URL），自动关闭。"; fi
+            elif [ "$kind" = red ]; then
+              verdict="🔴 超过 ${LIMIT_HOURS} 小时没有成功"
+              echo "::error::$wf：main 上最近一次成功 $last，超过 ${LIMIT_HOURS} 小时"
+              open_issue "$title" "定时检查 $wf 在 main 上超过 ${LIMIT_HOURS} 小时没有成功运行（最近一次成功：$last）。
+          发现于：$RUN_URL
+          可能是定时任务没起跑、被停用，或一直在红。请到 Actions 里看 $wf 的最近运行；需要时手动跑一次（Run workflow）。
+          $wf 下次成功时本 issue 会自动关闭。"
+            else
+              verdict="⚠️ 提示：超过 ${LIMIT_HOURS} 小时没有成功"
+              echo "::warning::$wf：main 上最近一次成功 $last，超过 ${LIMIT_HOURS} 小时"
+              open_issue "$title" "定时检查 $wf 在 main 上超过 ${LIMIT_HOURS} 小时没有成功结果（最近一次成功：$last）。只是提示：发前检查会读它最近一次的结果。
+          发现于：$RUN_URL
+          恢复成功后本 issue 会自动关闭。"
+            fi
+            echo "| $wf | $last | $age | $verdict |" >> "$GITHUB_STEP_SUMMARY"
+          }
+          check freshness.yml "$FRESHNESS_TITLE" red
+          check nightly-full.yml "$NIGHTLY_TITLE" hint
+          cat "$GITHUB_STEP_SUMMARY"
+
+  foreign-roots:
+    name: Every ref grows from main's root
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ISSUE_TITLE: '【事后报警】有分支或标签不是从 main 的历史长出来的'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Fetch every branch, tag and PR head
+        run: |
+          set -euo pipefail
+          git fetch -q --filter=blob:none origin \
+            '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*' '+refs/pull/*/head:refs/pull/*/head'
+      - name: Compare root commits
+        run: |
+          set -euo pipefail
+          main_roots=$(git rev-list --max-parents=0 refs/remotes/origin/main | sort)
+          test -n "$main_roots"
+          total=0; bad=""
+          for ref in $(git for-each-ref --format='%(refname)' refs/remotes/origin refs/tags refs/pull); do
+            [ "$ref" = refs/remotes/origin/HEAD ] && continue
+            total=$((total+1))
+            roots=$(git rev-list --max-parents=0 "$ref^{commit}" | sort)
+            if [ "$roots" != "$main_roots" ]; then
+              bad="$bad
+          - ${ref#refs/remotes/}（根：$(echo $roots | cut -c1-9)）"
+            fi
+          done
+          echo "查了 $total 个引用（分支、标签、PR 头），main 的根：${main_roots:0:9}" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -z "$bad" ]; then
+            echo "全部从 main 的根长出来。" | tee -a "$GITHUB_STEP_SUMMARY"
+            for n in $(gh issue list --state open --search "\"$ISSUE_TITLE\" in:title" --json number,title \
+                         --jq "map(select(.title == env.ISSUE_TITLE)) | .[].number"); do
+              gh issue close "$n" --comment "已查不到异根引用：$RUN_URL（共 $total 个），自动关闭。"
+            done
+            exit 0
+          fi
+          echo "::error::有引用的根提交不等于 main 的根"
+          printf '异根引用：%s\n' "$bad" | tee -a "$GITHUB_STEP_SUMMARY"
+          n=$(gh issue list --state open --search "\"$ISSUE_TITLE\" in:title" --json number,title \
+                --jq "map(select(.title == env.ISSUE_TITLE)) | .[0].number // empty")
+          if [ -z "$n" ]; then
+            gh issue create --title "$ISSUE_TITLE" --body "发现于：$RUN_URL
+          下面这些引用的根提交不等于 main 的根（${main_roots:0:9}），很可能是旧的完整历史被推上来了：
+          $bad
+
+          处置（按顺序，立刻做）：
+          1. 删掉这些分支或标签（PR 头删不掉的，关掉 PR 后联系 GitHub 支持删除）。
+          2. 联系 GitHub 支持清除缓存的提交（删分支后仍可按提交号访问）。
+          3. 旧历史里的密钥一律按已泄露处理，立即作废。
+          4. 查是谁、从哪个本机目录推的；该目录的推送口设成无效。"
+          fi
+          exit 1
