@@ -96,7 +96,7 @@ public class YardPlateLookService {
     public record Look(UUID id, State state, LocalDateTime takenAt, String plateNo, String region, String classNo, String kana,
                        String other, boolean single, boolean fromHistory, boolean differs, List<CameraView> cameras) {}
 
-    private static final class Cam {
+    static final class Cam {
         int frames;
         boolean ended;
         boolean failed;
@@ -401,6 +401,16 @@ public class YardPlateLookService {
         }
     }
 
+    /**
+     * 通道の全景に対するナンバーの枠（左,上,右,下の割合・小数 2 桁）。枠が無ければ null。
+     * ログに出すのは位置だけで、車牌の字は出さない（通道ごとに枠が集まるかを測る・大王 12-08 問答卡①）。
+     */
+    static String spotOf(Cam c) {
+        double[] f = c == null ? null : c.focus;
+        if (f == null || f.length != 4) return null;
+        return String.format(java.util.Locale.ROOT, "%.2f,%.2f,%.2f,%.2f", f[0], f[1], f[2], f[3]);
+    }
+
     private static byte[] focusOf(byte[] jpeg, double[] box) {
         return box == null ? null : YardPlateCrop.focus(jpeg, box[0], box[1], box[2], box[3]).orElse(null);
     }
@@ -430,11 +440,14 @@ public class YardPlateLookService {
             focus = c == null ? null : c.focus;
         }
         Attempt best = null;
+        String path = "whole";   // どの道で読めたか（ログだけ。車牌の位置を通道ごとに集める・大王 12-08 問答卡①）
         boolean spent = false;   // この写りでもう 1 回読んだ（3 回目は読まない）
         byte[] focused = focusOf(jpeg, focus);
         if (focused != null) {
+            path = "focus";
             best = attempt(s, channel, focused);
             if (best == null || !best.seen()) {
+                path = "whole";
                 synchronized (this) {
                     Cam c = s.cams.get(channel);
                     if (c != null) c.focus = null;   // 車が動いた・枠がずれた
@@ -448,7 +461,10 @@ public class YardPlateLookService {
         }
         if (focused == null && (best == null || (best.image() == jpeg && !best.seen()))) {
             Attempt tiled = tiles(s, channel, jpeg);
-            if (tiled != null) best = tiled;
+            if (tiled != null) {
+                best = tiled;
+                path = "tile";
+            }
         }
         if (focused == null && best != null && best.image() == jpeg) {
             double[] box = best.box();
@@ -461,7 +477,10 @@ public class YardPlateLookService {
                 byte[] cut = best.four() ? null : focusOf(jpeg, box);
                 if (cut != null && !spent && takeExtra(s)) {
                     Attempt closer = attempt(s, channel, cut);
-                    if (closer != null && closer.seen() && closer.rank() >= best.rank()) best = closer;
+                    if (closer != null && closer.seen() && closer.rank() >= best.rank()) {
+                        best = closer;
+                        path = "whole+closer";
+                    }
                 }
             }
         }
@@ -483,6 +502,11 @@ public class YardPlateLookService {
                 if (c != null && crop != null && rank > c.rank) {
                     show(c, crop, rank);
                 }
+            }
+            String spot = s.finished == null && best != null && best.seen() ? spotOf(s.cams.get(channel)) : null;
+            if (spot != null) {
+                log.info("yard plate look id={} channel={} spot={} rank={} path={}", s.id, channel, spot,
+                        best.rank(), path);
             }
             settle(s, clock.instant());
         }
