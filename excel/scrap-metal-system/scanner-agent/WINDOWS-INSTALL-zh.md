@@ -69,19 +69,19 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object {
 
 ## 3. 准备新版文件；保留旧版
 
-由统一发布负责人提供 **PR #433 经审查批准的完整提交号**。不要把 main、分支名或“最新下载”当成批准版本。以下仓库为私有仓库，用您正常的 GitHub 登录方式读取；不要把访问令牌写在命令里。
+由统一发布负责人（1.0）提供**经审查批准的完整提交号**。不要把 main、分支名或“最新下载”当成批准版本。源码仓库自 2026-12 起为公开仓库 `xiongchenghou/recycle-navi-app`（旧私有仓库 `scrap-metal-system` 已不再使用），读取无需令牌；不要把访问令牌写在命令里。
 
 若没有已有源码目录，可以在新的目录下载（不能在现有有修改的目录上直接 pull）：
 
 ```powershell
-git clone --branch main https://github.com/xiongchenghou/scrap-metal-system.git C:\recycle-navi\scanner-source
+git clone --branch main https://github.com/xiongchenghou/recycle-navi-app.git C:\recycle-navi\scanner-source
 Set-Location C:\recycle-navi\scanner-source
-$ReleaseSha = 'df8487263b06457ca9edfc05158df719fce3372e'
+$ReleaseSha = '<1.0 提供的完整提交号（40 位）>'
 git checkout --detach $ReleaseSha
 git rev-parse HEAD
 ```
 
-确认显示的提交号与批准版本一致。源代码位于该目录下的 `excel\scrap-metal-system\scanner-agent`。
+确认显示的提交号与批准版本一致。（旧版说明里的 PR #433 提交号 `df848726…` 只存在于旧私有仓库，新仓库里检出不到，不要再用。）源代码位于该目录下的 `excel\scrap-metal-system\scanner-agent`。
 在一个**尚不存在**的新目录准备安装内容；以下用固定目录示例，新目录已经存在时先查归属，不覆盖：
 
 ```powershell
