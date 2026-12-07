@@ -45,6 +45,17 @@ describe('useCounterSlotDraftTotal（PC が抽く前の合計を送る）', () =
     expect(api.putSlotDraftTotal).toHaveBeenLastCalledWith('s1', 'tab-1', 120_000);
   });
 
+  it('🔴 送り直しを待っている間に外れたら（タブを閉じた・テストの後片付け）、送り直しの定時器を残さない', async () => {
+    // 残すと 5 秒後に外れた部品の setState が走る。CI では jsdom を畳んだ後に発火し「window is not defined」で全体が赤（2026-11）
+    api.putSlotDraftTotal.mockRejectedValueOnce(new Error('network'));
+    const { unmount } = renderHook((p: P) => useCounterSlotDraftTotal(p), { initialProps: { ...base, totalYen: 120_000 } });
+    act(() => { vi.advanceTimersByTime(SLOT_DRAFT_DEBOUNCE_MS); });
+    await flush();
+    expect(vi.getTimerCount()).toBe(1);   // 陽性対照: 送り直しが予約されている
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('別のタブ（4xx）は送り直さない', async () => {
     api.putSlotDraftTotal.mockRejectedValueOnce({ response: { status: 409 } });
     renderHook((p: P) => useCounterSlotDraftTotal(p), { initialProps: { ...base, totalYen: 120_000 } });

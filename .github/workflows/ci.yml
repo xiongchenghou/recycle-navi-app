@@ -30,6 +30,13 @@ on:
   pull_request:
   # A full run remains available before a release or after a CI change.
   workflow_dispatch:
+  # 每天定时全选全量（nightly-full.yml 调用本文件，2026-12-07・方案 v2 的 1-8）。
+  # full=true 时不看改了什么，全部 job 都跑；并发组也和 push/PR 那一轮分开（见下）。
+  workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: false
 
 # 同じ枝へ続けて push したとき、古い実行を捨てる。
 #
@@ -40,8 +47,14 @@ on:
 #
 # ⚠️ main への push だけは捨てない —— あれは「main が緑か」の記録そのもので、
 #    途中で消すと後から「あの版は通っていたのか」を答えられなくなる。
+# 🔴 main は提交号ごとに組を分ける（2026-12-07・方案 v2 の 1-3）。同じ組だと待ち行列は 1 本だけで、
+#    続けて合併すると待っていた回が後から来た回に「已取消」にされる（#17、#18 合併後に実測）。
+#    その版は自分の検査結果を持たないまま残る。提交号で分ければ main の各版が必ず 1 回ずつ走る。
+#    main 以外（PR・枝）は従来どおり枝ごとの組で、古い回を取り消す。
+# 🔴 定时全量（inputs.full・nightly-full.yml から呼ばれる）は自分の組：main の push の回と同じ提交でも互いに待たない。
+#    呼ばれた側の github.workflow は呼んだ側の名前。呼んだ側の組名は別にしてある（同名だと互いに待って詰む）。
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ inputs.full && format('{0}-full-run', github.workflow) || format('{0}-{1}', github.workflow, github.ref == 'refs/heads/main' && github.sha || github.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # 🔴 Linux の job を走らせる機械は repo 変数 CI_LINUX_RUNNER 1 か所で切り替える（2026-12-05・大王「自前 runner・事務所の事務 PC」）。
@@ -72,18 +85,96 @@ jobs:
       - id: select
         env:
           CI_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          CI_FULL_RUN: ${{ inputs.full && 'true' || '' }}
         run: python3 .github/scripts/ci_changed_jobs.py
+
+  # 🔴 後端は分片で並行に回す（2026-12-07・後端 30 分の解消・総司令「方案 B」）。
+  #    公開倉庫の GitHub 公式 runner は 4 核 16GB。forkCount=2 の 1 本で 29 分 47 秒
+  #    （run 47647481518: 編譯 1.5 分＋テスト 28 分・11,288 件）。forkCount=4 は runner ごと
+  #    応答を失った（recycle-navi-app PR #4: 10 分で失聯・57 分で失敗）ので、1 台あたりは 2 のまま
+  #    台数を増やす（公開倉庫の公式 runner は無料）。
+  #    - backend-test: テスト類を 4 片に分けて並行に mvn verify（各片 forkCount=2・25 分で打ち切り）
+  #    - backend:      <b>分支保護の必須検査そのもの</b>。名前は一字も変えないこと。
+  #                    全量 verify の回は 4 片の結果を集め、どれかが失敗・取消・飛ばし・時間切れなら赤。
+  #                    さらに「全テスト類がちょうど 1 回ずつ回った」「件数が基線以上」を機械で確かめる。
+  #                    前端だけ変わった回の守衛（backend_tests）と、後端が対象外の回は従来どおりここで扱う。
+  backend-test:
+    name: Backend test (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests == ''
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
+    # 1 片は約 10 分の見込み。固まった runner を 57 分待たない（PR #4 の失聯）。
+    timeout-minutes: 25
+    strategy:
+      # 1 つの片が落ちても他は最後まで回す（どの片で何件落ちたかを 1 回で全部見せる）
+      fail-fast: false
+      matrix:
+        # 片の数はこの配列の長さだけで決まる（分母は strategy.job-total）。
+        # 増減したら門（下の backend）が片の番号 1..N が揃っているかを自動で見る。
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: excel/scrap-metal-system/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      # Runner の実寸（並列数の調整材料）。
+      - run: nproc && free -m
+      # 🔴 Docker が無いと Testcontainers の集成テストは「黙って飛ばされ」緑になる（無 Docker 時は自動スキップ）。
+      #    自前の runner で Docker が止まっていても気付けるよう、ここで必ず止める。
+      - name: Require Docker (integration tests must not silently skip)
+        run: docker info --format 'docker {{.ServerVersion}}'
+      # この片が回すテスト類を決める（同じ提交なら毎回同じ分け方・新しい類も自動でどこかの片に入る）。
+      # 分け方の規則は .github/scripts/backend_test_shards.py の先頭。
+      - name: Pick this shard's test classes
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/backend_test_shards.py" plan \
+            --shard "$SHARD" --total "$SHARD_TOTAL" --root src/test/java \
+            --weights "$GITHUB_WORKSPACE/.github/backend-test-weights.tsv" --out "$RUNNER_TEMP/backend-shard"
+      # 全量 verify（本番計算ロジックの回帰ゲート）を、この片のテスト類だけに絞って回す。
+      # 🔴 forkCount（2026-10-28・大王「先做不花钱的」）: テストクラスを同じ runner 上の
+      #    複数 JVM へ振り分ける。runner は 1 台のままなので分数（課金）は増えない。
+      #    時間の大半は容器・Flyway・文脈停止の「待ち」で CPU を使い切っていない
+      #    （本機 forkCount=4 で 8,690 件全緑・CPU 181%）。テスト数は surefire の集計で従来と同じ。
+      #    ⚠️ 旧い私有倉庫の標準 runner（2 核 8GB）でも、公開倉庫の公式 runner（4 核 16GB）でも
+      #    4 にすると runner ごと応答を失った（PR #1175 初回・recycle-navi-app PR #4）。2 から上げない。
+      # includesFile を渡すと surefire の既定 includes は使われず、この一覧の類だけが回る。
+      # 件数は surefire の Results 合計で数える（基線と同じ数え方）ので mvn の出力を控える。
+      - run: |
+          set -o pipefail
+          mvn -B verify -DforkCount=2 -Dsurefire.includesFile="$RUNNER_TEMP/backend-shard/includes.txt" \
+            | tee "$RUNNER_TEMP/mvn.log"
+      # この片が実際に回した類と件数を門へ渡す（取りこぼし・二重実行・件数減の検知）。
+      - name: Collect what this shard ran
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/backend_test_shards.py" collect \
+            --reports target/surefire-reports --mvn-log "$RUNNER_TEMP/mvn.log" --out "$RUNNER_TEMP/backend-shard"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/backend-shard/
+          if-no-files-found: error
+          retention-days: 3
 
   backend:
     name: Backend (mvn verify)
-    needs: changes
-    if: ${{ !cancelled() }}
+    needs: [changes, backend-test]
+    # always(): 片が失敗・取消されても必ずここまで来て赤を出す（飛ばされて「必須検査が無い」にしない）。
+    if: ${{ always() }}
     runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '"ubuntu-latest"') }}
     defaults:
       run:
         working-directory: excel/scrap-metal-system/backend
     steps:
       # Keep this required check present even when its module did not change.
+      # 後端が対象外の回（backend=false）はこの段だけ通って緑＝分片前と同じ振る舞い。
       - name: Check selection result
         working-directory: ${{ github.workspace }}
         env:
@@ -93,34 +184,55 @@ jobs:
           set -e
           test "$SELECTION_RESULT" = success
           case "$RUN_CHECK" in true|false) ;; *) exit 1 ;; esac
+      # 全量 verify の回は 4 片がすべて success でなければ赤（failure / cancelled / skipped はすべて不可）。
+      # matrix の結果は 1 つでも落ちれば failure、1 つでも取り消され・時間切れなら cancelled になる。
+      - name: Check every backend test shard
+        if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests == ''
+        # checkout 前なので後端の目録はまだ無い（既定の working-directory では bash が起動できない）
+        working-directory: ${{ github.workspace }}
+        env:
+          SHARDS_RESULT: ${{ needs.backend-test.result }}
+        run: |
+          echo "backend test shards: $SHARDS_RESULT"
+          test "$SHARDS_RESULT" = success
       - uses: actions/checkout@v4
         if: needs.changes.outputs.backend == 'true'
+      - uses: actions/download-artifact@v4
+        if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests == ''
+        with:
+          pattern: backend-shard-*
+          path: shards
+      # 🔴 全テスト類がちょうど 1 回ずつ回ったこと・件数が基線（.github/backend-test-baseline.txt）以上であることを確かめる。
+      #    基線はテストを意図して消した PR だけが同じ PR で下げる（差分に出るので審査で見える）。
+      #    増えたときは notice を出すので、気付いた PR で上げてよい（上げなくても漏れの検知は類の突き合わせが担う）。
+      - name: Verify shards ran every test class exactly once
+        if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests == ''
+        working-directory: ${{ github.workspace }}
+        run: python3 .github/scripts/backend_test_shards.py gate --shards shards --baseline .github/backend-test-baseline.txt
+      # 片の釣り合いを取り直す材料（次に .github/backend-test-weights.tsv を更新するとき使う）。
+      - name: Merge per-class durations
+        if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests == ''
+        working-directory: ${{ github.workspace }}
+        run: |
+          { head -2 .github/backend-test-weights.tsv; cat shards/*/weights.tsv | sort; } > backend-test-weights.tsv
+      - uses: actions/upload-artifact@v4
+        if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests == ''
+        with:
+          name: backend-test-weights
+          path: backend-test-weights.tsv
+          retention-days: 14
+      # 前端だけ変わった回も、前端のソースを読む後端の守衛だけは回す（分片しない・従来どおりこの job で）。
+      # 一覧は ci_changed_jobs.py の BACKEND_GUARDS_READING（後端テストを走査する単体テストが食い違いを止める）。
+      # 名前が消えたら surefire が「該当テスト無し」で落ちるので、黙って 0 件にはならない。
       - uses: actions/setup-java@v4
-        if: needs.changes.outputs.backend == 'true'
+        if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests != ''
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
-      # Runner の実寸（並列数の調整材料）。
-      - run: nproc && free -m
-        if: needs.changes.outputs.backend == 'true'
-      # 🔴 Docker が無いと Testcontainers の集成テストは「黙って飛ばされ」緑になる（無 Docker 時は自動スキップ）。
-      #    自前の runner で Docker が止まっていても気付けるよう、ここで必ず止める。
       - name: Require Docker (integration tests must not silently skip)
-        if: needs.changes.outputs.backend == 'true'
+        if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests != ''
         run: docker info --format 'docker {{.ServerVersion}}'
-      # Backend が対象なら全 verify を実行する（本番計算ロジックの回帰ゲート）。
-      # 🔴 forkCount（2026-10-28・大王「先做不花钱的」）: テストクラスを同じ runner 上の
-      #    複数 JVM へ振り分ける。runner は 1 台のままなので分数（課金）は増えない。
-      #    時間の大半は容器・Flyway・文脈停止の「待ち」で CPU を使い切っていない
-      #    （本機 forkCount=4 で 8,690 件全緑・CPU 181%）。テスト数は surefire の集計で従来と同じ。
-      #    ⚠️ 標準 runner は 2 核 8GB（nproc 実測）。4 にすると 41 分で 301/773 類しか進まず
-      #    runner ごと応答を失い取り消された（PR #1175 初回）。核の数を超えない 2 にする。
-      - run: mvn -B verify -DforkCount=2
-        if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests == ''
-      # 前端だけ変わった回も、前端のソースを読む後端の守衛だけは回す。
-      # 一覧は ci_changed_jobs.py の BACKEND_GUARDS_READING（後端テストを走査する単体テストが食い違いを止める）。
-      # 名前が消えたら surefire が「該当テスト無し」で落ちるので、黙って 0 件にはならない。
       - run: mvn -B test -Dtest="$BACKEND_TESTS"
         if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests != ''
         env:
