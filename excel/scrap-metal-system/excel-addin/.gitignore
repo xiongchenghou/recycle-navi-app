@@ -1,0 +1,7 @@
+node_modules
+dist
+logs
+dist-installer
+# 試験用ブックは部品（xml）で置き、試験時に一時目録へ包む。包んだ xlsx は仓库に入れない（公開仓库の守門）
+**/fixtures/**/*.xlsx
+**/fixtures/*.xlsx

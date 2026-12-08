@@ -7,7 +7,7 @@ import sys
 
 
 JOBS = ("backend", "frontend", "kaisha-web", "scanner-agent", "field-frontend", "scale-agent", "camera-agent",
-        "store-agent")
+        "store-agent", "excel-addin")
 ROOT = "excel/scrap-metal-system/"
 # These root files are outside the test document root. The push workflow already
 # ignores them because no test reads them; PRs still need required check results.
@@ -84,6 +84,19 @@ FIELD_READS_PC = tuple(f"{ROOT}frontend/src/utils/{name}" for name in (
     "plateValidation.ts", "kanaTable.ts", "plateSearch.ts", "romajiKana.ts", "pinyinFold.ts",
 ))
 
+# PC files the Excel add-in imports directly through its @calc/@search/@locales aliases (excel-addin/tsconfig.json),
+# plus what those import. test_ci_changed_jobs.py derives this from the aliases so it cannot drift.
+ADDIN_READS_PC = tuple(f"{ROOT}frontend/src/{name}" for name in (
+    "utils/calculation.ts", "utils/productSearch.ts", "utils/productSearchDict.ts", "utils/productSearchRomaji.ts",
+    "i18n/types.ts", "i18n/locales/ja-JP.ts",
+))
+
+
+# 加載項の商品選択は Web の ProductSelector を源码ごと組み込む（picker.html・vite 別名 @/）。
+# 取り込む範囲は部品の import をたどった先まで広く、依存も frontend/node_modules（锁文件）で組むので、
+# frontend の下が変われば加載項の試験も回す（並行 job なので待ち時間は増えない）。
+ADDIN_READS_FRONTEND = f"{ROOT}frontend/"
+
 
 # 方向相反：backend 以外的模块的测试读 backend 下的文件（前端测试拿后端的 Java 常量、固定样本对照）。
 # 只改这些文件时，读它的模块的检查也要跑，否则对照的另一头悄悄漂走（2026-12-07・方案 v2 的 1-1 补洞）。
@@ -91,6 +104,7 @@ FIELD_READS_PC = tuple(f"{ROOT}frontend/src/utils/{name}" for name in (
 UI_TESTS_READ_BACKEND = {
     f"{ROOT}backend/src/main/java/com/scrapmetalrecycling/util/CounterDocumentMatch.java": ("frontend",),
     f"{ROOT}backend/src/test/resources/fixtures/counter-details-revisions.json": ("frontend",),
+    f"{ROOT}backend/src/test/java/com/scrapmetalrecycling/util/SlipContinuationPlanTest.java": ("excel-addin",),
 }
 
 
@@ -110,6 +124,8 @@ def select_jobs(paths):
         if path in FIELD_READS_PC:
             selected.add("field-frontend")
         selected.update(UI_TESTS_READ_BACKEND.get(path, ()))
+        if path in ADDIN_READS_PC or path.startswith(ADDIN_READS_FRONTEND):
+            selected.add("excel-addin")
         matched = False
         for job in JOBS:
             if path.startswith(f"{ROOT}{job}/"):

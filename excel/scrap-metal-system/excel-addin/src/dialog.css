@@ -1,0 +1,439 @@
+/*
+ * 大きい開単窓（PC 専用）。Web 版 開単画面の PC レイアウトをそのまま持ってくる:
+ *   取引区分・支払方法の帯 / 車号と顧客名 / 品目の表（表の中だけ縦に流れる） / 合計と保存（下に固定）
+ *   右の列＝大秤の方块（ほぼ正方形）と合計・保存（大王 11-17 草稿「照这版做」）
+ * 一画面で完結（窓全体はスクロールしない）。手機は考えない。
+ */
+@import './tokens.css';
+@import './scaleMeter.css';
+:root{ --sale:#b4530a; --salebg:#fff3e6; --row:44px; --rcol:372px;
+  --web:#6b3fa0;
+  /* 品目表の選んだ格・合計の行（Web entry-compact.css の値） */
+  --selbg:#dbeafe; --footbg:#eaf1fb; --footline:#8fa8cc; --footlow:#c9d6e8; --footlbl:#28466f; --footnum:#17202b }
+@media (prefers-color-scheme:dark){:root{ --sale:#f6a85b; --salebg:#3a2614;
+  --web:#c7a6f0;
+  --selbg:rgba(37,99,235,.22); --footbg:#1c2a3d; --footline:#4d6a92; --footlow:#2c3d55; --footlbl:#b9cdea; --footnum:#f1f4f8 }}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:1.4;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+button{font:inherit}
+kbd{font-family:var(--num);font-size:11px;font-weight:600;padding:1px 5px;border-radius:4px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
+.cap{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+
+.app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh;gap:8px;padding:10px 14px 12px;max-width:1800px;margin:0 auto}
+/* タブが出ると子が 3 つ（タブ・見出し・本体）。2 段のままだと見出しが 1fr の段に落ちて帯が切れる（11-18 実機） */
+.app:has(> .tabs:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}
+.app{--k:var(--buy);--kbg:var(--buybg);--kfill:var(--fillbuy)}
+.app.sale{--k:var(--sale);--kbg:var(--salebg);--kfill:var(--fillsale)}
+
+/* ---------- 部品 ---------- */
+.in{font:inherit;font-size:16px;width:100%;min-width:0;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+.in::placeholder{color:var(--faint)}
+.in:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font-weight:700;font-size:14px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--fillblue);border-color:var(--fillblue);color:#fff}
+.btn.primary kbd{background:rgba(0,0,0,.22);border-color:transparent;color:#fff}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.big{height:52px;font-size:16px;padding:0 22px}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.btn.ghost:hover{background:var(--soft)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent);outline-offset:2px}
+.tag{font-weight:700;font-size:11px;color:var(--muted);margin-left:6px}
+.tag.ok{color:var(--buy)} .tag.wn{color:var(--warn)}
+.pill{font-size:12px;font-weight:700;color:var(--muted);background:var(--soft);padding:1px 8px;border-radius:999px}
+.badge{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:5px;background:var(--kfill);color:#fff;font-weight:800;font-size:13px;white-space:nowrap}
+.dot{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+.dot::before{content:"";width:8px;height:8px;border-radius:50%;background:#2fb36b}
+.dot.wn::before{background:#e0a100} .dot.bd::before{background:var(--bad)}
+.sync{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px}
+.sync:empty{display:none}
+.sync.wn{color:var(--warn);background:var(--warnbg)} .sync.bad{color:var(--bad);background:var(--badbg)}
+
+/* ---------- 1 段目: 取引の帯 ---------- */
+/* 狭い窓では折り返して 2 段にする（押し潰して「買/取」「新規/伝票」と縦に割らない・大王 11-17） */
+.trade{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;padding:8px 12px;border-radius:10px;background:var(--kbg);border:1px solid color-mix(in srgb,var(--k) 30%,transparent)}
+.grp{display:flex;align-items:center;gap:10px;flex:none;min-width:0}
+.seg{display:inline-flex;padding:3px;border-radius:8px;background:var(--card);border:1px solid var(--line);gap:2px}
+.seg button{border:0;background:transparent;height:32px;min-width:64px;padding:0 14px;border-radius:6px;font-weight:700;font-size:14px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg button:hover:not(:disabled){background:var(--soft)}
+.seg button.on{background:var(--fillblue);color:#fff}
+.seg button.on::before{content:"✓ "}
+/* 取引区分・支払方法＝Web の値（entry-shell / order-entry・大王 11-19「照草稿全改」） */
+#seg-type button{height:32px;font-size:15px;font-weight:650;border-radius:4px}
+#seg-type button.on[data-v="PURCHASE"]{background:#147947}
+#seg-type button.on[data-v="SALE"]{background:#b6530a}
+#seg-pay{padding:0;gap:0;border-radius:8px;overflow:hidden}
+#seg-pay button{height:38px;border-radius:0;font-size:15px;color:var(--fg)}
+#seg-pay button.on{color:#fff}
+#seg-pay button+button{border-left:1px solid var(--line)}
+#seg-pay button.on[data-v="CASH"]{background:#0071e3}
+#seg-pay button.on[data-v="MONTHLY"]{background:#a65a08}
+#seg-pay button.on[data-v="TRANSFER"]{background:#0f6471}
+#seg-pay button:disabled{color:var(--faint)}
+.seg button:disabled{color:var(--faint);cursor:not-allowed;background:transparent}
+.seg.off{opacity:.55}
+.pay-note{font-size:12px;color:var(--muted);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px}
+.slipno{display:flex;align-items:baseline;gap:8px;margin-left:auto;white-space:nowrap;flex:none}
+.slipno b{font-size:18px;font-family:var(--num);font-variant-numeric:tabular-nums}
+.meta{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted);white-space:nowrap;flex:none}
+
+/* ---------- 左（お客様・表・備考）と右（大秤・合計） ---------- */
+.body{display:grid;grid-template-columns:minmax(0,1fr) var(--rcol);gap:10px;min-height:0}
+.left{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;min-height:0;min-width:0}
+.right{display:flex;flex-direction:column;gap:8px;min-height:0}
+.remarks{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;background:var(--card);border:1px solid var(--soft);border-radius:10px;padding:6px 12px;box-shadow:var(--shadow)}
+.remarks .in{height:38px;font-size:15px}
+
+/* ---------- 2 段目: お客様 ---------- */
+.cust{position:relative;display:grid;grid-template-columns:200px 212px minmax(220px,1fr) minmax(0,1fr);gap:12px;align-items:end;background:var(--card);border:1px solid var(--soft);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow)}
+.cust label{display:grid;gap:4px;min-width:0}
+/* 車牌詳細の釦（Web 212×52・入っていれば 地域 分類 かな を出す） */
+.plate-d{display:grid;gap:4px;min-width:0}
+#b-plate{width:212px;height:52px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--muted);font:inherit;cursor:pointer}
+#b-plate b{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#b-plate i{font-style:normal;color:var(--muted)}
+#b-plate.set{color:var(--fg);border-color:color-mix(in srgb,var(--blue) 45%,var(--line))}
+#b-plate:hover:not(:disabled){background:var(--soft)}
+#b-plate:focus-visible{outline:2px solid var(--blue);outline-offset:-1px}
+#b-plate:disabled{cursor:not-allowed;opacity:.6}
+.cust .cap{display:block;overflow:hidden;text-overflow:ellipsis}
+.plate-wrap{position:relative;display:block}
+.plate-wrap .ico{position:absolute;left:12px;top:50%;width:18px;height:18px;transform:translateY(-50%);fill:none;stroke:var(--faint);stroke-width:2}
+.in.plate{height:52px;font-size:30px;font-weight:700;letter-spacing:.08em;text-align:center;font-family:var(--num);padding-left:36px;border-radius:8px}
+.in.plate:focus{outline:2px solid var(--blue);outline-offset:-1px;box-shadow:none}
+#f-customer{font-size:24px;font-weight:600}
+#f-customer{height:52px;font-size:18px;font-weight:600}
+.who-card{display:flex;gap:10px;align-items:center;min-height:52px;padding:4px 14px;border-radius:8px;background:var(--buybg);color:var(--buy);min-width:0}
+.who-card .chk{width:24px;height:24px;border-radius:50%;background:var(--fillbuy);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:800;flex:none}
+.who-card b{font-size:16px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who-card span{font-size:12px;line-height:1.25;color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.who-card div{display:grid;min-width:0}
+.cands{position:absolute;left:12px;top:calc(100% - 4px);width:min(720px,calc(100% - 24px));z-index:6;max-height:min(60vh,480px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 28px rgba(16,24,40,.18)}
+/* 候補の行＝Web CustomerSearchDropdown の行（名前 18/700・副行 13px・右に実績・光った行は左 3px の青） */
+.cand{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:12px 16px;min-height:76px;cursor:pointer}
+.cand+.cand{border-top:1px solid var(--soft)}
+.cand:hover{background:rgb(37 99 235 / .045)}
+.cand.hl{background:var(--bluebg);box-shadow:inset 3px 0 0 var(--blue)}
+.cand-main{display:grid;gap:4px;min-width:0}
+.cand-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.cand b.cand-nm{font-size:18px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.cand .cand-sub{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.cand .cand-sub:empty{display:none}
+.cand-stat{display:grid;justify-items:end;gap:2px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cand-stat:empty{display:none}
+.chip{font-style:normal;font-size:12px;font-weight:700;padding:1px 7px;border-radius:5px;white-space:nowrap;background:var(--soft);color:var(--muted)}
+.chip.sale{background:#fff1e5;color:#b4530a}
+.chip.former{background:#f3ecfb;color:#6b3fa0}
+.chip.used{background:var(--bluebg);color:var(--link)}
+.chip.id{background:var(--badbg);color:var(--bad)}
+.chip.tax{background:var(--warnbg);color:var(--warn)}
+.cand.new{min-height:52px;grid-template-columns:1fr}
+.cand.new b{color:var(--link);font-size:15px}
+
+/* ---------- 3 段目: 品目の表 ---------- */
+.items{display:grid;grid-template-rows:auto minmax(0,1fr);gap:6px;min-height:0;background:var(--card);border:1px solid var(--soft);border-radius:10px;padding:8px 12px 10px;box-shadow:var(--shadow)}
+.items-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.items-head b{font-size:14px;white-space:nowrap;flex:none}
+.items-head .pill{white-space:nowrap;flex:none}
+.items-head .pill.wn{color:var(--warn);background:var(--warnbg)}
+.narrow-note{display:none;flex-basis:100%;font-size:12px;font-weight:600;color:var(--warn);background:var(--warnbg);border-radius:6px;padding:3px 8px}
+@media (max-width:999px){ .narrow-note{display:block} }
+.keys{margin-left:auto;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;white-space:nowrap}
+.keys kbd{margin:0 1px}
+.grid-wrap{position:relative;overflow:auto;min-height:0;border:1px solid var(--line);border-radius:8px;scroll-padding:34px 0 var(--row)} /* 見出し 34px・合計 1 行は貼り付くので、焦点で流れる時にその下へ潜らせない */
+.grid{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
+.c-n{width:36px}.c-name{width:auto;min-width:150px}.c-w{width:94px}.c-d{width:64px}.c-p{width:96px}.c-a{width:132px}.c-x{width:62px} /* 金額は 8 桁（¥14,520,189）まで格の中に収める */
+.grid thead th{position:sticky;top:0;z-index:2;background:var(--bg);height:34px;padding:0 10px;font-size:13px;font-weight:600;color:var(--muted);text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.grid thead th.l{text-align:left}
+.grid thead th i{font-style:normal;font-weight:500;color:var(--muted);margin-left:2px;font-size:11px}
+.grid td{height:var(--row);padding:0;border-bottom:1px solid var(--soft);border-right:1px solid var(--soft);position:relative}
+.grid td:last-child{border-right:0}
+.grid tr:last-child td{border-bottom:0}
+.grid td.n{text-align:center;color:var(--muted);font-weight:700;font-size:12px;background:var(--bg)}
+.grid tr.cur td.n{color:#fff;background:var(--fillblue)}
+.grid tr:not(.empty) td.n{box-shadow:inset 3px 0 0 var(--blue)}
+/* 合計の行（Web 第 2 稿）: 表の下に貼り付く。総重量・正味は列が細いので左の空き格へはみ出させる（.fit） */
+.grid tfoot td{position:sticky;bottom:0;z-index:2;background:var(--footbg);border-top:2px solid var(--footline);border-bottom:1px solid var(--footlow);border-right:0;padding:0 10px;white-space:nowrap}
+.grid tfoot .tot-l{font-size:16px;font-weight:800;letter-spacing:.3em;color:var(--footlbl);padding-left:18px}
+.grid tfoot .tot-n{font-size:22px;font-weight:800;text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums;color:var(--footnum);overflow:hidden;text-overflow:ellipsis}
+.grid tfoot .tot-n:has(> .fit){overflow:visible}
+.grid tfoot .fit{position:absolute;top:0;right:10px;height:100%;display:flex;align-items:center;white-space:nowrap}
+/* 金額も列が細い（8 桁で 7〜25px はみ出した・実測）→ 左の空いた単価の格へはみ出させ、8 桁からは字を下げる（Web と同じ） */
+.grid tfoot .fit:is([data-digits="8"],[data-digits="9"],[data-digits="10"]){font-size:19px}
+.grid input{width:100%;height:calc(var(--row) - 1px);border:0;background:transparent;font:inherit;font-size:16px;color:var(--fg);padding:0 10px;text-align:right;font-family:var(--num);font-weight:600;font-variant-numeric:tabular-nums}
+.grid input.name{text-align:left;font-family:var(--sans);font-weight:600;padding-right:38px}
+.grid .tri{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--muted);cursor:pointer;font-size:11px;padding:0}
+.grid .tri:hover{color:var(--blue);border-color:var(--blue)}
+.grid .tri:disabled{visibility:hidden}
+.grid td.target{box-shadow:inset 0 0 0 3px var(--blue)}
+.grid .ghost{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-family:var(--num);font-weight:600;color:var(--blue);pointer-events:none;font-size:15px;opacity:.9}
+.grid .ghost i{font-style:normal;font-size:10px;border:1px solid var(--blue);border-radius:3px;padding:0 3px;margin-left:4px;vertical-align:2px}
+.grid input.from-scale{color:var(--buy)}
+.grid input::placeholder{color:var(--faint);font-weight:500}
+.grid input:focus{background:var(--selbg);outline:2px solid #0071e3;outline-offset:-2px;box-shadow:none}
+.grid input.bad{background:var(--badbg);box-shadow:inset 0 0 0 2px var(--bad)}
+.grid input.hand{color:var(--blue)}
+.grid input.zero{background:var(--warnbg)}
+.grid td.calc{text-align:right;padding:0 10px;font-family:var(--num);font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted);background:color-mix(in srgb,var(--bg) 60%,transparent)}
+.grid td.amt{color:var(--fg);font-weight:800;font-size:16px}
+.grid tr.empty td.calc{color:transparent}
+/* Web と同じ: 単価未入力の行は伝票に入らない → 灰色（単価の欄だけは打てる色のまま＝直す出口） */
+.grid tr.unpriced td:not([data-c="price"]){opacity:.55}
+.grid tr.unpriced td.amt{text-decoration:line-through}
+.rowacts{display:flex;height:calc(var(--row) - 1px)}
+.grid .x,.grid .cp{flex:1;height:100%;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:15px;padding:0}
+.grid .x:hover{color:var(--bad);background:var(--badbg)}
+.grid .cp:hover{color:var(--blue);background:var(--bluebg)}
+.grid tr.empty .x,.grid tr.empty .cp{visibility:hidden}
+.sugg{position:absolute;z-index:5;min-width:320px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);box-shadow:0 10px 28px rgba(16,24,40,.18)}
+.sugg div{display:flex;justify-content:space-between;gap:12px;padding:0 12px;min-height:38px;align-items:center;cursor:pointer;font-weight:600}
+.sugg div+div{border-top:1px solid var(--soft)}
+.sugg div span{color:var(--muted);font-family:var(--num);font-size:13px}
+.sugg .hl{background:var(--bluebg);color:var(--blue)}
+
+/* ---------- 大秤の方块（見た目は scaleMeter.css の部品・ここは右の列の中の大きさだけ） ---------- */
+/* 背が足りない窓では秤が縮む（合計は縮ませない＝縮ませると上へはみ出して秤の F8/F9 に重なった・600px で実測） */
+.scale{flex:0 1 auto;min-height:200px;height:var(--rcol);padding:14px 16px 14px 22px;grid-template-rows:auto minmax(0,1fr) auto auto;gap:6px}
+/* 読み窓（Web scale-band-value）: 122px・地は状態色 7%・内側の影。数字は状態色そのもの（大王「照 Web」） */
+.scale .sc-v{container-type:inline-size;height:122px;padding:0 14px;border-radius:9px;border:1px solid color-mix(in srgb,var(--tone) 28%,var(--scale-meter-window-line));background:color-mix(in srgb,var(--tone) 7%,var(--scale-meter-window));box-shadow:inset 0 2px 12px rgba(0,0,0,.65)}
+.sc-v b{font-size:min(var(--sc-max,92px),calc((100cqi - 40px) / (var(--len,5) * .56)));font-weight:800} /* 字の幅は実測 0.53〜0.56em・単位 kg 約 36px */
+.sc-v i{font-size:24px;font-weight:800}
+.sc-v b.dim{font-size:min(56px,var(--sc-max,92px))}
+.sc-say{font-size:14px;min-height:42px}
+.sc-keys button{height:48px}
+
+/* 大王 11-19 A 版（Excel だけ・scaleMeter.css 冒頭の裁定）: 秤が読めないときは 40px の帯。数字・F8/F9 は出さない（手で打つ） */
+.scale[data-kind="netDown"],.scale[data-kind="scaleDown"]{display:flex;align-items:center;gap:8px;flex:none;height:40px;min-height:0;padding:0 12px 0 16px;border-radius:10px;white-space:nowrap}
+.scale[data-kind="netDown"] .sc-v,.scale[data-kind="scaleDown"] .sc-v,
+.scale[data-kind="netDown"] .sc-keys,.scale[data-kind="scaleDown"] .sc-keys,
+.scale[data-kind="netDown"] [data-m="say-t"],.scale[data-kind="scaleDown"] [data-m="say-t"],
+.scale[data-kind="netDown"] [data-m="steps"],.scale[data-kind="scaleDown"] [data-m="steps"]{display:none}
+.scale[data-kind="netDown"] .sc-h,.scale[data-kind="scaleDown"] .sc-h{flex:none}
+.scale[data-kind="netDown"] .m-plate,.scale[data-kind="scaleDown"] .m-plate{display:none}
+.scale[data-kind="netDown"] .sc-say,.scale[data-kind="scaleDown"] .sc-say{flex:1;min-width:0;min-height:0;font-size:13px;overflow:hidden}
+.scale[data-kind="netDown"] .sc-say small,.scale[data-kind="scaleDown"] .sc-say small{font-size:13px;color:var(--m-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 空いた所: 伸び縮みするのはここだけ。合計と保存は下に固定（y を変えない＝layoutY の門） */
+.recent{flex:1 1 0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--soft);border-radius:10px;padding:10px 12px;font-size:13px;cursor:default;user-select:text}
+.recent:not([hidden]) ~ .totals{flex-grow:0;margin-top:auto}
+.rc-k{font-size:11px;font-weight:700;color:var(--muted)}
+.rc-note{margin:0;color:var(--muted)}
+.rc-note:empty{display:none}
+.rc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;min-height:0;overflow:hidden}
+.rc-list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:baseline;border-bottom:1px solid var(--soft);padding-bottom:4px}
+.rc-list li:last-child{border-bottom:0}
+.rc-d{font-family:var(--num);color:var(--muted);font-size:12px}
+.rc-p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-a{font-family:var(--num);font-variant-numeric:tabular-nums;font-weight:700;text-align:right;white-space:nowrap}
+.rc-a i{font-style:normal;font-weight:500;color:var(--muted);font-size:11px;margin-right:6px}
+.rc-sale{color:var(--sale);font-size:11px;font-weight:700;margin-right:4px}
+
+/* ---------- 合計 ---------- */
+.totals{container-type:inline-size;flex:1 0 auto;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;background:var(--card);border:1px solid var(--soft);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow)}
+.who-sum{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:auto}
+.who-sum b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sum-row{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:700;color:var(--muted)}
+.sum-row b{font-size:22px;font-weight:800;line-height:1.1;font-family:var(--num);font-variant-numeric:tabular-nums;color:var(--fg)}
+.sum-row i,.cash i{font-style:normal;font-size:12px;margin-left:2px;color:var(--muted)}
+.msg{margin:0;font-size:13px;white-space:pre-line;color:var(--muted);max-height:4.4em;overflow:auto}
+.msg:empty{display:none}
+.msg.bad{color:var(--bad)} .msg.wn{color:var(--warn)} .msg.ok{color:var(--buy)}
+.cash{display:grid;justify-items:end;padding:4px 14px;border:2px solid var(--k);border-radius:10px;background:var(--kbg)}
+.cash span{font-size:12px;font-weight:800;color:var(--k);white-space:nowrap}
+/* お渡しは Web の 72px まで。右の列（330〜372px）に入らない桁は幅で下げる（--len＝字数・renderTotals） */
+.cash b{font-size:min(72px,calc((100cqi - 36px) / (var(--len,8) * .58)));line-height:1.1;font-weight:800;letter-spacing:-.02em;font-family:var(--num);color:var(--k);font-variant-numeric:tabular-nums}
+.acts{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
+.acts .btn{padding:0 10px}
+/* 保存して印刷＝Web の主の釦（#245bca・68 高・20px） */
+#b-save{background:#245bca;border-color:#245bca;min-height:68px;font-size:20px;font-weight:800}
+#b-save:hover:not(:disabled){background:#194baf;border-color:#194baf;filter:none}
+
+
+/* ---------- 印刷（保存のあと） ---------- */
+.printer{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--fg) 45%,transparent);display:grid;place-items:center;padding:20px}
+.sheet{width:min(1400px,100%);height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--card);border-radius:12px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.done-bar{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--buybg);border-bottom:1px solid var(--soft)}
+.done-bar .badge{background:var(--fillbuy)}
+.done-bar b{font-size:20px;font-family:var(--num)}
+.p-sum{margin-left:auto;font-family:var(--num);font-weight:700;color:var(--muted)}
+.p-body{position:relative;min-height:0;background:var(--bg);display:grid}
+.p-body iframe{width:100%;height:100%;border:0;background:#fff}
+.note{margin:24px auto;max-width:720px;align-self:start;padding:18px 20px;border-radius:10px;background:var(--warnbg);color:var(--warn);font-size:15px;font-weight:600;white-space:pre-line}
+.p-acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--soft)}
+.p-acts .msg{flex:1 1 100%;max-height:none}
+
+.boot{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);color:var(--muted);font-weight:700;z-index:30}
+.boot.lost{color:var(--fg);padding:24px}
+.boot.lost>div{display:flex;flex-direction:column;align-items:center;gap:16px;max-width:640px;text-align:center}
+.lost-t{font-size:28px;font-weight:800;text-wrap:balance}
+.lost-d{font-size:18px;font-weight:600;line-height:1.6;text-wrap:balance}
+.lost-btn{font-size:18px}
+.lost-n{min-height:1.6em;font-size:15px;color:var(--muted)}
+
+/* 低い画面（ノート PC）: 行を詰めて 7 行は見える */
+@media (max-width:1500px){ :root{--rcol:330px} .c-w{width:86px} .c-d{width:62px} .c-p{width:92px} .c-a{width:122px} .c-x{width:56px} .grid td.amt{padding:0 7px} }
+/* 1320px 以下（Windows の 125〜150% 表示だと Excel の 92% 窓はここに入る）: 明細の 10 列を横スクロールに逃がさない。
+   数字の欄は最長の形（23,456.5 / ¥1,600,000）が収まる幅まで詰め、品名と顧客名に幅を回す。右の列も幅に応じて細くする */
+@media (max-width:1320px){
+  :root{--rcol:290px}
+  .c-n{width:30px} .c-w{width:76px} .c-d{width:50px} .c-p{width:76px} .c-a{width:114px} .c-x{width:46px}
+  .grid thead th{padding:0 6px;font-size:12px;white-space:normal;line-height:1.15}
+  .grid thead th i{display:block;margin-left:0} /* 単位は 2 段目へ（「ダスト%」が 50px の格からはみ出した） */
+  .grid input{font-size:15px;padding:0 6px}
+  .grid input.name{padding-right:36px}
+  .grid td.calc,.grid td.amt{padding:0 6px}
+  .grid td.amt{font-size:15px}
+  .cust{grid-template-columns:160px 212px minmax(240px,1.5fr) minmax(0,1fr)}
+  .keys{flex-wrap:wrap;white-space:normal;min-width:0;row-gap:2px}
+}
+@media (max-width:1200px){ :root{--rcol:260px} .c-w{width:75px} .c-p{width:72px} .cust{grid-template-columns:150px 212px minmax(200px,1fr) minmax(180px,1fr)} }
+/* 1100px 以下: 数字を 14px・余白 4px にして品名へ幅を回す（23,456.5 / ¥14,520,189 を入れて実測）。
+   分かれ目のすぐ上（1101 / 1201 / 1321px）で品名が最小幅を割らないことも実測で確かめる */
+@media (max-width:1100px){
+  :root{--rcol:232px}
+  .scale{padding-left:18px;padding-right:12px}
+  .c-n{width:28px} .c-w{width:68px} .c-d{width:46px} .c-p{width:68px} .c-a{width:104px} .c-x{width:44px}
+  .grid thead th{padding:0 4px}
+  .grid input{font-size:14px;padding:0 4px}
+  .grid input.name{padding-left:6px;padding-right:34px}
+  .grid td.calc,.grid td.amt{padding:0 4px}
+  .grid td.amt{font-size:14px}
+  .acts .btn{padding:0 6px}
+  .sc-keys button{gap:4px;font-size:13px;white-space:nowrap}
+}
+@media (max-width:1010px){ .c-n{width:24px} .c-d{width:44px} .c-p{width:66px} .c-x{width:40px} } /* 1000px で品名が最小 150px を割らないように（右の列を削ると「保存して印刷」が切れた） */
+/* 背の高い窓: Web と同じ 62px の行。34＋62×7＋合計 62＝530px が表に入るのは窓の高さ 960 から（1352×880 は表 467px で入らない・実測）。1366×768 は 44 のまま */
+@media (min-height:960px){
+  :root{--row:62px}
+}
+@media (max-height:780px){
+  :root{--row:38px}
+  /* 1366×768: 表は Windows で 239px・Mac で 306px（実測）。7 行は入りきらないので行は表の中で流れ、合計は下に貼り付けたまま見せる（隠すと店の画面で合計が消える） */
+  .grid tfoot .tot-l{font-size:14px} .grid tfoot .tot-n{font-size:18px} .grid tfoot .fit:is([data-digits="8"],[data-digits="9"],[data-digits="10"]){font-size:16px}
+  .scale{height:290px;padding:10px 14px}
+  .scale{--sc-max:64px} .scale .sc-v{height:82px}
+  .sc-say{min-height:34px;font-size:13px}
+  .sc-keys button{height:40px}
+  .app{gap:6px;padding:8px 12px}
+  .in.plate,#f-customer{height:44px} .who-card{min-height:44px;padding:2px 12px}
+  .in.plate{font-size:26px}
+  .cash b{font-size:28px}
+  .totals{gap:4px;padding:8px 12px}
+  .btn.big{height:46px}
+}
+
+/* 背の低い窓（800×600 等）：離線や保存エラーの一文が出ても「保存して印刷」を画面に残す */
+@media (max-height:700px){
+  .scale{min-height:150px;padding:8px 14px;gap:4px;grid-template-rows:auto minmax(40px,1fr) auto auto}
+  .sc-v b,.sc-v b.dim{font-size:40px}
+  .scale .sc-v{height:auto;min-height:44px}
+  .sc-say{min-height:0;font-size:12px}
+  .sc-say small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* 折ると 3 行で数字に重なる。文言のほうを最も細い右列（232px）の 1 行に収める */
+  .sc-keys button{height:34px}
+}
+
+/* 見出しは 1440px 以下なら常に 2 段（離線・未同期・支払の注記の出入りで 1 段⇄2 段に跳ねない＝裁定 111 不跳動）。
+   最悪の中身（未同期＋要確認＋注記）を 1 段に並べると 1379px 要るため */
+@media (max-width:1440px){
+  .trade::before{content:'';flex-basis:100%;order:2}
+  .trade{row-gap:0} .trade>:not(.grp){margin-top:8px} /* 改行用の空要素が行間を 1 つ余計に足すので、行間は 2 段目の上だけに */
+  .trade>.grp{order:1}
+  .trade>:not(.grp){order:3}
+}
+
+/* 「印刷は成功しましたか？」（印刷の窓の上に重ねる） */
+.pr{position:fixed;inset:0;z-index:30;background:color-mix(in srgb,var(--fg) 45%,transparent);display:grid;place-items:center;padding:20px}
+.pr-box{width:min(460px,100%);background:var(--card);color:var(--fg);border-radius:12px;padding:18px 20px;box-shadow:0 20px 48px rgba(16,24,40,.28);display:grid;gap:12px}
+.pr-box h2{margin:0;font-size:18px}
+.pr-hero{display:grid;gap:2px;padding:12px 14px;border-radius:10px;background:var(--buybg)}
+.pr-hero span{font-size:13px;font-weight:700;color:var(--buy)}
+.pr-hero b{font-family:var(--num);font-size:34px;color:var(--fg)}
+.pr-stamp{margin:0;font-size:14px;font-weight:700;color:var(--warn);background:var(--warnbg);border-radius:8px;padding:8px 10px}
+.pr-acts{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.pr-link{margin-right:auto;background:none;border:0;padding:8px 2px;color:var(--muted);font-size:13px;text-decoration:underline;cursor:pointer;min-height:44px}
+.pr-foot{margin:0;font-size:12px;color:var(--muted)}
+.pr .msg:empty{display:none}
+.lg-card{display:grid;gap:6px}
+.lg-row{display:flex;justify-content:space-between;align-items:baseline;padding:0 14px;font-size:14px;color:var(--muted)}
+.lg-row b{font-family:var(--num);font-size:17px;color:var(--fg)}
+.lg-q{margin:0;font-size:16px;font-weight:700}
+.lg-rows{margin:0;font-size:14px;font-weight:700;color:var(--cash)}
+
+/* 仮番で開単中（provisional.ts）。見出しの札と同じ高さ・折り返さない */
+.prov-bar{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;color:var(--warn);background:var(--warnbg);white-space:nowrap}
+.prov-bar[hidden]{display:none}
+.save-bar{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;color:var(--bad);background:var(--badbg);white-space:nowrap}
+.save-bar[hidden]{display:none}
+/* 狭い窓（800 幅）では後半を title に回す（見出しが 1 段増えて下の保存ボタンを押さない） */
+@media (max-width: 1000px){.prov-more{display:none}}
+
+/* 捨てる前の確認（discard.ts）: 消える中身を 1 行で */
+.cf-box{width:min(640px,100%)}
+.cf-sub,.cf-note{margin:0;font-size:12px;color:var(--muted)}
+.cf-full{color:var(--warn);font-weight:700}
+.cf-scroll{max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.cf-table{width:100%;border-collapse:collapse;font-size:14px}
+.cf-table th,.cf-table td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;font-variant-numeric:tabular-nums}
+.cf-table thead th{position:sticky;top:0;background:var(--card);font-size:12px;color:var(--muted)}
+.cf-table th.k{font-weight:600;white-space:nowrap}
+.cf-table td.x{color:var(--blue)} .cf-table td.w{color:var(--web)}
+.cf-table tr.sum th,.cf-table tr.sum td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}
+.cf-acts{flex-wrap:wrap}
+/* 開いている伝票が Web で変わった（webWatch.ts） */
+.web-bar{flex-basis:100%;margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 12px;border-radius:8px;font-size:13px;font-weight:700}
+.web-bar[hidden]{display:none}
+.web-bar.changed{background:var(--warnbg);color:var(--warn)}
+.web-bar.void{background:var(--badbg);color:var(--bad)}
+.web-bar.done{background:var(--soft);color:var(--fg)}
+.web-bar .btn{height:32px}
+#rows td[data-web]{position:relative}
+#rows td[data-web]::after{content:attr(data-web);position:absolute;left:6px;bottom:1px;font-size:10px;font-weight:700;color:var(--web);pointer-events:none;white-space:nowrap}
+.tab.webdot .tab-nm::after{content:"";display:inline-block;width:7px;height:7px;margin-left:5px;border-radius:50%;background:var(--web);vertical-align:middle}
+.tab.void .tab-nm{text-decoration:line-through;color:var(--muted)}
+.btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.btn.danger:hover{background:var(--badbg)}
+
+/* 打ちかけの伝票のタブ（tabs.ts）＝ Web の標签条と同じ見た目（大王 11-19「照草稿全改」・値は frontend styles/entry-shell.css 11-13,184-366）。
+   1 枚でも出す。灰色の条・上だけ丸い 52px・選んだ標签は塗りつぶし＋白字。溢れたら横に送る */
+.tabs{display:flex;align-items:flex-end;gap:5px;padding:6px 14px 0;background:#e9eaee;border-bottom:1px solid #cdd3da;overflow-x:auto;scrollbar-width:thin;flex:none}
+.tabs[hidden]{display:none}
+.tab{display:flex;align-items:center;flex:0 1 360px;min-width:190px;max-width:360px;height:52px;border-radius:10px 10px 0 0;background:#f7f7f9;color:#1d1d1f}
+.tab:hover:not(.on){background:#eef0f3}
+.tab.on{color:#fff}
+.tab.on.buy{background:#0071e3}
+.tab.on.sale{background:#ff7900}
+.tab-go{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:8px;padding:0 4px 0 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.tab-bd{flex:none;font-style:normal;font-size:15px;font-weight:800;line-height:1.1;padding:3px 9px;border-radius:4px;border:1.5px solid currentColor}
+.tab.buy .tab-bd{color:#0071e3}
+.tab.sale .tab-bd{color:#c25e00}
+.tab.on .tab-bd{background:#fff;border-color:#fff}
+.tab.on.sale .tab-bd{color:#c25e00}
+.tab-tx{flex:1;min-width:0;display:grid;line-height:1.2}
+.tab-tx b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab-pl{font:600 16px var(--num)}
+.tab-nm{font-size:15px;font-weight:500}
+.tab.on .tab-pl{font-size:18px;font-weight:800}
+.tab.on .tab-nm{font-size:16px;font-weight:700}
+.tab-go small{flex:none;font-size:12px;font-weight:500;color:#515154;white-space:nowrap}
+.tab.on .tab-go small{font-size:13px;font-weight:700;color:#fff}
+.tab-go small[data-st="未同期"]{color:var(--warn)}
+.tab.on .tab-go small[data-st="未同期"]{color:#fff}
+.tab.dup .tab-go small::before{content:"⚠ "}
+.tab-x{flex:none;width:32px;height:32px;margin-right:6px;border:0;border-radius:4px;background:none;color:#515154;font-size:18px;cursor:pointer}
+.tab.on .tab-x{color:#fff}
+.tab-x:hover{background:rgba(0,0,0,.07)}
+.tab.on .tab-x:hover{background:rgb(255 255 255 / .22)}
+.tab-go:focus-visible,.tab-x:focus-visible,.tab-new:focus-visible{outline:2px solid #0071e3;outline-offset:-2px}
+.tab.on .tab-go:focus-visible,.tab.on .tab-x:focus-visible{outline-color:#fff}
+.tab-new{flex:none;align-self:center;width:36px;height:36px;margin:0 0 6px 4px;border:0;border-radius:8px;background:none;color:#0071e3;font-size:22px;font-weight:700;cursor:pointer;position:sticky;right:0}
+.tab-new:hover{background:rgba(0,0,0,.07)}
+
+/* 商品選択 = Web の ProductSelector（picker.html の iframe）。大窓全体に重ね、背景は中の Modal が描く */
+#web-picker { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 1000; background: transparent; color-scheme: normal; }
+/* 期限切れの入り直し窓（relogin.ts）。商品選択（#web-picker z-index 1000）の上に出す */
+.pr.rl{z-index:1100}
+.rl-note{font-size:13px}
+.rl-f{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
+.rl-f input{height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font-size:16px}
+.rl-f input:focus{outline:2px solid var(--blue);outline-offset:1px}

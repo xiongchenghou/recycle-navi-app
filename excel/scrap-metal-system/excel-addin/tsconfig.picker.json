@@ -1,0 +1,17 @@
+{
+  "//": "picker.html（Web の ProductSelector をそのまま載せる iframe）用。Web の tsconfig と同じ設定・同じ node_modules で検査する",
+  "extends": "../frontend/tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "typeRoots": ["../frontend/node_modules/@types"],
+    "paths": {
+      "@/*": ["../frontend/src/*"],
+      "@search": ["../frontend/src/utils/productSearch.ts"],
+      "@locales": ["../frontend/src/i18n/types.ts"],
+      "react": ["../frontend/node_modules/@types/react"],
+      "react/*": ["../frontend/node_modules/@types/react/*"],
+      "react-dom/*": ["../frontend/node_modules/@types/react-dom/*"]
+    }
+  },
+  "include": ["src/picker", "src/pickerBridge.ts", "src/pickerInputs.ts", "src/pickerStorage.ts", "src/pickerSession.ts", "src/pickerCache.ts", "src/uiLocale.ts", "../frontend/src/vite-env.d.ts"]
+}
