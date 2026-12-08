@@ -49,6 +49,10 @@ class ResetKeepListGuardTest {
             // 消費済みの再送束縛は excel_price_grants_consumed 側に durable で残る。
             "excel_price_grants",
 
+            // デモの種まきの境目（V237〔仮番〕）。DEMO_MODE の機械でしか行が立たず、本番では常に 0 行。
+            // 上線の初期化で消えても何も失わない（デモ機で種をまき直せば作り直される）。
+            "demo_seed_watermarks",
+
             // ── 取引履歴そのもの（アーカイブへ退避してから public を空にする） ──
             // 2026-09-01 の大王裁定で「削除」ではなく「アーカイブして隠す」に変わったので、
             // ここに載っていても<b>データが失われるわけではない</b>（archive_YYYYMMDD に残る）。

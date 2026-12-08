@@ -40,6 +40,8 @@ public class JwtAuthFilter implements HandlerInterceptor {
             // お客様に見せる「相場のうごき」頁（大王 2026-11-19 問答卡「不用登录的链接页」）。読取専用・引数なし。
             // 出すのは相場の円/kg と、官网で公開済みの品目のいまの買取価格だけ（MetalTrendController）
             "/public/metal-trend",
+            // 「デモ環境」の札を出すかだけ（演示套件・DemoController）。読取専用・引数なし・本番は常に false
+            "/public/demo-status",
             // 受付 iPad が 6 桁を打つ旧来の口（BOARD #66）。コード自体が認証材料で、
             // 端点が回数制限つきで照合する。入れたあとは X-Counter-Key の通路（COUNTER_AGENT_PATHS）
             "/counter-agent/join",

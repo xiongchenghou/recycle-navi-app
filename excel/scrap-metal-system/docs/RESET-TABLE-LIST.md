@@ -238,6 +238,7 @@ V71（`three_account_cash_closing_after_v70`）は **2026-08-31 深夜に本番�
 | テーブル | 中身 |
 |---|---|
 | `excel_price_grants` | **未使用**の一次性 grant（verifier hash のみ）。15 分で失効する使い捨てなので消えてよい。消費済みの束縛は `excel_price_grants_consumed` 側に durable で残る |
+| `demo_seed_watermarks` | デモの種まきの境目（V237〔仮番〕）。DEMO_MODE の機械でしか行が立たず、本番では常に 0 行。消えても失うものは無い |
 
 ## リセット前の追加前提（V44）
 
