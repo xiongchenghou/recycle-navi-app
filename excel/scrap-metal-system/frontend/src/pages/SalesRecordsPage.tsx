@@ -21,7 +21,8 @@ import QuantityBreakdownView from '../components/QuantityBreakdownView';
 import { SalesRecordRows, SalesCustomerRows, SalesProductRows, SalesMonthlyRows, SalesTaxAverages } from '../components/SalesRecordViews';
 import SelectField from '../components/ui/SelectField';
 import { useLayer } from '../hooks/useLayer';
-import SalesInspectionSheet, { type InspectionVoidTarget, type LedgerSearchInfo } from '../components/sales/SalesInspectionSheet';
+import SalesInspectionSheet, { type ExcelSlotHandle, type ExcelSlotInfo, type InspectionVoidTarget, type LedgerSearchInfo } from '../components/sales/SalesInspectionSheet';
+import { ExcelLedgerSlot } from '../components/sales/ExcelLedger';
 import { ledgerSearchKey, parseLedgerSearch, type LedgerSearch } from '../utils/saleLedgerSearch';
 
 // 裁定 261〔仮番〕: 画面は仕切書の一覧（SalesInspectionSheet）だけ。年度の数字・明細行・買主別・品目別・月次は
@@ -94,6 +95,9 @@ export default function SalesRecordsPage() {
   const [statsOpen, setStatsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // Excel 売鉄記録の席（裁定 307〔仮番〕）。中身は表が読み、押した時の動きは handle で表へ返す
+  const [excelInfo, setExcelInfo] = useState<ExcelSlotInfo>({ state: 'loading', at: '', count: null });
+  const excelHandleRef = useRef<ExcelSlotHandle | null>(null);
   // 窓は層の帳簿へ載せる。快捷键で抽屉の上に集計を開いたとき、抽屉が自分を最前面と思って
   // 同じ Escape で一緒に閉じていた（Modal 自身は帳簿に載らない・PR #1522 査読）
   useLayer('salesRecords:stats', statsOpen);
@@ -386,6 +390,7 @@ export default function SalesRecordsPage() {
 
   return <div className="system-page" data-system-page="SalesRecordsPage">
     <PageHeader title={t('salesRecords.title')} actions={<div className="flex items-center gap-2">
+      <ExcelLedgerSlot state={excelInfo.state} at={excelInfo.at} count={excelInfo.count} onRetry={() => excelHandleRef.current?.retry()} onOpen={() => excelHandleRef.current?.open()} />
       {/* 確認事項がある期間は角に琥珀の点（位置を取らない・111） */}
       <button type="button" aria-haspopup="dialog" data-testid="sales-records-stats-open" onClick={() => setStatsOpen(true)} className={`${action} relative border border-line bg-surface-card`}>
         {t('saleLedger.stats')}
@@ -455,6 +460,7 @@ export default function SalesRecordsPage() {
           search={search} onSearchInfo={setSearchInfo}
           onVoid={target => setVoidTarget({ ...target, from: 'sheet' })} onChanged={refreshSummaryQuietly}
           shortcutsOpen={shortcutsOpen} onShortcutsClose={() => setShortcutsOpen(false)}
+          onExcelInfo={setExcelInfo} excelHandleRef={excelHandleRef}
           onPageAction={id => { if (id === 'stats') setStatsOpen(true); else if (id === 'search') { searchRef.current?.focus(); searchRef.current?.select(); } else void exportCsv(); }} />
       </Card>
     </div>

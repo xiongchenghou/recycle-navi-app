@@ -27,7 +27,7 @@ User(日本) -> Vercel CDN(東京edge) -> React SPA (app.recycle-navi.co.jp)
 
 ## 部署现状 ⚠️
 
-**仓库 Flyway 已到 V235，下一个可用号V236。生产 2026-12-07 00:38 JST SSM只读实测为 V235、failed0，后端 app-20261206-221806-eb71e27f8.jar，前端入口 index-BubTMvyY.js（新仓库 #2 发布后）。合流前仍依main最大+1与所有分支/worktree协调，发布前再实测 `flyway_schema_history`。V78 为意图欠番，发布前复核实体与checksum。**
+**仓库 Flyway 已到 V236，下一个可用号V237。生产 2026-12-07 00:38 JST SSM只读实测为 V235、failed0，后端 app-20261206-221806-eb71e27f8.jar，前端入口 index-BubTMvyY.js（新仓库 #2 发布后）。合流前仍依main最大+1与所有分支/worktree协调，发布前再实测 `flyway_schema_history`。V78 为意图欠番，发布前复核实体与checksum。**
 
 > V98 = 会社しらべ（`V98__lookup_devices.sql`）。2026-09-16 15:29 に `DEPLOY_WITH_MIGRATION=1` で本番適用済み。
 
@@ -226,7 +226,7 @@ sudo journalctl -u scrap-metal -n 100     # Last 100 lines
 | JWT_SECRET | Yes | - | JWT signing key (openssl rand -base64 48) |
 | CORS_ORIGINS | Yes | - | https://app.recycle-navi.co.jp,https://kaisha.recycle-navi.co.jp,http://localhost:* （会社しらべの本番 origin を**精確に**列挙する。`https://*.vercel.app` は書かない） |
 | AUTH_ENABLED | No | true | Enable JWT auth |
-| FLYWAY_ENABLED | No | true | Flyway 迁移(唯一 DDL 事实源,当前V1-V235候补・下一个可用号V236 — 候补号按规则A合流时确定；生产以 `flyway_schema_history` 实测为准) |
+| FLYWAY_ENABLED | No | true | Flyway 迁移(唯一 DDL 事实源,当前V1-V236候补・下一个可用号V237 — 候补号按规则A合流时确定；生产以 `flyway_schema_history` 实测为准) |
 | SCANNER_AGENT_KEY | No | (空) | 扫描代理通道共享密钥(`X-Scanner-Key`, V74)。**必须与 VBA_API_KEY 不同** —— 9/1 切源会清空 VBA 键;未设置时 `/scanner-agent/poll` 与 `/scanner-agent/jobs/**` 整体 403(fail-closed) |
 | COMPANY_LOOKUP_ENABLED | No | false | 会社しらべ（kaisha.recycle-navi.co.jp・V98）の端末通路 `/company-lookup/*` を開く。**既定 false = 閉じている**（fail-closed）。本番で使うときだけ true |
 | COMPANY_LOOKUP_COOKIE_SECURE | No | true | 端末令牌 Cookie の Secure 属性。本番は true のまま。Vite proxy 越し（http://localhost）の実測でだけ false |

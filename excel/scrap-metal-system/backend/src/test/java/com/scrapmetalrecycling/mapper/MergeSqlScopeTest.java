@@ -103,6 +103,8 @@ class MergeSqlScopeTest {
                 // 重複客户工作台 W1（A 審 F3）: 預かり証件の紐付け先・社名点検の控え
                 "UPDATE customer_id_document_intake", "UPDATE company_name_reviews",
                 "UPDATE customer_id_scan_jobs",
+                // V236〔仮番〕Excel の会社名 → 買主（裁定 307）。残すと統合済みの客へ売り伝票を探しに行く
+                "UPDATE excel_buyer_aliases",
                 // V80 来場車両。付け替えないと「この車はこの人」の学習と窓口の登録写真が
                 // 統合元に取り残され、名寄せした翌日から同じ車が unknown に戻る
                 "UPDATE vehicle_customer_links", "UPDATE customer_portraits",
