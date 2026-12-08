@@ -78,7 +78,7 @@ export PATH="/c/Program Files/nodejs:$PATH"
 
 ## API エンドポイント
 
-**一覧は `skills/SKILL-backend-api.md`**（134 Controller、権限注解つき）。ここには置かない。
+**一覧は `skills/SKILL-backend-api.md`**（135 Controller、権限注解つき）。ここには置かない。
 権限は三層一致（メニュー `navConfig.ts` = ルート `RequireRole` = API `@RequireRole`）で、
 `navConfig.test.ts` と `F6PermissionBoundaryTest` が機械で突き合わせる。
 操作員の**物理削除の門**（痕跡があれば 409）と**税理士報告の預検 12b/13 の意味**は

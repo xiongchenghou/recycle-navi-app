@@ -4563,6 +4563,15 @@ CREATE TABLE retention_absence_episodes (
 );
 CREATE INDEX idx_retention_absence_flagged ON retention_absence_episodes (flagged_on);
 
+-- V237〔仮番〕: 演示套件。会社名・許可番号の行を company_settings から読む＋デモの種まきの境目
+ALTER TABLE company_settings ADD COLUMN IF NOT EXISTS legal_ledger_footer VARCHAR(200);
+ALTER TABLE company_settings ADD COLUMN IF NOT EXISTS report_brand_name VARCHAR(60);
+CREATE TABLE IF NOT EXISTS demo_seed_watermarks (
+    table_name VARCHAR(80) PRIMARY KEY,
+    max_id     BIGINT      NOT NULL,
+    seeded_at  TIMESTAMP   NOT NULL
+);
+
 -- V60: three-account cash closing fact model.
 --
 -- The legacy daily_cash_counts table remains the source for existing reports.  Its four
@@ -6546,12 +6555,3 @@ COMMENT ON TABLE cash_events IS 'Append-only authenticated cash event headers; l
 COMMENT ON TABLE cash_postings IS 'Append-only signed per-account postings with monotonic account sequence';
 COMMENT ON TABLE cash_close_versions IS 'Immutable close revisions preserving E, A0, V, settlement, Af and next opening';
 COMMENT ON TABLE restricted_cash_envelopes IS 'Restricted overage custody sub-ledger stored in SAFE_RESERVE, never a fourth spendable account';
-
--- V237〔仮番〕: 演示套件。会社名・許可番号の行を company_settings から読む＋デモの種まきの境目
-ALTER TABLE company_settings ADD COLUMN IF NOT EXISTS legal_ledger_footer VARCHAR(200);
-ALTER TABLE company_settings ADD COLUMN IF NOT EXISTS report_brand_name VARCHAR(60);
-CREATE TABLE IF NOT EXISTS demo_seed_watermarks (
-    table_name VARCHAR(80) PRIMARY KEY,
-    max_id     BIGINT      NOT NULL,
-    seeded_at  TIMESTAMP   NOT NULL
-);

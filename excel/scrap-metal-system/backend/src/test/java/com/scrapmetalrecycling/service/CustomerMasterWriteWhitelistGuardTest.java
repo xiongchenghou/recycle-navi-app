@@ -29,6 +29,7 @@ class CustomerMasterWriteWhitelistGuardTest {
                     + "|customerService\\.(update|create)\\(|fillDeclaredFields\\(|updateContactInfo\\(|applyIdDocumentFill\\(");
 
     private static final Map<String, String> ALLOWED = new TreeMap<>(Map.ofEntries(
+            Map.entry("demo/DemoSeeder.java", "演示套件の種まき（DEMO_MODE=true かつ空の DB のときだけ・架空のお客様を作る。本番では DEMO_MODE を設定しないので走らない）"),
             Map.entry("controller/CustomerController.java", "客户管理の編集・新規（操作員が押した保存）／declared-fields（受付の申告を主档の空欄だけへ。上書きしない）／車牌補完（expected 付き）"),
             Map.entry("mapper/CustomerMergeMapper.java", "顧客統合（CustomerMergeService から呼ぶだけ）: 口コミのお願いの回数を足し最後の時刻は遅いほう・統合元は 0 へ（大王 11-14 卡答 Q2）。氏名・住所・電話は書かない"),
             Map.entry("mapper/CustomerMapper.java", "取引統計・車号・アーカイブ列などの SQL（氏名・住所・電話の @Update は無い）"),
