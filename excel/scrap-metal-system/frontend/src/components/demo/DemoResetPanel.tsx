@@ -45,12 +45,14 @@ export default function DemoResetPanel() {
       </Button>
       {preview && (
         <Modal title={t('demo.reset.title')} ariaLabel={t('demo.reset.title')} onClose={() => { if (!busy) setPreview(null); }}>
+          <div className="px-5 pb-5">
           <ul className="mb-4 list-disc pl-5 text-sm text-content" data-testid="demo-reset-lines">
             {demoResetLines(preview).map(l => <li key={l.key}>{t(l.key, { count: l.count })}</li>)}
           </ul>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setPreview(null)} disabled={busy}>{t('demo.reset.cancel')}</Button>
             <Button variant="primary" onClick={() => { void confirm(); }} disabled={busy} data-testid="demo-reset-confirm">{t('demo.reset.confirm')}</Button>
+          </div>
           </div>
         </Modal>
       )}
