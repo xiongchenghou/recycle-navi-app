@@ -29,6 +29,8 @@ import type { Product } from './suggest';
 import { applyModLabels, modLabel } from './platformKey';
 import { SCALE_METER_PALETTES, readScaleMeterColor, writeScaleMeterColor } from './scaleMeterColor';
 import { AUTO_OPEN_MS, SERVER_DOWN, reachable, sharedRuntime } from './entry';
+import { createSalePanel } from './salePanel';
+import { isSaleBook } from './saleLedgerBook';
 
 const T0 = performance.now();
 const API_BASE: string = import.meta.env.VITE_API_BASE || '/api'; // 本機の小服務（と dev の vite）が /api を後端へ転送する
@@ -101,6 +103,7 @@ function today() {
 function showLogin() {
   $('login').hidden = false;
   $('entry').hidden = true;
+  $('sale').hidden = true;
   $<HTMLInputElement>('lg-code').focus();
 }
 
@@ -752,6 +755,7 @@ async function doLogin(code: string, pw: string): Promise<string | null> {
     $<HTMLInputElement>('lg-pw').value = '';
     $('lg-err').textContent = '';
     try { localStorage.setItem('xl.lastLoginCode', code.trim()); } catch { /* 覚えられなくても入れる */ }
+    if (sale) { sale.afterLogin(); return null; } // 売鉄記録のブック: 開単の物は起こさない
     if (child && childAwaitLogin) { childAwaitLogin = false; await sendInit(); } // 初回: ここで初めて開単画面へ
     else child?.send({ t: 'session', session: session! }); // 開いている大窓（と商品選択）へ新しい鍵
     showEntry();
@@ -860,6 +864,28 @@ function wire() {
   setInterval(() => { if (session) { void pullNow(); void checkHand(); } }, PULL_MS);
 }
 
+/** 売鉄記録のブック（売鉄記録があり伝票台帳が無い）なら売鉄の面板だけ（openBook は開単のシートを作るので呼ばない） */
+let sale: ReturnType<typeof createSalePanel> | undefined;
+function startSale() {
+  sale = createSalePanel({ api, toLogin: () => { session = undefined; save('xl.session', undefined); showLogin(); }, operatorName: () => session?.operatorName ?? '' });
+  sale.wire();
+  $('lg-btn').addEventListener('click', async () => {
+    $('lg-err').textContent = '';
+    const err = await doLogin($<HTMLInputElement>('lg-code').value.trim(), $<HTMLInputElement>('lg-pw').value);
+    if (err) $('lg-err').textContent = err;
+  });
+  $('lg-pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('lg-btn').click(); });
+  $('lg-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('lg-pw').focus(); });
+  $('sl-logout').addEventListener('click', () => { session = undefined; save('xl.session', undefined); showLogin(); });
+  if (session) sale.show(); else showLogin();
+  report('panel_ready', performance.now() - T0, { sale: true });
+}
+
+async function boot() {
+  if (inExcel() && await isSaleBook()) return startSale();
+  start();
+}
+
 function start() {
   book = openBook();
   book.onLedgerChanged?.(() => { handDirty = true; });
@@ -876,5 +902,5 @@ function start() {
 }
 
 const O = (globalThis as any).Office;
-if (O?.onReady) O.onReady(() => start());
+if (O?.onReady) O.onReady(() => void boot());
 else start();
