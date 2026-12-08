@@ -41,6 +41,7 @@ public class DailyBusinessReportService {
 
     /** 日結を締めた直後に呼ぶ。例外は投げない。 */
     public void onDayClosed(LocalDate date) {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("営業日報（締め済）")) return;
         try {
             LocalDateTime at = now();
             notificationService.notifyDailyReport(build(date, true, at), extras(date, at));
@@ -52,6 +53,7 @@ public class DailyBusinessReportService {
     /** 毎日 19:00（JST）: 今日がまだ締まっていなければ未締めの版を送る。 */
     @Scheduled(cron = "${app.daily-report.unclosed-cron:0 0 19 * * *}", zone = "Asia/Tokyo")
     public void sendUnclosedIfNeeded() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("営業日報（未締め）")) return;
         LocalDate today = JstBusinessDate.today();
         try {
             if (isClosed(closingRow(today))) return;
@@ -71,6 +73,7 @@ public class DailyBusinessReportService {
      */
     @Scheduled(cron = "${app.daily-report.reconcile-cron:0 */10 * * * *}", zone = "Asia/Tokyo")
     public void reconcileClosedReports() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("営業日報の補償")) return;
         try {
             if (!notificationService.hasDailyReportChannel()) return;
         } catch (Exception e) {

@@ -60,6 +60,7 @@ public class PriceOutboxScheduler {
     @Scheduled(fixedDelayString = "${app.public-price.dispatcher.poll-ms:30000}",
                initialDelayString = "${app.public-price.dispatcher.initial-delay-ms:15000}")
     public void tick() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("官網への価格送り")) return;
         try {
             if (dispatcher.isPaused()) {
                 return;   // リセット前提の停止中は租約回収も含めて何も触らない
@@ -91,6 +92,7 @@ public class PriceOutboxScheduler {
     @Scheduled(fixedDelayString = "${app.public-price.reservation-reconciler.poll-ms:300000}",
                initialDelayString = "${app.public-price.reservation-reconciler.initial-delay-ms:60000}")
     public void reconcileReservations() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("価格予約の回収")) return;
         try {
             if (dispatcher.isPaused()) {
                 return;

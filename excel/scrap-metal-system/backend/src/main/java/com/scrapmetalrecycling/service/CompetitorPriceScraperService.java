@@ -177,6 +177,7 @@ public class CompetitorPriceScraperService {
      */
     @Scheduled(cron = "0 30 9 * * *", zone = "Asia/Tokyo")
     public void scheduledFetchDaily() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("他社価格の定時取得")) return;
         scheduledFetch();
     }
 
@@ -388,6 +389,7 @@ public class CompetitorPriceScraperService {
     // ========================================================================
     @Transactional
     public Map<String, List<CompetitorPriceDTO>> fetchAll() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("他社価格の取得")) return new LinkedHashMap<>();
         // 「比較しない」社は取りに行かない（大王 2026-12-03：オフ＝取得も止める）
         Set<String> enabled = competitorSettings.enabledCodes();
         Map<String, List<CompetitorPriceDTO>> result = new LinkedHashMap<>();
@@ -402,6 +404,7 @@ public class CompetitorPriceScraperService {
     // ========================================================================
     @Transactional
     public List<CompetitorPriceDTO> fetchShinei() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("他社価格の取得（新栄）")) return new ArrayList<>();
         log.info("新栄通商の価格を取得中: {}", SHINEI_URL);
         List<CompetitorPriceDTO> results = new ArrayList<>();
 
@@ -436,6 +439,7 @@ public class CompetitorPriceScraperService {
     // ========================================================================
     @Transactional
     public List<CompetitorPriceDTO> fetchOhata() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("他社価格の取得（大畑）")) return new ArrayList<>();
         log.info("大畑商事の価格を取得中: {}", OHATA_URL);
         List<CompetitorPriceDTO> results = new ArrayList<>();
 
@@ -470,6 +474,7 @@ public class CompetitorPriceScraperService {
     // ========================================================================
     @Transactional
     public List<CompetitorPriceDTO> fetchSunbeam() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("他社価格の取得（サンビーム）")) return new ArrayList<>();
         log.info("サンビームの価格を取得中: {}", SUNBEAM_URL);
         List<CompetitorPriceDTO> results = new ArrayList<>();
         try {

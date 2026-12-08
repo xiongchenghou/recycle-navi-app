@@ -124,6 +124,7 @@ public class ProductWebsiteImageService {
     /** 5 分ごとの補償: 未送達・失敗（上限内）を拾い直す。 */
     @Scheduled(fixedDelay = 300_000, initialDelay = 90_000)
     public void tick() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("官網への画像送り（補償）")) return;
         if (!productPublicControlEnabled) return;
         List<Long> productIds = jdbc.query(
                 "SELECT DISTINCT product_id FROM product_website_images "
@@ -140,6 +141,7 @@ public class ProductWebsiteImageService {
      * 呼ばれる。失敗はこの中で握って状態機に記録する — 呼び出し元へ漏らさない。
      */
     public void pushProduct(long productId) {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("官網への画像送り")) return;
         try {
             List<Map<String, Object>> rows = jdbc.queryForList(
                     "SELECT i.slot, i.mime, i.sha256, i.image_bytes, p.canonical_code "

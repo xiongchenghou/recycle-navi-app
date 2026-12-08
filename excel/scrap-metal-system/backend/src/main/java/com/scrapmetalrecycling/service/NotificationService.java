@@ -501,6 +501,7 @@ public class NotificationService {
      * メール送信
      */
     public boolean sendEmail(String subject, String body) {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("メール送信")) return false;
         NotificationSettings settings = getEffectiveSettings();
         if (!Boolean.TRUE.equals(settings.getEmailEnabled())) {
             log.info("Email notification is disabled");
@@ -541,6 +542,7 @@ public class NotificationService {
      */
     public void sendEmailWithAttachment(String to, String subject, String body,
                                         String attachmentName, byte[] attachment) {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("メール送信（添付）")) throw new IllegalStateException("デモ環境ではメールを送りません");
         NotificationSettings settings = getEffectiveSettings();
         if (!Boolean.TRUE.equals(settings.getEmailEnabled())) {
             throw new IllegalStateException("メール通知が無効です（通知設定で有効化してください）");
@@ -608,6 +610,7 @@ public class NotificationService {
      * LINE Bot API でメッセージ送信
      */
     public boolean sendLineMessage(String message) {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("LINE 送信")) return false;
         NotificationSettings settings = getEffectiveSettings();
         if (!Boolean.TRUE.equals(settings.getLineEnabled())) {
             log.info("LINE notification is disabled");
@@ -789,6 +792,7 @@ public class NotificationService {
     }
 
     private boolean postSlack(String raw, String json) {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("Slack 送信")) return false;
         if (raw == null || raw.isBlank()) {
             log.warn("Slack webhook URL not configured");
             return false;
@@ -1473,6 +1477,7 @@ public class NotificationService {
      * <p>失敗は false を返すだけ（例外は投げない）— {@link #sendEmail} と同じ規約。</p>
      */
     public boolean sendEmailHtml(String subject, String html, String plainAlt) {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("メール送信（HTML）")) return false;
         NotificationSettings settings = getEffectiveSettings();
         if (!Boolean.TRUE.equals(settings.getEmailEnabled())) {
             log.info("Email notification is disabled");

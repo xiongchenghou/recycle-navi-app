@@ -59,6 +59,7 @@ public class MetalMarketReportService {
     /** 毎週月曜 07:30: 前週の周报。 */
     @Scheduled(cron = "${app.metal-report.weekly-cron:0 30 7 * * MON}", zone = "Asia/Tokyo")
     public void sendWeekly() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("金属周報")) return;
         LocalDate asOf = JstBusinessDate.today().minusDays(1);
         try {
             Weekly w = MetalMarketReport.weekly(inputs(asOf));
@@ -74,6 +75,7 @@ public class MetalMarketReportService {
     @Scheduled(cron = "${app.metal-report.flash-lme-cron:0 45 7 * * MON-SAT}", zone = "Asia/Tokyo")
     @Scheduled(cron = "${app.metal-report.flash-jx-cron:0 5 9,12,15 * * MON-FRI}", zone = "Asia/Tokyo")
     public void checkFlash() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("金属快報")) return;
         LocalDate today = JstBusinessDate.today();
         try {
             Inputs in = inputs(today);
@@ -111,6 +113,7 @@ public class MetalMarketReportService {
      * @return 送れたか
      */
     public boolean sendWeeklyTest(LocalDate asOf) {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("金属周報（テスト）")) return false;
         Weekly w = MetalMarketReport.weekly(inputs(asOf));
         return notificationService.notifyMetalMarketEmail("METAL_WEEKLY_TEST:" + now(), WEEKLY_EVENT, "[测试] " + w.subject(),
                 MetalMarketReportEmail.weeklyPlain(w), MetalMarketReportEmail.weeklyHtml(w, appUrl));

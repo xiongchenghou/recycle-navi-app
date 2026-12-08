@@ -99,6 +99,7 @@ public class DatabaseBackupService {
      */
     @Scheduled(cron = "${app.backup.cron:0 0 2 * * *}", zone = "Asia/Tokyo")
     public void scheduledBackup() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("定時バックアップ")) return;
         if (!enabled) {
             log.debug("データベースバックアップは無効化されています");
             return;
@@ -118,6 +119,7 @@ public class DatabaseBackupService {
      * @return 作成されたバックアップファイル名
      */
     public String executeBackup() throws IOException, InterruptedException {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("バックアップ")) throw new IllegalStateException("デモ環境ではバックアップを取りません");
         Path dir = Paths.get(backupDir);
         Files.createDirectories(dir);
         restrictDirToOwner(dir);

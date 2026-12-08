@@ -94,6 +94,7 @@ public class ReceivableReminderService {
      */
     @Scheduled(cron = "${app.receivable-reminder.cron:0 0 9 * * *}", zone = "Asia/Tokyo")
     public void morningReminder() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("売掛金リマインダ")) return;
         if (!enabled) {
             log.debug("売掛金リマインダは properties で無効");
             return;
@@ -117,6 +118,7 @@ public class ReceivableReminderService {
      * @return sent / targetCustomers / targetShipments / reason（画面のトースト用）
      */
     public Map<String, Object> runOnce() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("売掛金リマインダ（今すぐ）")) return result(false, 0, 0, "デモ環境では送りません");
         // 二重起動ガード: 定期実行と「今すぐ実行」の同時撃発・連打での二重送信を防ぐ
         if (!running.compareAndSet(false, true)) {
             return result(false, 0, 0, "リマインダは実行中です");

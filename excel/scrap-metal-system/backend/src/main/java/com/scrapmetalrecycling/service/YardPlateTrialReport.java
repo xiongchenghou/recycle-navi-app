@@ -58,6 +58,7 @@ public class YardPlateTrialReport {
 
     @Scheduled(cron = "0 0 21 * * *", zone = "Asia/Tokyo")
     public void nightly() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("車番の夜報")) return;
         if (!readEnabled) return;
         try {
             LocalDate day = JstBusinessDate.today();
