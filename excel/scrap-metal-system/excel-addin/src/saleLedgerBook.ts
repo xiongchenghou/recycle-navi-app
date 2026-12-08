@@ -113,6 +113,7 @@ export async function readForSend(newId: () => string, onStep: (s: string) => vo
     const ids = (idCol.values as unknown[][]).map((l) => String(l[0] ?? ''));
 
     let prepared = false;
+    let before = '';
     if (ids[header.row] !== ID_HEADER) {
       if (ids.some((v) => v.trim() !== '')) throw new NotSent(`右端（${ID_COL} 列）に何か入っています。${ID_COL} 列を空けてから押してください`);
       if (!supported('1.10')) throw new NotSent('この Excel が古く、コピーが作れません');
@@ -120,11 +121,12 @@ export async function readForSend(newId: () => string, onStep: (s: string) => vo
       const now = new Date();
       const p = (n: number) => String(n).padStart(2, '0');
       const copy = ws.copy(Excel.WorksheetPositionType.end);
-      copy.name = `_売鉄記録_控え_${p(now.getMonth() + 1)}${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}`;
+      copy.name = `売鉄記録_控え_${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}${p(now.getHours())}${p(now.getMinutes())}`;
       const a = ws.getRange(`A1:${LAST_COL}${last}`); a.load('formulas');
       const b = copy.getRange(`A1:${LAST_COL}${last}`); b.load('formulas');
       await ctx.sync();
-      if (JSON.stringify(a.formulas) !== JSON.stringify(b.formulas)) {
+      before = JSON.stringify(a.formulas);
+      if (before !== JSON.stringify(b.formulas)) {
         copy.delete();
         await ctx.sync();
         throw new NotSent('コピーが元と合いません。売鉄記録には何も書いていません');
@@ -156,6 +158,12 @@ export async function readForSend(newId: () => string, onStep: (s: string) => vo
     }
     if (prepared || built.idWrites.length || newBook) {
       await ctx.sync();
+      if (prepared) {
+        // 足した後も A:N は一字も変わっていないこと（変わっていたら保存せず止める・写しは残す）
+        const after = ws.getRange(`A1:${LAST_COL}${last}`); after.load('formulas');
+        await ctx.sync();
+        if (JSON.stringify(after.formulas) !== before) throw new NotSent('番号の列を足したら元の表が変わりました。保存していません。Excel を保存せずに閉じてください');
+      }
       // 番号を書いたら保存（保存できなければ送らない・上の説明）
       const url = String(Office.context.document?.url ?? '');
       if (!/[\\/]/.test(url)) throw new NotSent('まだ保存されていないファイルです。名前を付けて保存してから押してください');
