@@ -59,7 +59,9 @@ export const SHORTCUT_ACTIONS = [
   // 明細を iPad から下ろす（撤回・大王 2026-11-25 問答卡「D 确认前随时撤回」）。送ってあり客が確定する前だけ効き、既定は持たない（裁定 234）
   'withdrawDetails',
   // 記入済の買取の「この取引を取消」—— 確認の窓を開くだけ（裁定 234・既定は未設定）
-  'voidTransaction'] as const;
+  'voidTransaction',
+  // 演示套件「仮スキャン（デモ）」（2026-12-09）。デモ環境・受付中の表のタブだけ効き、既定は持たない（裁定 234）
+  'demoTestScan'] as const;
 export type ShortcutActionId = typeof SHORTCUT_ACTIONS[number];
 export type ShortcutBindings = Record<ShortcutActionId, string | null>;
 
@@ -134,6 +136,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBindings = {
   counterGoneRestart: null,
   withdrawDetails: null,
   voidTransaction: null,
+  demoTestScan: null,
   scaleWake: null,
   updateNotes: null,
   retentionHint: null,
@@ -209,6 +212,7 @@ export const SHORTCUT_LABEL_KEY: Record<ShortcutActionId, TranslationKey> = {
   counterGoneRestart: 'shortcutSettings.action.counterGoneRestart',
   withdrawDetails: 'shortcutSettings.action.withdrawDetails',
   voidTransaction: 'shortcutSettings.action.voidTransaction',
+  demoTestScan: 'shortcutSettings.action.demoTestScan',
   scaleWake: 'shortcutSettings.action.scaleWake',
   updateNotes: 'shortcutSettings.action.updateNotes',
   retentionHint: 'shortcutSettings.action.retentionHint',

@@ -31,6 +31,7 @@ import { useI18n } from '../i18n/useI18n';
 import { useRouteScrollRestoration } from '../hooks/useRouteScrollRestoration';
 import '../styles/entry-shell.css';
 import '../styles/system-design.css';
+import DemoBadge from './demo/DemoBadge';
 
 
 /* ═══════════════════════════════════════════
@@ -648,6 +649,8 @@ export default function Layout() {
   const content = (
     <main ref={contentRef} className="system-content flex-1 min-w-0 overflow-auto pb-[calc(64px+env(safe-area-inset-bottom,0px))] [@media(min-width:768px)_and_(pointer:fine)]:pb-0">
       <CounterScreenQuotaBanner />
+      {/* 演示套件の「デモ環境」札。fixed で右上に浮かぶ・押せない（111）。本番は何も描かない */}
+      <DemoBadge />
       {/* 署名到着の札と F8（大王 2026-09-26）。fixed で右上に浮かぶので置き場所は流れに影響しない。
           PageTransition の外 —— 頁を移っても札が消えない・張り直されない */}
       <IpadArrivalCards />

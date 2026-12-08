@@ -1006,6 +1006,8 @@ export default function TabBar({
     // 明細の撤回（2026-11-25）。表に出ているタブの送る釦が受ける
     withdrawDetails: () => { window.dispatchEvent(new CustomEvent(ORDER_SHORTCUT_EVENT, { detail: 'withdrawDetails' })); },
     voidTransaction: () => { window.dispatchEvent(new CustomEvent(ORDER_SHORTCUT_EVENT, { detail: 'voidTransaction' })); },
+    // 仮スキャン（デモ）。表に出ているタブの「更多」の釦が受ける（デモ環境・受付中だけ）
+    demoTestScan: () => { window.dispatchEvent(new CustomEvent(ORDER_SHORTCUT_EVENT, { detail: 'demoTestScan' })); },
     scaleWake: () => { window.dispatchEvent(new CustomEvent(ORDER_SHORTCUT_EVENT, { detail: 'scaleWake' })); },
     // 更新内容の小窓（大王 2026-11-19）。菜单栏の会社ロゴの席（NavNewBuildSlot）が受ける
     updateNotes: () => { window.dispatchEvent(new CustomEvent(ORDER_SHORTCUT_EVENT, { detail: 'updateNotes' })); },

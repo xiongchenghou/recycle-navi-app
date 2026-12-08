@@ -1,4 +1,5 @@
 import CounterFaceLookupPanel from '../components/settings/CounterFaceLookupPanel';
+import DemoResetPanel from '../components/demo/DemoResetPanel';
 import { useState, useEffect, useRef, useMemo, useId } from 'react';
 import type { CompanySettings } from '../types';
 import { companySettingsApi } from '../api/companySettings';
@@ -161,6 +162,8 @@ export default function CompanySettingsPage() {
     <div className="system-page" data-system-page="CompanySettingsPage">
       <PageHeader title={t('companySettings.title')} subtitle={t('companySettings.subtitle')} />
       <div className="px-4 pb-[calc(96px+env(safe-area-inset-bottom,0px))] md:px-6 [@media(min-width:768px)_and_(pointer:fine)]:pb-6 max-w-4xl">
+        {/* 演示套件「デモをリセット」: デモ環境・管理者だけ描く（本番は null） */}
+        <DemoResetPanel />
         <div role="tablist" aria-label={t('companySettings.title')} className="mb-5 flex gap-1 overflow-x-auto border-b border-line">
           {COMPANY_SETTINGS_TABS.map((key) => (
             <button key={key} type="button" role="tab" id={`company-tab-${key}`} aria-selected={tab === key}
