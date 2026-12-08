@@ -107,13 +107,13 @@ export function excelGhostGroups(groups: readonly ExcelGroupView[], slipKeys: Re
 }
 
 /** 要確認の窓の区分 */
-export type ExcelReviewKind = 'buyer' | 'review' | 'deleted' | 'manual';
+export type ExcelReviewKind = 'buyer' | 'review' | 'duplicate' | 'deleted' | 'manual';
 
 export interface ExcelReviewItem {
   kind: ExcelReviewKind;
   key: string;
   group: ExcelGroupView;
-  /** review / deleted のとき対象の行 */
+  /** review / duplicate / deleted のとき対象の行 */
   rows: ExcelRowView[];
 }
 
@@ -132,8 +132,11 @@ export function excelReviewItems(groups: readonly ExcelGroupView[]): ExcelReview
       seenCompany.add(g.companyKey);
       out.push({ kind: 'buyer', key: `buyer|${g.companyKey}`, group: g, rows: [] });
     }
-    const reviewRows = g.rows.filter(r => r.pendingReason || r.duplicate);
-    if ((needs.includes('REVIEW') || needs.includes('DUPLICATE')) && reviewRows.length > 0) out.push({ kind: 'review', key: `review|${base}`, group: g, rows: reviewRows });
+    // 「この内容で正しい」は保留の版（pendingReason）にしか効かない。重なった行は別の区分で「この本の行を数えない」を選ぶ
+    const reviewRows = g.rows.filter(r => r.pendingReason);
+    if (needs.includes('REVIEW') && reviewRows.length > 0) out.push({ kind: 'review', key: `review|${base}`, group: g, rows: reviewRows });
+    const dupRows = g.rows.filter(r => r.duplicate);
+    if (needs.includes('DUPLICATE') && dupRows.length > 0) out.push({ kind: 'duplicate', key: `duplicate|${base}`, group: g, rows: dupRows });
     const deleted = g.rows.filter(r => r.state === 'SUSPECT_DELETED');
     if (needs.includes('SUSPECT_DELETED') && deleted.length > 0) out.push({ kind: 'deleted', key: `deleted|${base}`, group: g, rows: deleted });
     if (needs.includes('HAND_DIFF') && g.buyerId != null) out.push({ kind: 'manual', key: `manual|${base}`, group: g, rows: [] });
@@ -146,7 +149,7 @@ export function excelGhostOpensReview(g: ExcelGroupView): boolean {
   return excelReviewItems([g]).length > 0;
 }
 
-export const EXCEL_REVIEW_KINDS: readonly ExcelReviewKind[] = ['buyer', 'review', 'deleted', 'manual'];
+export const EXCEL_REVIEW_KINDS: readonly ExcelReviewKind[] = ['buyer', 'review', 'duplicate', 'deleted', 'manual'];
 
 /** 抽屉の Excel 段の一言（何をしたか／なぜしなかったか） */
 export function excelResultKey(kind: ExcelChipKind): `saleExcel.result.${ExcelChipKind}` {

@@ -83,6 +83,11 @@ describe('excelReviewItems', () => {
     expect(items[1].rows.map(r => r.clientId)).toEqual(['c1']);
     expect(items[2].rows.map(r => r.clientId)).toEqual(['c2']);
   });
+  it('2 つの本に同じ行は「中身が変わった行」（この内容で正しい）へ混ぜず、別の区分で出す', () => {
+    const items = excelReviewItems([grp({ needs: ['DUPLICATE'], rows: [row({ duplicate: true }), row({ workbookId: 'wb2', clientId: 'c9', duplicate: true })] })]);
+    expect(items.map(i => i.kind)).toEqual(['duplicate']);
+    expect(items[0].rows.map(r => r.clientId)).toEqual(['c1', 'c9']);
+  });
   it('買主が分からない組の手入力差は出さない（先に買主を結ぶ）', () => {
     expect(excelReviewItems([grp({ buyerId: null, needs: ['HAND_DIFF'] })])).toEqual([]);
   });

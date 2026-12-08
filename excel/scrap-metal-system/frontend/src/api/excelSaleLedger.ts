@@ -87,6 +87,9 @@ export const excelSaleLedgerApi = {
     client.post<void>('/sales-records/inspection/excel/deleted/remove', row),
   dismissDeleted: (row: ExcelRowRef) =>
     client.post<void>('/sales-records/inspection/excel/deleted/dismiss', row),
+  /** 2 つの本に同じ行: この本の行を数えない */
+  ignoreCopy: (row: ExcelRowRef) =>
+    client.post<void>('/sales-records/inspection/excel/duplicate/ignore', row),
   choose: (date: string, customerId: number, choice: 'EXCEL' | 'MANUAL') =>
     client.post<void>('/sales-records/inspection/excel/choose', { date, customerId, choice }),
   resolveCopy: (snapshotId: string, accept: boolean) =>

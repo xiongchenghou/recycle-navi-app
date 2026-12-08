@@ -77,7 +77,7 @@ CREATE TABLE excel_sale_row_heads (
     updated_at       TIMESTAMP    NOT NULL,
     updated_by       VARCHAR(128),
     PRIMARY KEY (workbook_id, client_id),
-    CONSTRAINT excel_sale_row_heads_state CHECK (state IN ('ACTIVE', 'SUSPECT_DELETED', 'REMOVED', 'DISMISSED')),
+    CONSTRAINT excel_sale_row_heads_state CHECK (state IN ('ACTIVE', 'SUSPECT_DELETED', 'REMOVED', 'DISMISSED', 'IGNORED_COPY')),
     CONSTRAINT excel_sale_row_heads_reason CHECK (pending_reason IS NULL OR pending_reason IN ('CONTENT_MISMATCH', 'IDENTITY_CHANGED'))
 );
 CREATE INDEX idx_excel_sale_row_heads_date ON excel_sale_row_heads (row_date);

@@ -246,6 +246,79 @@ class ExcelSaleLedgerIntegrationTest {
         assertThat(((BigDecimal) item(s.getId()).get("net_weight")).compareTo(new BigDecimal("2140"))).isZero();
     }
 
+    private void correctNet(long slipId, String product, String net) {
+        long itemId = jdbc.queryForObject("SELECT id FROM slip_items WHERE slip_id=? AND line_no=1", Long.class, slipId);
+        SaleCorrectionRequest.Line l = new SaleCorrectionRequest.Line();
+        l.setItemId(itemId);
+        l.setProductName(product);
+        l.setGrossWeight(new BigDecimal(net));
+        l.setEmptyWeight(BigDecimal.ZERO);
+        l.setDustRate(BigDecimal.ZERO);
+        l.setOwnDeduction(BigDecimal.ZERO);
+        l.setUnitPrice(new BigDecimal("50"));
+        l.setPriceTaxMode("EXCL");
+        SaleCorrectionRequest cr = new SaleCorrectionRequest();
+        cr.setVersion(version(slipId));
+        cr.setItems(new ArrayList<>(List.of(l)));
+        slipService.correctSaleRecord(slipId, cr, "admin1");
+    }
+
+    @Test
+    @DisplayName("判断の後に人が伝票を直していたら、Excel の数で上書きしない（判断に使った版で訂正し、版違いで止まる）")
+    void handEditBetweenJudgementAndApplyIsNotOverwritten() {
+        Customer c = buyer("試験 鉄鋼辛");
+        SlipDTO s = sale(c, "試験HR");
+        excel.sync(send("wb-" + UUID.randomUUID(), null, List.of(row("k1", 2, "試験鉄鋼辛", "試験HR", "2150", "51"))), "事務員");
+        // 対応だけ付け（設定はまだ）、その時点の判断を取っておく
+        jdbc.update("INSERT INTO excel_buyer_aliases (match_key, raw_name, customer_id, created_at, created_by) VALUES (?, ?, ?, now(), 't')",
+                com.scrapmetalrecycling.util.ExcelSaleLedgerJudge.key("試験鉄鋼辛"), "試験鉄鋼辛", c.getId());
+        GroupView judged = group("試験鉄鋼辛");
+        assertThat(judged.blockedReason).isNull();
+
+        correctNet(s.getId(), "試験HR", "2160");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> excel.applyView(judged, "Excel", false));
+        assertThat(((BigDecimal) item(s.getId()).get("net_weight")).compareTo(new BigDecimal("2160"))).isZero();
+    }
+
+    @Test
+    @DisplayName("2 つの Excel 名が同じ買主に結ばれた組: 後から結んだ名前の行も伝票へ入る")
+    void secondAliasOfMergedGroupApplies() {
+        Customer c = buyer("試験 鉄鋼壬");
+        SlipDTO s1 = sale(c, "試験A1");
+        SlipDTO s2 = sale(c, "試験B1");
+        excel.sync(send("wb-" + UUID.randomUUID(), null, List.of(
+                row("m1", 2, "試験鉄鋼壬", "試験A1", "2150", "51"),
+                row("m2", 3, "壬鉄鋼試験", "試験B1", "2140", "52"))), "事務員");
+        excel.pairBuyer("試験鉄鋼壬", c.getId(), "admin1");
+        excel.pairBuyer("壬鉄鋼試験", c.getId(), "admin1");
+        assertThat(((BigDecimal) item(s1.getId()).get("net_weight")).compareTo(new BigDecimal("2150"))).isZero();
+        assertThat(((BigDecimal) item(s2.getId()).get("net_weight")).compareTo(new BigDecimal("2140"))).isZero();
+        assertThat(((BigDecimal) item(s2.getId()).get("unit_price")).compareTo(new BigDecimal("52"))).isZero();
+    }
+
+    @Test
+    @DisplayName("2 つの本に同じ行: 要確認に出て伝票は動かない → 片方を「数えない」と組が設定される・同じ中身の再送でも戻らない")
+    void duplicateAcrossWorkbooksCanBeIgnored() {
+        Customer c = buyer("試験 鉄鋼癸");
+        SlipDTO s = sale(c, "試験D1");
+        String wbA = "wb-" + UUID.randomUUID();
+        String wbB = "wb-" + UUID.randomUUID();
+        excel.sync(send(wbA, null, List.of(row("d1", 2, "試験鉄鋼癸", "試験D1", "2150", "51"))), "事務員");
+        RowIn copy = row("d9", 7, "試験鉄鋼癸", "試験D1", "2150", "51");
+        excel.sync(send(wbB, null, List.of(copy)), "事務員");
+        excel.pairBuyer("試験鉄鋼癸", c.getId(), "admin1");
+        assertThat(group("試験鉄鋼癸").needs).contains("DUPLICATE");
+        assertThat(((BigDecimal) item(s.getId()).get("net_weight")).compareTo(new BigDecimal("2180"))).isZero();
+
+        excel.ignoreCopy(new RowRef(wbB, "d9"), "admin1");
+        assertThat(group("試験鉄鋼癸").needs).doesNotContain("DUPLICATE");
+        assertThat(((BigDecimal) item(s.getId()).get("net_weight")).compareTo(new BigDecimal("2150"))).isZero();
+
+        excel.sync(send(wbB, null, List.of(copy)), "事務員");
+        assertThat(group("試験鉄鋼癸").needs).doesNotContain("DUPLICATE");
+    }
+
     @Test
     @DisplayName("前回あった行が届かない → 消えたかもしれない（伝票は動かない）・「消えたままにする」で外れる")
     void suspectDeleted() {

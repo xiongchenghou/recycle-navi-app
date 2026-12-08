@@ -179,6 +179,13 @@ function ReviewBody({ item, act }: { item: ExcelReviewItem; act: ExcelAct }) {
       { label: t('saleExcel.panel.keepManual'), testId: 'sales-excel-keep-manual', send: () => excelSaleLedgerApi.choose(g.date, g.buyerId as number, 'MANUAL') },
     ]} />
   </>;
+  if (item.kind === 'duplicate') return <ul className="space-y-2">{item.rows.map(r => <li key={`${r.workbookId}/${r.clientId}`}>
+    <p className="text-xs text-content-secondary">{t('saleExcel.panel.dupBook', { book: r.workbookId.slice(0, 8), row: r.excelRow ?? '—' })}</p>
+    <RowLine r={r} />
+    <ActButtons act={act} buttons={[
+      { label: t('saleExcel.panel.ignoreCopy'), testId: 'sales-excel-ignore-copy', send: () => excelSaleLedgerApi.ignoreCopy(ref(r)) },
+    ]} />
+  </li>)}</ul>;
   if (item.kind === 'deleted') return <ul className="space-y-2">{item.rows.map(r => <li key={r.clientId}>
     <RowLine r={r} />
     <ActButtons act={act} buttons={[
@@ -188,7 +195,7 @@ function ReviewBody({ item, act }: { item: ExcelReviewItem; act: ExcelAct }) {
   </li>)}</ul>;
   return <>
     <ul className="mb-2 space-y-1">{item.rows.map(r => <li key={r.clientId} className="text-sm">
-      <p className="text-xs accent-amber">{t(`saleExcel.panel.reason.${r.duplicate ? 'DUPLICATE' : r.pendingReason === 'IDENTITY_CHANGED' ? 'IDENTITY_CHANGED' : 'CONTENT_MISMATCH'}`)}</p>
+      <p className="text-xs accent-amber">{t(`saleExcel.panel.reason.${r.pendingReason === 'IDENTITY_CHANGED' ? 'IDENTITY_CHANGED' : 'CONTENT_MISMATCH'}`)}</p>
       <p className="tabular-nums"><span className="text-content-secondary">{t('saleExcel.panel.before')}</span>{' '}{r.productName ?? '—'}・{kg(r.netWeight)} kg・{r.unitPriceExTax == null ? '—' : formatYen(Number(r.unitPriceExTax))}</p>
       {r.pending && <p className="tabular-nums"><span className="text-content-secondary">{t('saleExcel.panel.after')}</span>{' '}{r.pending.productName ?? '—'}・{kg(r.pending.netWeight)} kg・{r.pending.unitPriceExTax == null ? '—' : formatYen(Number(r.pending.unitPriceExTax))}</p>}
     </li>)}</ul>

@@ -91,6 +91,14 @@ public class ExcelSaleLedgerController {
         return ResponseEntity.noContent().build();
     }
 
+    /** 2 つの本に同じ行: この本の行を数えない */
+    @PostMapping("/sales-records/inspection/excel/duplicate/ignore")
+    @RequireRole("ADMIN")
+    public ResponseEntity<Void> ignoreCopy(@RequestBody ExcelSaleLedgerService.RowRef body, HttpServletRequest http) {
+        service.ignoreCopy(body, currentActorService.auditNameFor(http));
+        return ResponseEntity.noContent().build();
+    }
+
     public record ChooseBody(LocalDate date, Long customerId, String choice) {}
 
     /** Excel と手入力が違う: EXCEL / MANUAL */

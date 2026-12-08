@@ -244,6 +244,8 @@ public class ExcelSaleLedgerService {
             switch (k) {
                 case UNCHANGED -> {
                     counts.merge("unchanged", 1, Integer::sum);
+                    // 人が「この本の行は数えない」とした写しは、同じ中身で送られ続ける限り戻さない（中身が変われば ACTIVE へ戻る）
+                    if ("IGNORED_COPY".equals(h.state) && h.pendingVersion == null) continue;
                     if (h.pendingVersion != null || !"ACTIVE".equals(h.state)) {
                         jdbc.update("UPDATE excel_sale_row_heads SET pending_version = NULL, pending_reason = NULL, state = 'ACTIVE', "
                                 + "updated_at = ?, updated_by = ? WHERE workbook_id = ? AND client_id = ?", now(), by, req.workbookId(), r.clientId());
@@ -391,6 +393,12 @@ public class ExcelSaleLedgerService {
         ExcelSaleLedgerJudge.Comparison comparison;
         @com.fasterxml.jackson.annotation.JsonIgnore
         Map<String, Integer> versionByClient = new HashMap<>();
+        /** 組に入った Excel の会社名の照合キー全部（2 つの Excel 名が同じ買主に結ばれた組は複数） */
+        @com.fasterxml.jackson.annotation.JsonIgnore
+        Set<String> companyKeys = new LinkedHashSet<>();
+        /** 判断に使った伝票（版つき）。設定はこの版に対して行い、判断の後に人が直していたら 409 で止まる */
+        @com.fasterxml.jackson.annotation.JsonIgnore
+        List<SlipInfo> slips = List.of();
     }
 
     record GroupBucket(LocalDate date, String key) {}
@@ -429,6 +437,7 @@ public class ExcelSaleLedgerService {
                 v.buyerId = buyer;
                 return v;
             });
+            g.companyKeys.add(key);
             boolean live = "ACTIVE".equals(hr.head.state);
             g.rows.add(new RowView(hr.head.workbookId, hr.head.clientId, hr.head.acceptedVersion, hr.row.excelRow(), hr.row.productName(),
                     hr.row.netWeight(), hr.row.unitPriceExTax(), hr.row.amount(), ExcelSaleLedgerJudge.isAmountHandEdited(hr.row),
@@ -488,6 +497,7 @@ public class ExcelSaleLedgerService {
 
             List<SlipInfo> slips = g.buyerId == null ? List.of() : slipsByGroup.getOrDefault(g.date + "|" + g.buyerId, List.of());
             List<SlipLine> lines = new ArrayList<>();
+            g.slips = slips;
             for (SlipInfo s : slips) { g.slipIds.add(s.id); lines.addAll(s.lines); }
             ExcelSaleLedgerJudge.Comparison c = ExcelSaleLedgerJudge.compare(g.liveRows, lines);
             g.comparison = c;
@@ -652,8 +662,11 @@ public class ExcelSaleLedgerService {
         LocalDate min = keys.stream().map(GroupKey::date).min(LocalDate::compareTo).orElseThrow();
         LocalDate max = keys.stream().map(GroupKey::date).max(LocalDate::compareTo).orElseThrow();
         for (GroupView v : views(min, max.plusDays(1))) {
-            GroupKey k = new GroupKey(v.date, v.companyKey);
-            if (keys.contains(k)) out.put(k, v);
+            // 合流した組（別名 2 つ → 同じ買主）は、どちらの会社名のキーでも引ける
+            for (String ck : v.companyKeys) {
+                GroupKey k = new GroupKey(v.date, ck);
+                if (keys.contains(k)) out.put(k, v);
+            }
         }
         return out;
     }
@@ -674,10 +687,14 @@ public class ExcelSaleLedgerService {
      * @param force 「Excel の数にする」を人が選んだ: 人の手入力より Excel を採る（ほかの条件は全部同じ）
      */
     void applyGroup(GroupKey key, String actor, boolean force) {
-        GroupView g = viewsOf(Set.of(key)).get(key);
+        applyView(viewsOf(Set.of(key)).get(key), actor, force);
+    }
+
+    /** {@link #applyGroup} の本体。判断に使った組（g）の伝票の版で設定する（テストからは古い組を渡して競合を再現する） */
+    public void applyView(GroupView g, String actor, boolean force) {
         if (g == null || g.buyerId == null) return;
-        Map<String, List<SlipInfo>> slipsMap = slipsOf(Set.of(g.buyerId), g.date, g.date.plusDays(1));
-        List<SlipInfo> slips = slipsMap.getOrDefault(g.date + "|" + g.buyerId, List.of());
+        // 手入力の判断（blockedReason）と同じ読みの伝票・版を使う。読み直すと、その間に入った人の訂正を上書きしてしまう
+        List<SlipInfo> slips = g.slips;
         String reason = g.blockedReason;
         if (force && ("HAND_DIFF".equals(reason) || "KEPT_MANUAL".equals(reason))) reason = null;
         if (reason != null) return;
@@ -691,9 +708,8 @@ public class ExcelSaleLedgerService {
                 }
                 continue;
             }
-            Slip slip = slipMapper.selectById(s.id);
             SaleCorrectionRequest req = new SaleCorrectionRequest();
-            req.setVersion(slip.getVersion());
+            req.setVersion(s.version);
             List<SaleCorrectionRequest.Line> lines = new ArrayList<>();
             Map<Long, Row> rowByItem = new HashMap<>();
             for (ExcelSaleLedgerJudge.Pair p : c.pairs()) if (p.line().slipId() == s.id) rowByItem.put(p.line().itemId(), p.row());
@@ -766,7 +782,7 @@ public class ExcelSaleLedgerService {
                 key, companyName.trim(), customerId, now(), by);
         Set<GroupKey> keys = new LinkedHashSet<>();
         for (GroupView v : views(inspection.ledgerStart(), LocalDate.now(JstBusinessDate.ZONE).plusDays(2))) {
-            if (key.equals(v.companyKey)) keys.add(new GroupKey(v.date, v.companyKey));
+            if (v.companyKeys.contains(key)) keys.add(new GroupKey(v.date, key));
         }
         String actor = excelActor(null, by);
         for (GroupKey k : keys) applyGroupSafely(k, actor, false);
@@ -800,6 +816,27 @@ public class ExcelSaleLedgerService {
         int n = jdbc.update("UPDATE excel_sale_row_heads SET state = 'DISMISSED', updated_at = ?, updated_by = ? "
                 + "WHERE workbook_id = ? AND client_id = ? AND state = 'SUSPECT_DELETED'", now(), by, ref.workbookId(), ref.clientId());
         if (n == 0) throw new IllegalStateException("この行は「Excel で消えた行」ではありません。読み込み直してください");
+    }
+
+    /**
+     * 2 つの本に同じ行（同じ日・会社・品名）: この本の行を数えない。もう一方の本の行で組を設定し直す。
+     * 同じ中身で送られ続ける間は数えない（中身が変われば通常の行へ戻り、もう一度ここで聞く）。
+     */
+    public void ignoreCopy(RowRef ref, String by) {
+        GroupKey key = tx(false).execute(st -> {
+            Head h = heads(ref.workbookId()).get(ref.clientId());
+            if (h == null || !"ACTIVE".equals(h.state)) throw new IllegalStateException("この行は今は数えている行ではありません。読み込み直してください");
+            Row row = rowsOf(ref.workbookId(), Map.of(h.clientId, h)).get(h.clientId + "#" + h.acceptedVersion);
+            GroupKey k = new GroupKey(row.date(), ExcelSaleLedgerJudge.key(row.companyName()));
+            GroupView g = viewsOf(Set.of(k)).get(k);
+            boolean dup = g != null && g.rows.stream().anyMatch(r -> r.duplicate()
+                    && ref.workbookId().equals(r.workbookId()) && ref.clientId().equals(r.clientId()));
+            if (!dup) throw new IllegalStateException("この行はもう重なっていません。読み込み直してください");
+            jdbc.update("UPDATE excel_sale_row_heads SET state = 'IGNORED_COPY', updated_at = ?, updated_by = ? "
+                    + "WHERE workbook_id = ? AND client_id = ? AND state = 'ACTIVE'", now(), by, ref.workbookId(), ref.clientId());
+            return k;
+        });
+        applyGroupSafely(key, excelActor(null, by), false);
     }
 
     /** Excel で消えた行: 伝票からも外す（裁定 307 の 6・人が押したときだけ） */
