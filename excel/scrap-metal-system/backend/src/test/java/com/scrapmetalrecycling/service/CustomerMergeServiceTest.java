@@ -210,6 +210,7 @@ class CustomerMergeServiceTest {
             verify(mergeMapper).repointCustomerBillingRules(1L, 2L);
             verify(mergeMapper).repointPayments(1L, 2L);
             verify(mergeMapper).repointCollectionLogs(1L, 2L);
+            verify(mergeMapper).repointExcelBuyerAliases(1L, 2L);
 
             assertThat(result.getMovedCounts())
                     .containsEntry("slips", 42)

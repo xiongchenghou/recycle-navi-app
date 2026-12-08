@@ -18,6 +18,8 @@ export const INSPECTION_ACTIONS = [
   'buyerTerms',
   // 入金待ちの照合リストを刷る（第 4 便④・既定のキーは無い＝234）
   'reconPrint',
+  // Excel 売鉄記録との照合（裁定 307〔仮番〕・既定のキーは無い＝234）: 要確認の窓／開いている仕切で Excel の値にする・手入力を残す
+  'excelReview', 'excelUseExcel', 'excelKeepManual',
 ] as const;
 export type InspectionActionId = typeof INSPECTION_ACTIONS[number];
 export type InspectionBindings = Record<InspectionActionId, string | null>;
@@ -54,6 +56,9 @@ export const INSPECTION_LABEL_KEY: Record<InspectionActionId, TranslationKey> = 
   retryTendency: 'salesInspection.action.retryTendency',
   buyerTerms: 'saleLedger.action.buyerTerms',
   reconPrint: 'saleLedger.action.reconPrint',
+  excelReview: 'saleExcel.action.review',
+  excelUseExcel: 'saleExcel.action.useExcel',
+  excelKeepManual: 'saleExcel.action.keepManual',
 };
 
 export const emptyInspectionBindings = (): InspectionBindings =>

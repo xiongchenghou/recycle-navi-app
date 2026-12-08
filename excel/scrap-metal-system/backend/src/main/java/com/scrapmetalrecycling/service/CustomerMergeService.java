@@ -203,6 +203,7 @@ public class CustomerMergeService {
                 mergeMapper.repointCustomerBillingRules(sourceId, targetId));
         movedCounts.put("payments", mergeMapper.repointPayments(sourceId, targetId));
         movedCounts.put("collection_logs", mergeMapper.repointCollectionLogs(sourceId, targetId));
+        movedCounts.put("excel_buyer_aliases", mergeMapper.repointExcelBuyerAliases(sourceId, targetId));
         // 連鎖統合（A→B→C）で A の旧識別子が B に取り残されないように引き継ぐ
         movedCounts.put("customer_former_identities",
                 mergeMapper.repointCustomerFormerIdentities(sourceId, targetId));

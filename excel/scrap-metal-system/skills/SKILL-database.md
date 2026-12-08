@@ -353,9 +353,9 @@ CopperPrice findLatest();
 
 ## Schema Initialization (Flyway)
 
-**Flyway `db/migration/` V1–V235 是唯一的 DDL 事实源**(`spring.flyway.enabled=${FLYWAY_ENABLED:true}`, baseline-on-migrate=true)。旧 `schema.sql` 直接执行默认关闭(`spring.sql.init.mode=never`)。
+**Flyway `db/migration/` V1–V236 是唯一的 DDL 事实源**(`spring.flyway.enabled=${FLYWAY_ENABLED:true}`, baseline-on-migrate=true)。旧 `schema.sql` 直接执行默认关闭(`spring.sql.init.mode=never`)。
 
-> ⚠️ **仓库 = V235 / 下一个可用号V236。** 生产 2026-12-07 00:38 JST SSM 只读实测为 V235、failed0，后端 app-20261206-221806-eb71e27f8.jar（切换到公开仓库 recycle-navi-app 后的第一便）。新合流时仍按规则A核main最大号、全部分支/worktree与生产；发布前必须再实测生产版本。
+> ⚠️ **仓库 = V236 / 下一个可用号V237。** 生产 2026-12-07 00:38 JST SSM 只读实测为 V235、failed0，后端 app-20261206-221806-eb71e27f8.jar（切换到公开仓库 recycle-navi-app 后的第一便）。新合流时仍按规则A核main最大号、全部分支/worktree与生产；发布前必须再实测生产版本。
 > F1–F8 系列功能(买掛金/税理士报告/主数据治理/同期健全性/権限三层分离/断流修复/売鉄管理等)均已合流本仓库,
 > **不要再当作待部署** — 但生产**实际应用到哪一版仍需现查**:`SELECT max(version::int) FROM flyway_schema_history
 > WHERE success` (连接步骤见 `SKILL-deployment.md`),不要照抄文档里的数字。
@@ -438,7 +438,7 @@ CopperPrice findLatest();
 | V74__customer_id_document.sql | 顾客身份证(运転免許証)复印件追踪(古物営業法本人確認)。`customers` 加 5 个小标量列(`id_document_copied_at` = **唯一真伪源,不设布尔列** / `id_document_copied_by` / `id_document_type` / `address` / `birth_date`) + 4 张独立表:`customer_id_documents`(正反两张、BYTEA、仅 jpeg/png、3MB 上限、`UNIQUE(customer_id, side)`、OCR 四状态)/`customer_id_scan_jobs`(办公室常驻代理领取的临时作业行,3 分钟 EXPIRED)/`customer_id_document_audit`(**连查看也记**,极性同 V22 cash_audit_log)/`scanner_agent_heartbeat`(单行,同 V14)。图片不放 products/customers 本表(V50/V68 原则);`scan_job_id` **不建外键**(KEEP 表不得引用非 KEEP 表);`created_at` 无 DB DEFAULT(避开 RDS now()=UTC 的 9 小时偏差) |
 | V75__customer_id_document_no.sql | 证件番号写进顾客主档 `customers.id_document_no VARCHAR(40)`(列名对齐 `operator_profiles.id_document_no`)。**大王裁定 2026-09-03「写进主档且画面直接显示全号」——画面不打码,不是伏せ忘れ**;写し側 `customer_id_documents.doc_no` 在状态/一览响应里照旧打码。无索引(没有按号码检索的画面) |
 
-- **规则: 已应用 V1–V188 永不修改（2026-11-01 00:33 JST 生产实测 V188；V189〜V235 为候补）；新 DDL 从 `V236__*.sql` 开始**（合流时依规则A重新确认，不能改已应用文件；版本号重复会让后端启动失败，由 `MigrationVersionRegistryTest` 校验）
+- **规则: 已应用 V1–V188 永不修改（2026-11-01 00:33 JST 生产实测 V188；V189〜V236 为候补）；新 DDL 从 `V237__*.sql` 开始**（合流时依规则A重新确认，不能改已应用文件；版本号重复会让后端启动失败，由 `MigrationVersionRegistryTest` 校验）
 - 现存表: **129**(2026-09-03 实测:全 V1–V76 的 `CREATE TABLE` 去重 133 张——`CREATE TEMP TABLE` 不计——减去已 DROP 的 4 张 = daily_stats(V5) 与現場計量三表 weighing_cards/weighing_card_lines/settlement_batches(V16)。V73 新增 slip_photos 1 张;V74 新增 customer_id_documents / customer_id_scan_jobs / customer_id_document_audit / scanner_agent_heartbeat 共 4 张;V75/V76 只加列与约束、不建表。⚠️ 旧记载 **98** 是 V68 时点、**100** 是 V73 时点的值,都已按当前迁移目录重新数过)
 - 迁移行为由 `V7MigrationBackfillTest` / `V8MigrationTest`(兼锁 V9)/ `V10MigrationTest`–`V32MigrationTest` 锁定
   (**V25/V28 无迁移测试;V33–V67 中仅 `V44MigrationTest`/`V47MigrationTest`/`V53MigrationTest`/`V65MigrationTest`/

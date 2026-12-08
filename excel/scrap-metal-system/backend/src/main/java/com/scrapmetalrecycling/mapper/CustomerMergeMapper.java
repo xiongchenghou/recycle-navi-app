@@ -71,6 +71,10 @@ public interface CustomerMergeMapper extends BaseMapper<CustomerMerge> {
     @Update("UPDATE collection_logs SET customer_id = #{targetId} WHERE customer_id = #{sourceId}")
     int repointCollectionLogs(@Param("sourceId") Long sourceId, @Param("targetId") Long targetId);
 
+    /** V236〔仮番〕Excel の会社名 → 買主の対応（裁定 307）。統合元に結んだ名前は統合先へ（主キーは名前なので衝突しない） */
+    @Update("UPDATE excel_buyer_aliases SET customer_id = #{targetId} WHERE customer_id = #{sourceId}")
+    int repointExcelBuyerAliases(@Param("sourceId") Long sourceId, @Param("targetId") Long targetId);
+
     /**
      * 旧識別子（旧名・旧車号）の付け替え。
      *
