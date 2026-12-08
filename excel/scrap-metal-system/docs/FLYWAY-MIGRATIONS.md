@@ -2,12 +2,12 @@
 
 > 2026-10-13 に CLAUDE.md から原文のまま移設（毎ターンの読込を減らすため）。版番号の規則・取号は下の原文どおり。
 
-### Flyway マイグレーション（V1〜V236、唯一のDDL事実源）
+### Flyway マイグレーション（V1〜V237、唯一のDDL事実源）
 
-`spring.sql.init.mode` はデフォルト `never`（schema.sql は実行されない）。V129 は main #468 で確定。本候補の V130/V131 は 2026-10-02 に中枢が順送りした規則 A の候補番号。本候補 V132 は取引表示住所・選択控え。本候補 V133 は一時計量票（main 合流・配布済み）、本候補 V134 は FIELD 入力スキーマ。本候補 V136 は明細の確認。本候補 V145 は取引履歴の証件の小図の監査（THUMB_VIEW）。別の新 DDL は `V237__` として追加し、適用済みの V1〜V128 と main 確定の V129 は変更禁止。
+`spring.sql.init.mode` はデフォルト `never`（schema.sql は実行されない）。V129 は main #468 で確定。本候補の V130/V131 は 2026-10-02 に中枢が順送りした規則 A の候補番号。本候補 V132 は取引表示住所・選択控え。本候補 V133 は一時計量票（main 合流・配布済み）、本候補 V134 は FIELD 入力スキーマ。本候補 V136 は明細の確認。本候補 V145 は取引履歴の証件の小図の監査（THUMB_VIEW）。別の新 DDL は `V238__` として追加し、適用済みの V1〜V128 と main 確定の V129 は変更禁止。
 番号を再利用すると Flyway が重複を検出して後端が起動しない。
 
-> **リポジトリは V236 / 次の空きは V237。** この 2 つの数字は `MigrationVersionRegistryTest` が
+> **リポジトリは V237 / 次の空きは V238。** この 2 つの数字は `MigrationVersionRegistryTest` が
 > ファイル一覧と突き合わせる（DB は見ない）。🔴 **番号は main へ合流するその瞬間に決まる（規則 A・大王裁定 2026-09-25）**
 > —— その時点の main の最大 +1。枝にある番号は仮番号で、合流直前に PR の作者が振り直す（細則は `.claude/rules/migrations.md`）。
 > 仮番号を占有済みとして避けたり、それを理由に他の枝を待たせたりしない。
@@ -284,6 +284,7 @@ jar **`app-20261017-011729-c89acb0bd.jar`** /
 | V234 | `V234__yard_plate_reader_config.sql` | **「看车牌」・F8 のナンバー読み取りモデル**（〔仮番〕・規則 A で合流時に確定・大王 2026-12-05 問答卡「先做开关，Vision 过关再放（推荐）」「照这版做（推荐）」）: 単一行 `yard_plate_reader_config`（id=1・model・updated_at/by）。model NULL＝設定ファイルの既定（`YARD_READ_MODEL`）。選べる名前はアプリ側 `YardPlateReaderConfigService.CHOICES`（Haiku／Sonnet）で、CHECK は張らない。`RoutingYardPlateReader`（@Primary）が読むたびに引き直す＝再起動なしで次の 1 枚から効く。切替は ADMIN（`GET/PUT /company-settings/yard-plate-reader`）・時刻はアプリが JST で書く |
 | V235 | `V235__scale_plate_look_source.sql` | **「看车牌」・F8 の読み取り結果を大秤の記録へ結ぶ**（〔仮番〕・規則 A で合流時に確定・大王 2026-12-05 問答卡「读出就自动绑（推荐）」）: `scale_history_plates` に `source`（`YARD`＝来場カメラの一連番号・既定／`F8`＝人が看车牌・F8 で見た回／`PREFETCH`＝秤が止まって先に読んだ回・CHECK）と `look_taken_at`（その回の撮影時刻）を足すだけ。既存行は全部 `YARD`。書くのは `ScalePlateLookBinder`（同じ便の 700kg 以上の STABLE 全部へ・カメラが読めた要素だけ・YARD の SOLID は上書きしない） |
 | V236 | `V236__excel_sale_ledger.sql` | **Excel 売鉄記録の受け取りと照合**（〔仮番〕・規則 A で合流時に確定・裁定 307〔仮番〕・D 稿 v1 を大王が全部推荐で採用）: `excel_sale_workbooks`（台帳の本・写しの判定）・`excel_sale_snapshots`（送られた丸ごとの写し・snapshotId で冪等）・`excel_sale_rows`（行の版・内容が変われば次の版）・`excel_sale_row_heads`（行ごとの今の版・要確認／削除疑い）・`excel_buyer_aliases`（Excel の会社名 → 買主）・`excel_sale_applies`（伝票へ当てた記録・人が直した後は上書きしない）の 6 表。時刻はアプリが JST で書く（DB DEFAULT なし）・`*_by` は文字列。既存の表には触れない（V175 の一回きりの取込とは別物） |
+| V237 | `V237__demo_kit_company_lines.sql` | **演示套件の準備**（〔仮番〕・規則 A で合流時に確定）: `company_settings.legal_ledger_footer`（法定台帳 PDF の頁脚の会社の行）・`report_brand_name`（行情メールの見出し・税理士資料の既定名）を足し、既存行には今までコードに書いてあった文字列をそのまま入れる（本番の出力は不変）。`demo_seed_watermarks`（DEMO_MODE の種まき直後の各表の最大 id・「デモをリセット」の境目。本番は 0 行） |
 | V231 | `V231__scale_history_plates.sql` | **大秤の読数ごとに秤の上の車のナンバー**（〔仮番〕・規則 A で合流時に確定・V228→V229→V230→V231 へ振替（#1853 の V229・#1854 の V230 が先に合流）・大王 2026-11-24 問答卡「三处一起做」・草稿 78dawSjLxcew6WnnajdEfM）: `scale_history_plates`（`event_id` PK・`scale_history_events` へ ON DELETE CASCADE・`state` CHECK SOLID/WEAK/UNPLATED/UNREAD/AMBIGUOUS/NONE・`plate_no` VARCHAR(4)・地域/分類/かな・`full_read`・`cameras`・`vehicle_type`・`yard_event_id`・`checked_at`・`attempts`）＋部分索引 2 本（番号・待読）。読数の表は V198 の trigger で書き換えられないので別表。判定は車牌窓の scaleAt だけ・顧客は持たない（裁定 254）・文字は期限なし（写真は 319 で 7 日）。既存の表・行には触れない |
 | V230 | `V230__counter_print_trigger.sql` | **受付（買取）の伝票を刷る時機**（〔仮番〕・規則 A で合流時に V228→V229→V230 へ振替（#1853 の V229 が先に合流）・大王 2026-11-24 問答卡「两档」「签完名＋明细已送」「全店一个设置，管理员改」）: 単一行 `counter_print_settings`（`print_trigger` = `SIGNED`＝客の署名が済み PC が今の明細を iPad へ送ってあれば刷る（既定）／`CONFIRMED`＝客が iPad で明細を確認してから刷る（従来）・CHECK id=1）＋変更の記録 `counter_print_settings_history`（誰が・いつ・何から何へ）。時刻はアプリが JST で書く（DB DEFAULT なし）。reset では両方残す |
 | V225 | `V225__counter_perk_kanban_video.sql` | **特典の開場に「看板娘」（K）**（〔仮番〕・規則 A で合流時に V222→V223→V224→V225 へ振替・大王 2026-11-21 問答卡「看板娘设为默认，A/B/C 留着可切」）: `counter_perk_settings.open_video` の CHECK（V181 の無名）を探して落とし `ck_counter_perk_settings_open_video`（A/B/C/K）で作り直す・既存の 1 行を K へ（`updated_by='V225'`・時刻は JST）。看板娘は盆が全部飲み物のときだけ。品が混じれば B の動画へ退く（前端 `perkOpenVideoSrc`） |

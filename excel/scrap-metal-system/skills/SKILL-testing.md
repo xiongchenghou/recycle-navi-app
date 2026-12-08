@@ -113,7 +113,7 @@ suite 层的 `tests="…"` 属性因大量 `@Nested` 而少计,不可用。
 - **`CustomerIdDocumentAuditServiceTest`**(V74) — 監査の極性(書けなければ操作ごと失敗。V22 と同じ)
 - **`IdDocumentOcrServiceTest`**(V74) — SKIPPED / FAILED / DONE の分かれ道と、
   **どの結末でも呼び出し元へ例外を返さない**こと(偽クライアントを挿す。本物の API は叩かない)
-- **V7〜V32 MigrationTest** — 各フェーズの DDL 動作を固定(適用済V1–V128 は変更禁止、本候補V130/V131は仮番号、次の新 DDL は `V237__`)
+- **V7〜V32 MigrationTest** — 各フェーズの DDL 動作を固定(適用済V1–V128 は変更禁止、本候補V130/V131は仮番号、次の新 DDL は `V238__`)
   実在するのは V7・V8・V10〜V24・V26・V27・V29〜V32(**V9/V25/V28 と、最新の V33〜V38 は未カバー**)
 - **`MigrationVersionRegistryTest`** — 版番号の重複・欠番、および「新 DDL は V◯◯__」と書いた文書が
   実在する最大版+1 を指しているかを機械で突き合わせる。**文書が V17・V18 と二度続けて使用済みの
@@ -171,7 +171,7 @@ mvn test -Dtest=MonthlyPaymentChainIntegrationTest
 `sumByDate`(全支払方法)と `sumCashByDate`(CASH のみ)という 2 本の SQL の差でしか表現されていない。
 モックした瞬間この差は消えるため、ここを守れるのは実 DB を通すテストだけ。
 
-副産物として **空の DB に V1→V236候補 が最後まで通ること**も毎回保証される（以前は誰も検証していなかった）。
+副産物として **空の DB に V1→V237候補 が最後まで通ること**も毎回保証される（以前は誰も検証していなかった）。
 
 注意点:
 - `@Testcontainers(disabledWithoutDocker = true)` — Docker 無しの環境では**丸ごとスキップ**される（ビルドは壊れない）。CI(ubuntu-latest)には Docker があるので必ず走る。

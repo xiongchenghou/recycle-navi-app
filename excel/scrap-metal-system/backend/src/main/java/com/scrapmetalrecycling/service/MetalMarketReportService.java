@@ -52,6 +52,18 @@ public class MetalMarketReportService {
 
     private final MetalMarketReportMapper mapper;
     private final NotificationService notificationService;
+    private final com.scrapmetalrecycling.mapper.CompanySettingsMapper companySettingsMapper;
+
+    /**
+     * 見出しの短い名前。<b>店の名前をコードに書かない</b>（V237〔仮番〕・演示套件）。
+     * 本番の既存行は V237 が {@code report_brand_name} に今までの文字列を入れてあるので見出しは不変。
+     */
+    String brand() {
+        var list = companySettingsMapper == null ? null : companySettingsMapper.selectList(null);
+        var s = list == null || list.isEmpty() ? null : list.get(0);
+        return com.scrapmetalrecycling.util.CompanyLines.brandName(
+                s == null ? null : s.getReportBrandName(), s == null ? null : s.getCompanyName());
+    }
 
     @Value("${app.metal-report.app-url:https://app.recycle-navi.co.jp}")
     private String appUrl;
@@ -65,7 +77,7 @@ public class MetalMarketReportService {
             Weekly w = MetalMarketReport.weekly(inputs(asOf));
             String key = "METAL_WEEKLY:" + asOf.get(IsoFields.WEEK_BASED_YEAR) + "-W" + asOf.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
             notificationService.notifyMetalMarketEmail(key, WEEKLY_EVENT, w.subject(),
-                    MetalMarketReportEmail.weeklyPlain(w), MetalMarketReportEmail.weeklyHtml(w, appUrl));
+                    MetalMarketReportEmail.weeklyPlain(w), MetalMarketReportEmail.weeklyHtml(w, appUrl, brand()));
         } catch (Exception e) {
             log.error("金属周报を送れませんでした asOf={} {}", asOf, e.toString());
         }
@@ -83,7 +95,7 @@ public class MetalMarketReportService {
                 try {
                     FlashReport r = MetalMarketReport.flashReport(f, in);
                     notificationService.notifyMetalMarketEmail(f.eventKey(), FLASH_EVENT, r.subject(),
-                            MetalMarketReportEmail.flashPlain(r), MetalMarketReportEmail.flashHtml(r, now(), appUrl));
+                            MetalMarketReportEmail.flashPlain(r), MetalMarketReportEmail.flashHtml(r, now(), appUrl, brand()));
                 } catch (Exception e) {
                     log.error("金属快报を送れませんでした {} {}", f.eventKey(), e.toString());
                 }
@@ -95,7 +107,7 @@ public class MetalMarketReportService {
 
     /** 管理者の見本（送らない）: その日までの周报の HTML。 */
     public String previewWeeklyHtml(LocalDate asOf) {
-        return MetalMarketReportEmail.weeklyHtml(MetalMarketReport.weekly(inputs(asOf)), appUrl);
+        return MetalMarketReportEmail.weeklyHtml(MetalMarketReport.weekly(inputs(asOf)), appUrl, brand());
     }
 
     /** 管理者の見本（送らない）: 今日の時点で鳴る快报。無ければ空。 */
@@ -103,7 +115,7 @@ public class MetalMarketReportService {
         Inputs in = inputs(today);
         List<String> out = new ArrayList<>();
         for (Flash f : MetalMarketReport.detectFlashes(today, in.jx(), in.cuYen(), in.alYen(), in.fx())) {
-            out.add(MetalMarketReportEmail.flashHtml(MetalMarketReport.flashReport(f, in), now(), appUrl));
+            out.add(MetalMarketReportEmail.flashHtml(MetalMarketReport.flashReport(f, in), now(), appUrl, brand()));
         }
         return out;
     }
@@ -116,7 +128,7 @@ public class MetalMarketReportService {
         if (com.scrapmetalrecycling.config.DemoMode.blocks("金属周報（テスト）")) return false;
         Weekly w = MetalMarketReport.weekly(inputs(asOf));
         return notificationService.notifyMetalMarketEmail("METAL_WEEKLY_TEST:" + now(), WEEKLY_EVENT, "[测试] " + w.subject(),
-                MetalMarketReportEmail.weeklyPlain(w), MetalMarketReportEmail.weeklyHtml(w, appUrl));
+                MetalMarketReportEmail.weeklyPlain(w), MetalMarketReportEmail.weeklyHtml(w, appUrl, brand()));
     }
 
     Inputs inputs(LocalDate asOf) {
