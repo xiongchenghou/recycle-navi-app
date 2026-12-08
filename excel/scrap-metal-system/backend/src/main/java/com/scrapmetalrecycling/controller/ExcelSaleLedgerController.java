@@ -3,6 +3,7 @@ package com.scrapmetalrecycling.controller;
 import com.scrapmetalrecycling.config.RequireRole;
 import com.scrapmetalrecycling.service.CurrentActorService;
 import com.scrapmetalrecycling.service.ExcelSaleLedgerService;
+import com.scrapmetalrecycling.service.SalesRecordService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -10,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -28,6 +30,7 @@ public class ExcelSaleLedgerController {
 
     private final ExcelSaleLedgerService service;
     private final CurrentActorService currentActorService;
+    private final SalesRecordService salesRecordService;
 
     @PostMapping("/excel/sale-ledger/sync")
     @RequireRole({"ADMIN", "OPERATOR"})
@@ -36,11 +39,19 @@ public class ExcelSaleLedgerController {
         return service.sync(body, currentActorService.auditNameFor(http));
     }
 
-    /** 期間 [from, to) の組・最後に届いた時刻・要確認の数 */
+    /** 期間の組・最後に届いた時刻・要確認の数。期間は売鉄記録の一覧と同じ（年度・年・月）か、日付 [from, to) */
     @GetMapping("/sales-records/inspection/excel")
     @RequireRole("ADMIN")
-    public Map<String, Object> screen(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+    public Map<String, Object> screen(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                      @RequestParam(required = false) Integer fiscalYear,
+                                      @RequestParam(required = false) Integer year,
+                                      @RequestParam(required = false) Integer month) {
+        if (from == null || to == null) {
+            LocalDateTime[] r = salesRecordService.resolveRange(fiscalYear, year, month);
+            from = r[0].toLocalDate();
+            to = r[1].toLocalDate();
+        }
         if (!from.isBefore(to)) throw new IllegalArgumentException("期間が逆です");
         if (from.plusDays(400).isBefore(to)) throw new IllegalArgumentException("期間は 400 日までにしてください");
         return service.screen(from, to);

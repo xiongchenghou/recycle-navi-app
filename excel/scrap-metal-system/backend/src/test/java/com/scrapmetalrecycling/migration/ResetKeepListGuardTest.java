@@ -82,6 +82,9 @@ class ResetKeepListGuardTest {
             "scale_history_agents", "scale_history_agent_counts", "scale_history_settings", "scale_history_purges",
             // V231〔仮番〕読数ごとの秤の上の車のナンバー。scale_history_events に ON DELETE CASCADE で従属する控えなので、読数と一緒に消えてよい
             "scale_history_plates",
+            // V236〔仮番〕Excel 売鉄記録の受け取り（裁定 307）。届いた送信・行の版・行の今の状態・本の登録・伝票へ設定した記録。
+            // Excel の表が正本で送り直せば戻り、設定の記録は伝票に従属するので、伝票と一緒に消えてよい。会社名→買主の対応は KEEP 側。
+            "excel_sale_workbooks", "excel_sale_snapshots", "excel_sale_rows", "excel_sale_row_heads", "excel_sale_applies",
             // V184（仮番）別収費用の伝票ごとの行。伝票に従属する（伝票と同じく archive_YYYYMMDD へ退避してから空にする）。
             // 種類のマスタ off_slip_charge_types は KEEP 側。
             "slip_off_charges",

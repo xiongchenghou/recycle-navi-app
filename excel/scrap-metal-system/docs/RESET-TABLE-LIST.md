@@ -362,4 +362,12 @@ V79 以降の `reset-for-golive.sh` は 0 に潰さない:
 |---|---|
 | `yard_plate_reader_config` | 管理者が選んだ「看车牌」・F8 の読み取りモデルと、誰がいつ切り替えたか。消えると設定ファイルの既定へ黙って戻る。 |
 
+## ● 追加で残す（Excel 売鉄記録の買主の対応・V236〔仮番〕・裁定 307）— 1 テーブル
+
+| テーブル | 残す理由 |
+|---|---|
+| `excel_buyer_aliases` | Excel の会社名 → 買主。人が画面で一度だけ結んだ対応。消すと全社が「買主が分からない」に戻る。 |
+
+同じ移行の `excel_sale_workbooks` / `excel_sale_snapshots` / `excel_sale_rows` / `excel_sale_row_heads` / `excel_sale_applies` は**消える側**（Excel の表が正本で送り直せば戻る・設定の記録は伝票に従属）。
+
 `retention_alert_log`（朝の Slack を 1 日 1 通にする控え）は**消える側**（`competitor_daily_report_log` と同じ）。

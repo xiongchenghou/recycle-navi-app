@@ -23,6 +23,9 @@ import { originalsBySlip, replaceLinks } from '../../utils/saleLedgerOriginals';
 import { groupTaxNotice, taxAckTargets, type TaxNotice } from '../../utils/saleLedgerTaxNotice';
 import { jstToday } from '../../utils/transitionalDeduction';
 import BuyerTermsTable from './BuyerTermsTable';
+import { excelSaleLedgerApi, type ExcelLedgerScreen } from '../../api/excelSaleLedger';
+import { excelChipOf, excelGhostGroups, excelGhostOpensReview, excelGroupIndex, excelUnknownBuyerDates, excelReceivedText, excelSlotState, type ExcelChipKind, type ExcelSlotState } from '../../utils/excelSaleLedger';
+import { ExcelChip, ExcelDrawerSection, ExcelGhostRow, ExcelReviewPanel, type ExcelAct } from './ExcelLedger';
 import { printReconHtml, reconBuyers, reconChecklistHtml, reconPages, reconPrintTitle, reconPrintedAt, reconScopeText } from '../../utils/saleLedgerReconPrint';
 import { BuyerCards, BuyerPaymentDialog, LedgerPaymentSection, ReallocDialog, TermsDialog, type BuyerSync, type PaymentCarry, type ReallocKeys, type ShortChoiceRef } from './SalesLedgerPayment';
 import { LedgerOriginals, OriginalMark, type LedgerOriginalsHandle } from './SalesLedgerOriginals';
@@ -201,7 +204,11 @@ function NameCell({ value, products, onCommit, readOnly, label, sub }: {
 /** 検索の結果を頁へ返す（頁の検索欄の見出しが件数を言う）。failed＝読めなかった（0 件とは言わない） */
 export interface LedgerSearchInfo { key: string; shown: number; truncated: boolean; more?: number; failed?: boolean }
 
-export default function SalesInspectionSheet({ period, customerId, productName, search = null, onSearchInfo, onVoid, onChanged, shortcutsOpen = false, onShortcutsClose, onPageAction }: {
+/** 頁頭の Excel の席へ渡す中身（裁定 307〔仮番〕）。席は頁が描き、押した時の動きは handle で表へ返す */
+export interface ExcelSlotInfo { state: ExcelSlotState; at: string; count: number | null }
+export interface ExcelSlotHandle { retry: () => void; open: () => void }
+
+export default function SalesInspectionSheet({ period, customerId, productName, search = null, onSearchInfo, onVoid, onChanged, shortcutsOpen = false, onShortcutsClose, onPageAction, onExcelInfo, excelHandleRef }: {
   period: SalesPeriodParams;
   customerId: number | null;
   productName: string | null;
@@ -216,6 +223,8 @@ export default function SalesInspectionSheet({ period, customerId, productName, 
   onShortcutsClose?: () => void;
   /** 頁が持つ操作（集計・CSV・検索欄へ）。快捷键から呼ぶ（裁定 234） */
   onPageAction?: (id: 'stats' | 'csv' | 'search') => void;
+  onExcelInfo?: (info: ExcelSlotInfo) => void;
+  excelHandleRef?: { current: ExcelSlotHandle | null };
 }) {
   const { t } = useI18n();
   const operatorName = useAuthStore(s => s.operatorName);
@@ -334,6 +343,37 @@ export default function SalesInspectionSheet({ period, customerId, productName, 
     }
   }, [sheetPeriod, search, searchScope, t]);
   useEffect(() => { void load(); }, [load]);
+
+  // ===== Excel 売鉄記録との照合（裁定 307〔仮番〕）。表とは別に読む —— 読めなくても表は使える（宁可记错也不挡营业） =====
+  const [excel, setExcel] = useState<ExcelLedgerScreen | null>(null);
+  const [excelLoading, setExcelLoading] = useState(true);
+  const [excelFailed, setExcelFailed] = useState(false);
+  const [excelReviewOpen, setExcelReviewOpen] = useState(false);
+  const periodJson = JSON.stringify(period);
+  const loadExcel = useCallback(async () => {
+    setExcelLoading(true);
+    try {
+      const res = await excelSaleLedgerApi.screen(JSON.parse(periodJson) as SalesPeriodParams);
+      if (!mounted.current) return;
+      setExcel(res.data); setExcelFailed(false);
+    } catch {
+      if (mounted.current) setExcelFailed(true);
+    } finally {
+      if (mounted.current) setExcelLoading(false);
+    }
+  }, [periodJson]);
+  useEffect(() => { void loadExcel(); }, [loadExcel]);
+  const excelToday = jstToday();
+  const excelState = excelSlotState(excel, excelLoading, excelFailed, excelToday);
+  const excelAt = excelReceivedText(excel?.lastReceived?.at, excelToday);
+  const excelCount = excel && !excelFailed ? excel.reviewCount : null;
+  const excelInfoRef = useRef(onExcelInfo); excelInfoRef.current = onExcelInfo;
+  useEffect(() => { excelInfoRef.current?.({ state: excelState, at: excelAt, count: excelCount }); }, [excelState, excelAt, excelCount]);
+  useEffect(() => {
+    if (!excelHandleRef) return undefined;
+    excelHandleRef.current = { retry: () => { void loadExcel(); }, open: () => setExcelReviewOpen(true) };
+    return () => { excelHandleRef.current = null; };
+  }, [excelHandleRef, loadExcel]);
   useEffect(() => { loadProducts().then(list => { if (mounted.current) setProducts(list); }).catch(() => { /* 候補が出ないだけ・品名は手で打てる */ }); }, []);
   useEffect(() => { uiPrefsApi.get(INSPECTION_PREF_KEY).then(v => { if (mounted.current) setBindings(parseInspectionBindings(v)); }).catch(() => { /* 未設定のまま */ }); }, []);
 
@@ -644,6 +684,14 @@ export default function SalesInspectionSheet({ period, customerId, productName, 
   const counts = useMemo(() => ledgerCounts(rows), [rows]);
   const restSum = useMemo(() => ledgerRestSum(rows), [rows]);
   const shownRows = useMemo(() => sortLedgerRows(rows.filter(r => ledgerFilterHit(r, filter) && (onlyBuyer == null || r.customerId === onlyBuyer)), filter), [filter, onlyBuyer, rows]);
+  // Excel の札は期間の照合を読めたときだけ言う（検索中は期間の外も並ぶので言わない）
+  const excelIdx = useMemo(() => (excel && !search ? excelGroupIndex(excel.groups) : null), [excel, search]);
+  const excelStart = excel?.ledgerStart ?? ledgerStart;
+  const excelUnknownDates = useMemo(() => (excel ? excelUnknownBuyerDates(excel.groups) : undefined), [excel]);
+  const excelKindOf = (date: string, key: string): ExcelChipKind | null => (excelIdx ? excelChipOf(excelIdx.get(key), date, excelStart, excelUnknownDates) : null);
+  // Excel にだけ在る組（買主が分からない・伝票が無い）は、全部を見ているときだけ縞の行で混ぜる（日付の新しい順）
+  const excelGhosts = useMemo(() => (excel && !search && filter === 'all' && onlyBuyer == null && customerId == null && !productName
+    ? excelGhostGroups(excel.groups, new Set(groups.map(g => g.key))) : []), [customerId, excel, filter, groups, onlyBuyer, productName, search]);
   const buyers = useMemo(() => buyerSummaries(rows), [rows]);
   const termsOf = useCallback((id: number) => sheet?.buyers?.find(b => b.customerId === id), [sheet]);
 
@@ -725,6 +773,22 @@ export default function SalesInspectionSheet({ period, customerId, productName, 
    * 組ではなく買主ごと取り直す —— 買主の窓で入れた入金は組を跨いで充たるので、1 組の抽屉で取り消すと別の組の残も戻る。
    */
   const afterPayment = (slipIds: number[]) => { onChanged(); return refreshReceivables(slipIds); };
+  /**
+   * Excel の照合で押した操作（買主を結ぶ・Excel の値にする・手入力を残す・削除の扱い・別ファイル）。
+   * 伝票が後端で書き換わるので、打ちかけを先に送り、送れたら表と照合を読み直す（元に戻すの履歴はここで切れる）。
+   */
+  const excelAct: ExcelAct = async send => {
+    if (!(await flushSaves([...entriesRef.current.keys()], 'doc'))) return false;
+    try {
+      await send();
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t('saleExcel.panel.failed')), { id: 'sales-excel-act' });
+      return false;
+    }
+    onChanged();
+    void load(); void loadExcel();
+    return true;
+  };
   // 買主カードから入金した後: 残を読み直し終わるまでその買主の「入金を記録」を塞ぎ、読めなければ「残を読み直す」に差し替える。
   // 対話框は閉じて作り直すので防重の sendingRef は残らない。古い残のまま 2 本目を立てさせないのはここだけ（Codex P2）
   const [buyerSync, setBuyerSync] = useState<Map<number, BuyerSync>>(() => new Map());
@@ -864,6 +928,19 @@ export default function SalesInspectionSheet({ period, customerId, productName, 
       case 'buyerTerms': if (drawer) switchDrawer(null); setTermsTableOpen(true); return;
       // 入金待ちの照合リストを刷る（第 4 便④・既定のキーは無い＝234）
       case 'reconPrint': void startRecon(); return;
+      // Excel の照合（裁定 307〔仮番〕・既定のキーは無い＝234）。開いている仕切の 2 択は「手入力と違う」組のときだけ効く
+      case 'excelReview': if (drawer) switchDrawer(null); setExcelReviewOpen(true); return;
+      case 'excelUseExcel':
+      case 'excelKeepManual': {
+        const g = drawer ? groupByKey.get(drawer) : undefined;
+        const k = g ? excelKindOf(g.date, g.key) : null;
+        // 「残す」は手で直した組だけ。「Excel の値にする」は残すと選んだ後も使える
+        if (g && g.customerId != null && (k === 'manual' || (k === 'kept' && id === 'excelUseExcel'))) {
+          const cid = g.customerId;
+          void excelAct(() => excelSaleLedgerApi.choose(g.date, cid, id === 'excelUseExcel' ? 'EXCEL' : 'MANUAL'));
+        }
+        return;
+      }
       // 仕切書の原本（開いている仕切だけ）
       case 'addOriginal': originalsRef.current?.pick(); return;
       case 'openOriginal': originalsRef.current?.openFirst(); return;
@@ -959,8 +1036,8 @@ export default function SalesInspectionSheet({ period, customerId, productName, 
   const drawerGroup = drawer != null ? groupByKey.get(drawer) : undefined;
   const open = (key: string) => { rowFocusRef.current = key; setDrawer(key); };
   // 日付・買主・車・品名・当社kg・買主kg・差・合計・入金残・状態。買主の席だけ窓の幅で伸び縮みし、中身では動かない（111）
-  // 状態の席は札（104）＋原本の印（16）
-  const listWidths: (number | null)[] = [104, null, 96, 168, 96, 96, 80, 128, 120, 146];
+  // 状態の席は札（104）＋原本の印（16）。最後は Excel の札（104＋左右 16・裁定 307）
+  const listWidths: (number | null)[] = [104, null, 96, 144, 96, 96, 80, 112, 120, 146, 120];
   const listHead = (key: Parameters<typeof t>[0], left = false) => <th className={`sticky top-0 z-10 bg-surface-table-header px-2 py-2 text-xs font-semibold text-content-secondary ${left ? 'text-left' : 'text-right'}`}>{t(key)}</th>;
   const undoButton = (className = '') => <button type="button" disabled={!lastUndo} onClick={undo} title={lastUndo ? lastUndo.label : undefined}
     className={`${btn} justify-start overflow-hidden border-line bg-surface-card text-content ${className}`}>
@@ -1014,19 +1091,31 @@ export default function SalesInspectionSheet({ period, customerId, productName, 
       <BuyerCards buyers={buyers} termsOf={termsOf} tendency={buyerTendency} onRetryTendency={retryBuyerTendency} onRecord={b => openBuyerPayment(b.customerId)} syncOf={id => buyerSync.get(id)} onResync={b => { void resyncBuyer(b.customerId); }} onEditTerms={b => setTermsFor({ customerId: b.customerId, customerName: b.customerName })}
         onShowRows={b => { setOnlyBuyer(b.customerId); setView('rows'); setGroupLimit(GROUP_PAGE); }} />
     </div>}
-    {view === 'rows' && shownRows.length === 0 && <p className="p-6 text-base text-content-secondary" data-testid="sales-ledger-empty">{t(
+    {view === 'rows' && shownRows.length === 0 && excelGhosts.length === 0 && <p className="p-6 text-base text-content-secondary" data-testid="sales-ledger-empty">{t(
       search && rows.length === 0 ? (customerId == null && !productName ? 'saleLedger.search.empty' : 'saleLedger.search.emptyFiltered')
         : rows.length === 0 && customerId == null && !productName ? 'salesInspection.emptyPeriod' : 'salesInspection.emptyFilter')}</p>}
-    {view === 'rows' && shownRows.length > 0 && <div className="max-h-[calc(100vh-200px)] overflow-auto" aria-hidden={drawerGroup ? true : undefined}>
-      <table className="w-full table-fixed border-collapse text-sm" style={{ minWidth: 1180 }} data-testid="sales-ledger-list">
+    {view === 'rows' && (shownRows.length > 0 || excelGhosts.length > 0) && <div className="max-h-[calc(100vh-200px)] overflow-auto" aria-hidden={drawerGroup ? true : undefined}>
+      <table className="w-full table-fixed border-collapse text-sm" style={{ minWidth: 1260 }} data-testid="sales-ledger-list">
         <colgroup>{listWidths.map((w, i) => <col key={i} style={w == null ? undefined : { width: w }} />)}</colgroup>
         <thead><tr>
           {listHead('saleLedger.col.date', true)}{listHead('saleLedger.col.buyer', true)}{listHead('saleLedger.col.plate', true)}{listHead('saleLedger.col.name', true)}
-          {listHead('saleLedger.col.ourKg')}{listHead('saleLedger.col.buyerKg')}{listHead('saleLedger.col.diff')}{listHead('saleLedger.col.total')}{listHead('saleLedger.col.rest')}{listHead('saleLedger.col.state', true)}
+          {listHead('saleLedger.col.ourKg')}{listHead('saleLedger.col.buyerKg')}{listHead('saleLedger.col.diff')}{listHead('saleLedger.col.total')}{listHead('saleLedger.col.rest')}{listHead('saleLedger.col.state', true)}{listHead('saleExcel.col', true)}
         </tr></thead>
         <tbody>
-          {shownRows.slice(0, groupLimit).map(r => <LedgerListRow key={r.key} row={r} changes={r.changed ? changeText(changesOf(r.slipIds)) : ''} active={drawer === r.key} onOpen={() => open(r.key)} onFocusRow={() => { rowFocusRef.current = r.key; }}
-            hit={search ? ledgerHitView(searchHits?.get(r.key) ?? [], r.total) : null} />)}
+          {(() => {
+            const shown = shownRows.slice(0, groupLimit);
+            const out: ReactNode[] = [];
+            let gi = 0;
+            const ghost = () => { const x = excelGhosts[gi++]; out.push(<ExcelGhostRow key={`excel:${x.date}|${x.companyKey}`} g={x} kind={excelChipOf(x, x.date, excelStart)} span={8} onOpen={excelGhostOpensReview(x) ? () => setExcelReviewOpen(true) : undefined} />); };
+            for (const r of shown) {
+              while (gi < excelGhosts.length && excelGhosts[gi].date > r.date) ghost();
+              out.push(<LedgerListRow key={r.key} row={r} changes={r.changed ? changeText(changesOf(r.slipIds)) : ''} active={drawer === r.key} onOpen={() => open(r.key)} onFocusRow={() => { rowFocusRef.current = r.key; }}
+                hit={search ? ledgerHitView(searchHits?.get(r.key) ?? [], r.total) : null} excel={excelKindOf(r.date, r.key)} />);
+            }
+            // 続きを畳んでいる間は、畳んだ日より古い幽霊行も続きと一緒に出す
+            if (shownRows.length <= groupLimit) while (gi < excelGhosts.length) ghost();
+            return out;
+          })()}
         </tbody>
       </table>
       {shownRows.length > groupLimit && <div className="border-t border-line p-3 text-center">
@@ -1049,6 +1138,8 @@ export default function SalesInspectionSheet({ period, customerId, productName, 
       beforeSend={flushSaves} onClose={() => setReallocFor(null)} keysRef={reallocKeysRef} shortRef={shortReallocRef}
       onDone={() => { onChanged(); return resyncBuyer(reallocFor.customerId); }}
       onWrongBuyer={c => setCarry(c)} />}
+    {excelReviewOpen && excel && <ExcelReviewPanel screen={excel} act={excelAct} onClose={() => setExcelReviewOpen(false)}
+      onOpenGroup={x => { const key = groupKey(x.date, x.buyerId ?? null); setExcelReviewOpen(false); if (groupByKey.has(key)) open(key); }} />}
     {shortcutsOpen && <InspectionShortcutDialog bindings={bindings} onChange={b => {
       setBindings(b);
       uiPrefsApi.put(INSPECTION_PREF_KEY, serializeInspectionBindings(b)).catch(() => toast.error(t('shortcutSettings.saveFailed'), { id: 'inspection-shortcut-save' }));
@@ -1093,6 +1184,9 @@ export default function SalesInspectionSheet({ period, customerId, productName, 
           <p className="mb-1.5 text-xs text-content-secondary">{t('saleLedger.step1Help')}</p>
           <OurWeighing slips={g.slips} totalKg={row.ourKg} />
         </section>
+
+        {/* Excel 売鉄記録との照合（裁定 307〔仮番〕）。届いていなくても段は在る（仕切ごとに下が動かない） */}
+        <ExcelDrawerSection g={excelIdx?.get(g.key)} kind={excelKindOf(g.date, g.key)} act={excelAct} />
 
         <section aria-labelledby="ledger-step-2">
           <h3 id="ledger-step-2" className="font-semibold text-content-heading">{t('saleLedger.step2')}</h3>
@@ -1265,8 +1359,10 @@ export default function SalesInspectionSheet({ period, customerId, productName, 
 const HIT_MARK = '-mx-0.5 rounded-sm bg-amber-200 px-0.5 text-inherit dark:bg-amber-500/40';
 
 /** 一覧の 1 行（仕切書 1 枚）。押すと右の抽屉を開く */
-function LedgerListRow({ row: r, changes, active, onOpen, onFocusRow, hit = null }: {
+function LedgerListRow({ row: r, changes, active, onOpen, onFocusRow, hit = null, excel = null }: {
   row: LedgerRow; changes: string; active: boolean; onOpen: () => void; onFocusRow: () => void;
+  /** Excel 売鉄記録との照合の札（読めていない・検索中は null＝何も言わない・裁定 307） */
+  excel?: ExcelChipKind | null;
   /** 検索に当たった所（検索していなければ null）。出ている値は黄色・出ていない値は買主の席の右へ一言 */
   hit?: LedgerHitView | null;
 }) {
@@ -1328,6 +1424,7 @@ function LedgerListRow({ row: r, changes, active, onOpen, onFocusRow, hit = null
             : <span className={r.overdue ? 'accent-red font-semibold' : ''} title={dueKey && r.dueDate ? t(dueKey, { date: r.dueDate }) : undefined}>{formatYen(r.rest ?? 0)}</span>}
     </td>
     <td className="px-2 py-1.5"><span className="flex items-center gap-1.5"><LedgerPill kind={ledgerPill(r)} /><OriginalMark count={r.originals} /></span></td>
+    <td className="px-2 py-1.5"><ExcelChip kind={excel} /></td>
   </tr>;
 }
 

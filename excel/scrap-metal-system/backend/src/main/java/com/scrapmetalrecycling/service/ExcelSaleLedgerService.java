@@ -930,9 +930,10 @@ public class ExcelSaleLedgerService {
                 });
         out.put("pendingCopies", copies);
         // 要確認の数は期間に関係なく帳簿の起点から（頭の数字は「全部でいくつ残っているか」）
-        int review = copies.size();
-        for (GroupView g : views(start, LocalDate.now(JstBusinessDate.ZONE).plusDays(2))) if (!g.needs.isEmpty()) review++;
-        out.put("reviewCount", review);
+        List<GroupView> reviewGroups = new ArrayList<>();
+        for (GroupView g : views(start, LocalDate.now(JstBusinessDate.ZONE).plusDays(2))) if (!g.needs.isEmpty()) reviewGroups.add(g);
+        out.put("reviewGroups", reviewGroups);
+        out.put("reviewCount", copies.size() + reviewGroups.size());
         out.put("ledgerStart", start.toString());
         return out;
     }
