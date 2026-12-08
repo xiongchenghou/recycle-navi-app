@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["office-js", "vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "@calc": ["../frontend/src/utils/calculation.ts"],
+      "@search": ["../frontend/src/utils/productSearch.ts"],
+      "@locales": ["../frontend/src/i18n/types.ts"]
+    }
+  },
+  "include": ["src"],
+  "//picker": "src/picker は Web の組件を載せる iframe。React/JSX と Web の型で見るので tsconfig.picker.json で別に検査",
+  "//": "*.web.test.ts は Web の utils を丸ごと読む照合テスト（Web の型依存 axios/zustand を引くので tsc から外す・vitest では走る）",
+  "exclude": ["src/**/*.web.test.ts", "src/picker"]
+}

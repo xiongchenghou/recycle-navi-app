@@ -1,0 +1,79 @@
+/*
+ * 大秤の仪表（scaleMeter.ts と組で使う部品・Web の改版でも同じものを使える）。
+ * 既定（.meter）: 面はいつも濃色（明暗どちらの主題でも）。数字そのものが状態の色（安定＝緑・動き＝琥珀・入れた＝白・降りた＝青・大王 11-19「照 Web」）。
+ * 頭に 4px の状態色の帯・丸・取れるときの太い青枠。左の色帯は秤が読めない細い帯だけ。
+ * 大きさ（高さ・字の大きさ）は置く側が決める。ここは見た目だけ。状態で大きさを変えない（111）。
+ *
+ * 🔴 大王 11-19（加载项の大窗口）:
+ *   ① 浅色（lite 版・草稿 GBVx6REfHqGVhnCNWnWRtx「A 版」）は同日の問答卡「固定换 A 炭灰（推荐）」「Excel 跟开单页一样（推荐）」で作废。
+ *      面は Web と同じ炭灰＝tokens.css の --scale-meter-*（Web の値の写し）。数字は白のまま。
+ *   ② 秤が読めないとき（netDown / scaleDown）は細い帯に縮め、空いた所に「このお客様の最近」を出す＝裁定 111「状態変化不改大小」を Excel に限って上書き（A 版のうち残る方）
+ *   帯への縮みは dialog.css 側（置く側が大きさを決める原則は同じ）。
+ *   まだ Web と違うもの: 状態の色の出し方（Web は数字そのものに緑/琥珀/白/青、ここは左の色帯・丸・青枠）と読数窓の有無。対照表に載せて大王の判断待ち。
+ */
+.meter{
+  --m-face:var(--scale-meter-bg-bottom); --m-face2:var(--scale-meter-track); --m-line:var(--scale-meter-line); --m-digit:#f4f7fa; --m-dim:var(--scale-meter-dim);
+  --m-ready:#2f8cff; --m-wait:#f2a93b; --m-ok:#2fb36d; --m-off:#6b7787; --m-err:#e5484d;
+  --m-s:var(--m-off);
+  /* 数字そのものの状態色（Web tokens.css --scale-meter-ready/moving/taken/left/zero/off） */
+  --m-t-ready:#3fe08e; --m-t-moving:#ffb224; --m-t-taken:#f3f6fa; --m-t-left:#5cb1ff; --m-t-zero:#4c5a72; --m-t-off:#5f6b7e;
+  --tone:var(--m-t-off); --tone-chip:var(--tone); --tone-glow:color-mix(in srgb,var(--tone) 40%,transparent);
+  position:relative;display:grid;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,var(--scale-meter-bg-top),var(--scale-meter-bg-bottom));color:var(--m-digit);
+  box-shadow:inset 0 0 0 1px var(--m-line);transition:box-shadow .12s;
+}
+.meter::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--m-s)}
+.meter[data-tone="ready"]{--m-s:var(--m-ready)}
+.meter[data-tone="wait"]{--m-s:var(--m-wait)}
+.meter[data-tone="ok"]{--m-s:var(--m-ok)}
+.meter[data-tone="err"]{--m-s:var(--m-err)}
+.meter:is([data-kind="ready"], [data-kind="taking"]){--tone:var(--m-t-ready)}
+.meter:is([data-kind="moving"], [data-kind="reserved"], [data-kind="stepUnset"]){--tone:var(--m-t-moving)}
+.meter[data-kind="taken"]{--tone:var(--m-t-taken);--tone-chip:var(--m-t-ready)}
+.meter[data-kind="justLeft"]{--tone:var(--m-t-left)}
+.meter[data-kind="empty"]{--tone:var(--m-t-zero);--tone-chip:var(--m-dim);--tone-glow:transparent}
+/* 頭の 4px の状態色の帯（Web）。左の色条は秤が読めない細い帯（40px）だけに残す */
+.meter::after{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--tone-chip)}
+.meter:not([data-kind="netDown"]):not([data-kind="scaleDown"])::before{display:none}
+.meter:is([data-kind="netDown"], [data-kind="scaleDown"])::after{display:none}
+/* 🔴 取れるとき（安定・下りた直後）は枠全体を太い青（大王 11-18）。inset の影＝大きさは変わらない */
+.meter.can{box-shadow:inset 0 0 0 4px var(--m-ready)}
+.meter .sc-h{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--m-dim);min-width:0}
+.meter .m-plate{flex:1;min-width:0;color:var(--m-digit);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meter .st{display:inline-flex;align-items:center;gap:6px;padding:2px 10px 2px 8px;border-radius:999px;font-weight:700;color:var(--m-digit);
+  background:color-mix(in srgb,var(--m-s) 28%,transparent);white-space:nowrap}
+.meter .st i{width:8px;height:8px;border-radius:50%;background:var(--m-s)}
+.meter[data-tone="wait"] .st i{animation:m-blink 1s steps(2) infinite}
+.meter .sc-v{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;align-content:center;column-gap:6px;row-gap:4px;min-width:0;overflow:hidden;
+  font-family:var(--num,system-ui);font-variant-numeric:tabular-nums}
+.meter .sc-v b{justify-self:end;line-height:1;font-weight:600;letter-spacing:-.025em;white-space:nowrap;color:var(--tone);text-shadow:0 0 24px var(--tone-glow);font-variant-numeric:tabular-nums}
+.meter .sc-v b.dim{color:var(--m-dim)}
+.meter .sc-v i{font-style:normal;font-size:20px;color:color-mix(in srgb,var(--tone) 60%,var(--m-dim))}
+.meter .m-sub{grid-column:1 / -1;justify-self:end;font-size:12px;color:var(--m-dim);font-family:inherit;text-align:right}
+.meter .m-bar{grid-column:1 / -1;display:grid;gap:3px;width:100%}
+.meter .m-track{position:relative;height:6px;border-radius:3px;background:var(--m-line);overflow:hidden}
+.meter .m-fill{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--m-s)}
+.meter .m-bar[data-kind="range"] .m-fill{opacity:.55}
+.meter .m-mark{position:absolute;top:-3px;width:3px;height:12px;margin-left:-1px;border-radius:2px;background:var(--m-digit)}
+.meter .m-lbl{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--m-dim);white-space:nowrap}
+.meter .sc-say{font-weight:700;min-width:0}
+.meter .sc-say small{display:block;font-weight:500;font-size:12px;color:var(--m-dim)}
+.meter .m-steps{display:flex;align-items:baseline;gap:5px;font-size:11px;font-weight:500;color:var(--m-dim);white-space:nowrap;overflow:hidden}
+.meter .m-steps b{color:var(--m-digit);font-weight:600;font-variant-numeric:tabular-nums;margin-right:4px}
+.meter .m-steps .cur{color:var(--m-s);font-weight:700}
+.meter .sc-keys{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* 大きい字（どの行のどの格）を上の段に全幅で、F8 の札と車号は下の段。真 Excel の 290px 列で横並びだと「第 1 行 总…」と切れた */
+.meter .sc-keys button{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:3px;padding:0 8px;border-radius:9px;
+  border:1px solid var(--m-line);background:var(--m-face2);color:var(--m-digit);font:inherit;text-align:left;cursor:pointer;min-width:0}
+.meter .sc-keys kbd{font:700 11px var(--num,system-ui);padding:1px 5px;flex:none;border-radius:5px;border:0;background:var(--m-line);color:var(--m-digit)}
+.meter .sc-keys span{display:flex;align-items:center;gap:6px;line-height:1.25;min-width:0}
+.meter .sc-keys b{font-size:13px;line-height:1.25;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meter .sc-keys em{font-style:normal;font-size:11px;color:var(--m-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meter .sc-keys button.go{background:var(--m-ready);border-color:var(--m-ready);color:#fff}
+.meter .sc-keys button.go kbd{background:rgb(255 255 255 / .22);color:#fff}
+.meter .sc-keys button.go em{color:rgb(255 255 255 / .85)}
+.meter .sc-keys button:disabled{opacity:.42;cursor:not-allowed}
+.meter .sc-keys button:focus-visible{outline:2px solid var(--m-ready);outline-offset:2px}
+@keyframes m-blink{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.meter[data-tone="wait"] .st i{animation:none}}
+/* 最も細い右の列（232px）: キーの字を 12px、余白を詰めて 2 桁の行番号でも切らない（scaleMeter.test の 85px 門） */
+@media (max-width:1100px){ .meter .sc-keys button{padding:0 6px} .meter .sc-keys b{font-size:12px} }

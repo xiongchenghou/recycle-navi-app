@@ -1,0 +1,3 @@
+/* 断網・期限切れの帯（main.tsx の StatusStrip）が出ている間、Web の選品窓の下端を帯の高さぶん上げる。
+   Web 側の inset-y（4px / md 以上 12px）に帯の高さを足す。組件そのものは変えない。 */
+html[data-xl-strip] .ps-modal { bottom: calc(var(--xl-strip-h) + 4px); }

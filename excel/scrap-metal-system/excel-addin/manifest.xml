@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Excel v4 開単パネル（Office.js 任務窓格）の本機版: https://localhost:3100（local-host/server.mjs）から配信。
+     外出用 Mac（断網でも開く）と開発用。店の PC は正式版 manifest.prod.xml（網上・1 台ずつ登録・大王 11-20）。
+     2 つは Id が違う（同じ账号に両方入っても打ち合わない）。中身の構造は同じに保つ（manifestProd.test.ts が見張る）。 -->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+           xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+           xsi:type="TaskPaneApp">
+  <Id>6f0f4c2e-6d1e-4f43-9a8a-3b7f2e51c4a1</Id>
+  <Version>0.2.0.1</Version>
+  <ProviderName>recycle-navi</ProviderName>
+  <DefaultLocale>ja-JP</DefaultLocale>
+  <DisplayName DefaultValue="開単パネル（外出・断網用）" />
+  <Description DefaultValue="伝票を開いて保存・印刷する（Excel v4）" />
+  <IconUrl DefaultValue="https://localhost:3100/icon-32.png" />
+  <HighResolutionIconUrl DefaultValue="https://localhost:3100/icon-64.png" />
+  <SupportUrl DefaultValue="https://app.recycle-navi.co.jp" />
+  <AppDomains>
+    <AppDomain>https://localhost:3100</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Workbook" />
+  </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.1">
+      <Set Name="ExcelApi" MinVersion="1.7" />
+    </Sets>
+  </Requirements>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://localhost:3100/taskpane.html" />
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <!-- 入口（大王 11-19 草稿 GBVx6REfHqGVhnCNWnWRtx）: 共有ランタイム（面板と大窓が同じ JS）・自前タブ「開単」・近道 Ctrl+Alt+Shift+K。
+       SharedRuntime は上の Requirements に入れない（入れると古い Excel では加载项ごと出なくなる）。古い Excel は面板の「開単」で開く。
+       Runtimes があるときは ShowTaskpane に必ず TaskpaneId（同じ RNPane）。無いと Excel が manifest ごと拒否する（11-19 e 版 jinwa-pc・Mac 実測）。 -->
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Workbook">
+        <Runtimes>
+          <Runtime resid="RN.PaneUrl" lifetime="long" />
+        </Runtimes>
+        <DesktopFormFactor>
+          <FunctionFile resid="RN.PaneUrl" />
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <CustomTab id="RN.Tab">
+              <Group id="RN.GroupMain">
+                <Label resid="RN.GroupMainLabel" />
+                <Icon>
+                  <bt:Image size="16" resid="RN.Icon16" />
+                  <bt:Image size="32" resid="RN.Icon32" />
+                  <bt:Image size="80" resid="RN.Icon80" />
+                </Icon>
+                <Control xsi:type="Button" id="RN.OpenBig">
+                  <Label resid="RN.OpenBigLabel" />
+                  <Supertip>
+                    <Title resid="RN.OpenBigLabel" />
+                    <Description resid="RN.OpenBigTip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="RN.Icon16" />
+                    <bt:Image size="32" resid="RN.Icon32" />
+                    <bt:Image size="80" resid="RN.Icon80" />
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>openBig</FunctionName>
+                  </Action>
+                </Control>
+              </Group>
+              <Group id="RN.GroupMore">
+                <Label resid="RN.GroupMoreLabel" />
+                <Icon>
+                  <bt:Image size="16" resid="RN.Icon16" />
+                  <bt:Image size="32" resid="RN.Icon32" />
+                  <bt:Image size="80" resid="RN.Icon80" />
+                </Icon>
+                <Control xsi:type="Button" id="RN.FixSelected">
+                  <Label resid="RN.FixLabel" />
+                  <Supertip>
+                    <Title resid="RN.FixLabel" />
+                    <Description resid="RN.FixTip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="RN.Icon16" />
+                    <bt:Image size="32" resid="RN.Icon32" />
+                    <bt:Image size="80" resid="RN.Icon80" />
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>fixSelected</FunctionName>
+                  </Action>
+                </Control>
+                <Control xsi:type="Button" id="RN.ShowSync">
+                  <Label resid="RN.SyncLabel" />
+                  <Supertip>
+                    <Title resid="RN.SyncLabel" />
+                    <Description resid="RN.SyncTip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="RN.Icon16" />
+                    <bt:Image size="32" resid="RN.Icon32" />
+                    <bt:Image size="80" resid="RN.Icon80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>RNPane</TaskpaneId>
+                    <SourceLocation resid="RN.PaneUrl" />
+                  </Action>
+                </Control>
+                <Control xsi:type="Button" id="RN.ShowSettings">
+                  <Label resid="RN.SettingsLabel" />
+                  <Supertip>
+                    <Title resid="RN.SettingsLabel" />
+                    <Description resid="RN.SettingsTip" />
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="RN.Icon16" />
+                    <bt:Image size="32" resid="RN.Icon32" />
+                    <bt:Image size="80" resid="RN.Icon80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>RNPane</TaskpaneId>
+                    <SourceLocation resid="RN.PaneUrl" />
+                  </Action>
+                </Control>
+              </Group>
+              <Label resid="RN.TabLabel" />
+            </CustomTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="RN.Icon16" DefaultValue="https://localhost:3100/icon-16.png" />
+        <bt:Image id="RN.Icon32" DefaultValue="https://localhost:3100/icon-32.png" />
+        <bt:Image id="RN.Icon80" DefaultValue="https://localhost:3100/icon-80.png" />
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="RN.PaneUrl" DefaultValue="https://localhost:3100/taskpane.html" />
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="RN.TabLabel" DefaultValue="開単" />
+        <bt:String id="RN.GroupMainLabel" DefaultValue="開単" />
+        <bt:String id="RN.GroupMoreLabel" DefaultValue="そのほか" />
+        <bt:String id="RN.OpenBigLabel" DefaultValue="開単" />
+        <bt:String id="RN.FixLabel" DefaultValue="台帳で選んだ伝票を直す" />
+        <bt:String id="RN.SyncLabel" DefaultValue="同期の状態" />
+        <bt:String id="RN.SettingsLabel" DefaultValue="設定" />
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="RN.OpenBigTip" DefaultValue="大きい開単画面を開く（近道 Ctrl+Alt+Shift+K）。もう開いていれば前に出す" />
+        <bt:String id="RN.FixTip" DefaultValue="伝票台帳で選んでいる行の伝票を、大きい画面で開いて直す" />
+        <bt:String id="RN.SyncTip" DefaultValue="右にパネルを出して、未同期の伝票の数と同期の状態を見る" />
+        <bt:String id="RN.SettingsTip" DefaultValue="右にパネルを出して、言葉・ログアウトなどを変える" />
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+  <ExtendedOverrides Url="https://localhost:3100/shortcuts.json" />
+</OfficeApp>

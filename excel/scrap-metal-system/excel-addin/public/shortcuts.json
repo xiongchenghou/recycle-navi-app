@@ -1,0 +1,18 @@
+{
+  "actions": [
+    {
+      "id": "openBig",
+      "type": "ExecuteFunction",
+      "name": "開単（大きい画面）"
+    }
+  ],
+  "shortcuts": [
+    {
+      "action": "openBig",
+      "key": {
+        "default": "Ctrl+Alt+Shift+K",
+        "mac": "Command+Alt+Shift+K"
+      }
+    }
+  ]
+}

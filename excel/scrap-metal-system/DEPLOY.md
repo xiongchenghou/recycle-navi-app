@@ -648,7 +648,7 @@ Vercel 会告诉你需要设置的 DNS 记录。通常是:
 | `DB_USERNAME` | 数据库用户 | `postgres` | 必填 |
 | `DB_PASSWORD` | 数据库密码 | `<强密码>` | 必填 |
 | `JWT_SECRET` | JWT 签名密钥 | `<openssl rand -base64 48>` | 必填 |
-| `CORS_ORIGINS` | 允许的前端域名 | `https://app.recycle-navi.co.jp,https://kaisha.recycle-navi.co.jp,http://localhost:*` | 必填。会社しらべ的本番 origin 要**精确**列出，不要写 `https://*.vercel.app` |
+| `CORS_ORIGINS` | 允许的前端域名 | `https://app.recycle-navi.co.jp,https://kaisha.recycle-navi.co.jp,http://localhost:*` | 必填。会社しらべ的本番 origin 要**精确**列出，不要写 `https://*.vercel.app`。Excel v4 加载项（`excel-addin/`）上线时，要把它的配信 origin 精确追加进来（本地开发用的 `https://localhost:*` 只在未设此变量时作为默认值生效） |
 | `FLYWAY_ENABLED` | 启用 Flyway 迁移(唯一 DDL 事实源) | `true` | 默认true |
 | Legacy SQL initialization | schema.sql 直接执行模式(已废弃，固定关闭) | 仅 Flyway 负责 DDL | 默认关闭 |
 | `ENV_LABEL` | 环境标签(界面显示) | `Web-Prod` | 默认Web-Local |

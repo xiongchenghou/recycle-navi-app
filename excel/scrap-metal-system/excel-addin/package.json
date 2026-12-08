@@ -1,0 +1,27 @@
+{
+  "name": "scrap-metal-excel-addin",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "build:hosted": "VITE_HOSTED=1 VITE_API_BASE=${VITE_API_BASE:-https://api.recycle-navi.co.jp/api} VITE_API_URL=${VITE_API_BASE:-https://api.recycle-navi.co.jp/api} npm run build",
+    "typecheck": "node scripts/frontendDeps.mjs && tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.picker.json",
+    "test": "vitest run",
+    "certs": "office-addin-dev-certs install",
+    "sideload:mac": "node scripts/sideload-mac.mjs",
+    "test:web-picker": "node scripts/webPickerTests.mjs",
+    "pack:web-installer": "node scripts/webInstaller.mjs dist-installer",
+    "validate:manifest": "OFFICE_ADDIN_USAGE_DATA_LEVEL=off npx -y office-addin-manifest@3.0.1 validate manifest.prod.xml"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/office-js": "^1.0.500",
+    "jsdom": "^27.0.0",
+    "office-addin-dev-certs": "^2.0.0",
+    "typescript": "^5.5.0",
+    "vite": "^7.3.6",
+    "vitest": "^4.1.10"
+  }
+}
