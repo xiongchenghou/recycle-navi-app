@@ -277,7 +277,8 @@ class ExcelSaleLedgerIntegrationTest {
 
         correctNet(s.getId(), "試験HR", "2160");
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> excel.applyView(judged, "Excel", false));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> excel.applyView(judged, "Excel", false))
+                .isInstanceOf(com.scrapmetalrecycling.exception.SlipConflictException.class);
         assertThat(((BigDecimal) item(s.getId()).get("net_weight")).compareTo(new BigDecimal("2160"))).isZero();
     }
 
@@ -317,6 +318,36 @@ class ExcelSaleLedgerIntegrationTest {
 
         excel.sync(send(wbB, null, List.of(copy)), "事務員");
         assertThat(group("試験鉄鋼癸").needs).doesNotContain("DUPLICATE");
+    }
+
+    /** 伝票に錠を掛けてから Excel の別の数を送り、伝票が動かず理由が出ることを見る */
+    private void assertLockedBy(String company, String product, java.util.function.Consumer<Long> lock, String reason) {
+        Customer c = buyer("試験 " + company);
+        SlipDTO s = sale(c, product);
+        excel.sync(send("wb-" + UUID.randomUUID(), null, List.of(row("L1", 2, company, product, "2150", "51"))), "事務員");
+        lock.accept(s.getId());
+        int v = version(s.getId());
+        excel.pairBuyer(company, c.getId(), "admin1");
+        assertThat(group(company).blockedReason).isEqualTo(reason);
+        assertThat(((BigDecimal) item(s.getId()).get("net_weight")).compareTo(new BigDecimal("2180"))).isZero();
+        assertThat(version(s.getId())).isEqualTo(v);
+    }
+
+    @Test
+    @DisplayName("入金・請求済み／検収済み／記帳済み／分割行の伝票には Excel の数を当てない（理由をそれぞれ出す）")
+    void lockedSlipsAreNotApplied() {
+        assertLockedBy("試験鉄鋼子", "試験L1", id -> {
+            int n = jdbc.update("UPDATE shipments SET invoice_id = 999999 WHERE slip_id = ? AND source = 'SLIP'", id);
+            assertThat(n).as("売りの伝票には派生出荷がある").isPositive();
+        }, "PAID_LOCKED");
+        assertLockedBy("試験鉄鋼丑", "試験L2",
+                id -> jdbc.update("INSERT INTO sale_record_checks (slip_id, checked_at, checked_by) VALUES (?, now(), 't')", id),
+                "CHECKED_LOCKED");
+        assertLockedBy("試験鉄鋼寅", "試験L3",
+                id -> jdbc.update("UPDATE slips SET status = 'LEDGER_CONFIRMED' WHERE id = ?", id), "OTHER_LOCKED");
+        assertLockedBy("試験鉄鋼卯", "試験L4", id -> {
+            jdbc.update("UPDATE slip_items SET split_of_line_no = 2 WHERE slip_id = ? AND line_no = 1", id);
+        }, "SPLIT_LINES");
     }
 
     @Test

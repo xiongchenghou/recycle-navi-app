@@ -123,7 +123,14 @@ public class ExcelSaleLedgerService {
 
         Processed p;
         try {
-            p = tx(false).execute(st -> process(req, by, true));
+            // 受け取りと同じ取引で「仮の結果」（組なし）を書く。この後（伝票への設定・結果の書き直し）で落ちても、
+            // 同じ snapshotId の再送はこの結果を返す（「処理しています」のまま詰まらない）。組は次の送信で設定し直される
+            p = tx(false).execute(st -> {
+                Processed q = process(req, by, true);
+                jdbc.update("UPDATE excel_sale_snapshots SET result_json = ? WHERE snapshot_id = ?",
+                        toJson(new SyncResult(req.snapshotId(), q.counts(), q.rejected(), List.of(), q.review())), req.snapshotId());
+                return q;
+            });
         } catch (DuplicateKeyException e) {
             // 同じ snapshotId が同時に 2 本来た: 先に入った方の結果を返す
             SyncResult again = storedResult(req.snapshotId());
