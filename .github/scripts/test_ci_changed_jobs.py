@@ -4,7 +4,7 @@ from pathlib import Path
 
 import os
 
-from ci_changed_jobs import (BACKEND_GUARDS_READING, DOC_GUARDS, DOCS_RUN_FULL_BACKEND, FIELD_READS_PC, JOBS, ROOT,
+from ci_changed_jobs import (ADDIN_READS_PC, BACKEND_GUARDS_READING, DOC_GUARDS, DOCS_RUN_FULL_BACKEND, FIELD_READS_PC, JOBS, ROOT,
                              UI_TESTS_READ_BACKEND, full_run_requested, outputs, select_jobs)
 
 REPO = Path(__file__).resolve().parents[2]
@@ -50,8 +50,8 @@ def parse(output):
 class SelectJobsTest(unittest.TestCase):
     def test_single_module_runs_only_its_check(self):
         self.assertEqual(
-            select_jobs(["excel/scrap-metal-system/frontend/src/App.tsx"]),
-            {"frontend"},
+            select_jobs(["excel/scrap-metal-system/kaisha-web/src/App.tsx"]),
+            {"kaisha-web"},
         )
 
     def test_scale_agent_change_runs_its_python_check_only(self):
@@ -98,7 +98,7 @@ class SelectJobsTest(unittest.TestCase):
             "excel/scrap-metal-system/field-frontend/src/main.jsx",
             "excel/scrap-metal-system/frontend/src/App.tsx",
         ])
-        self.assertEqual(selected, {"field-frontend", "frontend"})
+        self.assertEqual(selected, {"field-frontend", "frontend", "excel-addin"})
         result = parse(outputs(selected))
         self.assertEqual(result["field_frontend"], "true")
         self.assertEqual(result["frontend"], "true")
@@ -132,7 +132,7 @@ class SelectJobsTest(unittest.TestCase):
         self.assertEqual(select_jobs([".claude/settings.local.json"]), set())
         self.assertEqual(
             select_jobs(["CLAUDE.md", "excel/scrap-metal-system/frontend/src/App.tsx"]),
-            {"frontend"},
+            {"frontend", "excel-addin"},
         )
 
     def test_similar_directory_name_does_not_match(self):
@@ -146,7 +146,7 @@ class SelectJobsTest(unittest.TestCase):
 class FieldCopiesOfPcFilesTest(unittest.TestCase):
     def test_pc_plate_file_change_also_runs_the_field_check(self):
         for path in FIELD_READS_PC:
-            self.assertEqual(select_jobs([path]), {"frontend", "field-frontend"}, path)
+            self.assertEqual(select_jobs([path]), {"frontend", "field-frontend", "excel-addin"}, path)
 
     def test_list_matches_the_field_sync_script(self):
         sync = Path(__file__).resolve().parents[2] / ROOT / "field-frontend/scripts/sync-pc-shared.mjs"
@@ -156,6 +156,44 @@ class FieldCopiesOfPcFilesTest(unittest.TestCase):
 
 
 class BackendGuardsTest(unittest.TestCase):
+    def test_excel_addin_change_runs_only_its_check(self):
+        result = parse(outputs(select_jobs([f"{ROOT}excel-addin/src/dialog.ts"])))
+        self.assertEqual(result["excel_addin"], "true")
+        self.assertEqual(result["frontend"], "false")
+        self.assertEqual(result["backend"], "false")
+
+    def test_pc_calc_file_change_also_runs_the_addin_check(self):
+        # 加載項は Web の計算・品名検索を別名（@calc/@search）で直接読む。片方だけ変えても加載項の試験を回す
+        for path in ADDIN_READS_PC:
+            with self.subTest(path=path):
+                self.assertEqual(select_jobs([path]), {"frontend", "excel-addin"})
+
+    def test_any_frontend_change_also_runs_the_addin_check(self):
+        # 商品選択（Web の ProductSelector そのもの）と frontend の锁文件で組むため
+        for path in (
+            f"{ROOT}frontend/src/components/ProductSelector.tsx",
+            f"{ROOT}frontend/src/stores/authStore.ts",
+            f"{ROOT}frontend/package-lock.json",
+            f"{ROOT}frontend/tailwind.config.js",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("excel-addin", select_jobs([path]))
+
+    def test_addin_list_matches_its_aliases_and_their_imports(self):
+        tsconfig = (REPO / ROOT / "excel-addin" / "tsconfig.json").read_text(encoding="utf-8")
+        aliased = re.findall(r'"@\w+":\s*\["\.\./([^"]+)"\]', tsconfig)
+        self.assertTrue(aliased)  # 空だと下の比較が恒真になる
+        want, todo = set(), [REPO / ROOT / a for a in aliased]
+        while todo:
+            f = todo.pop()
+            rel = f.relative_to(REPO).as_posix()
+            if rel in want:
+                continue
+            want.add(rel)
+            for imp in re.findall(r"from '(\./[^']+)'", f.read_text(encoding="utf-8")):
+                todo.append((f.parent / imp).with_suffix(".ts"))
+        self.assertEqual(sorted(ADDIN_READS_PC), sorted(want))
+
     def test_frontend_only_change_still_runs_backend_guards(self):
         result = parse(outputs(select_jobs(["excel/scrap-metal-system/frontend/src/App.tsx"])))
         self.assertEqual(result["frontend"], "true")

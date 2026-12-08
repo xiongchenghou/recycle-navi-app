@@ -1,0 +1,95 @@
+/* Web 版 開単画面（NewSlip）と同じ色・字・部品の見た目。面板は手機幅なので Web の手機版を基準にする */
+@import './tokens.css';
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+button{font:inherit}
+
+/* ---------- 共通部品 ---------- */
+.card{background:var(--card);border:1px solid var(--soft);border-radius:var(--r);box-shadow:var(--shadow);padding:12px;display:grid;gap:8px}
+.lbl{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.02em}
+.tag{font-weight:700;font-size:11px;color:var(--muted)}
+.tag.ok{color:var(--buy)} .tag.wn{color:var(--warn)}
+.hint{font-weight:500;color:var(--muted)}
+.in{font:inherit;font-size:16px;width:100%;min-width:0;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);transition:border-color .12s,box-shadow .12s}
+.in::placeholder{color:var(--faint)}
+.in:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}
+.in.num{text-align:right;font-family:var(--num);font-weight:600;font-variant-numeric:tabular-nums}
+.in.bad{border-color:var(--bad);background:var(--badbg)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;transition:filter .12s,transform .06s}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--fillblue);border-color:var(--fillblue);color:var(--bluefg)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.block{width:100%}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 40%,transparent);outline-offset:2px}
+.link{background:none;border:0;color:var(--link);font-size:12px;font-weight:700;cursor:pointer;padding:4px 0}
+.err{color:var(--bad);font-size:13px;margin:0;min-height:1.2em}
+
+/* ---------- ログイン ---------- */
+.login{padding:28px 16px;display:grid;gap:18px;align-content:start;min-height:100%}
+.brand{display:flex;gap:12px;align-items:center}
+.brand b{display:block;font-size:18px}
+.brand small{color:var(--muted);font-size:12px}
+.logo{width:40px;height:40px;border-radius:10px;background:var(--fillblue);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}
+
+/* ---------- 開単 ---------- */
+.entry{display:grid;grid-template-rows:auto auto auto 1fr;height:100vh}
+/* 段を名指し: 仮番の帯（3 段目）が出ても隠れても本体（4 段目 1fr）がずれない（11-18 実機: ホームで帯が 1fr を取って半分まで伸びた） */
+.entry .scroll{grid-row:4}
+/* 右上は Excel 自身の「i」ボタンが重なる → 右に 44px 空ける */
+.slipbar{display:flex;align-items:center;gap:10px;margin:10px 44px 0 10px;padding:10px 12px;border-radius:12px;background:var(--fillblue);color:#fff;box-shadow:0 2px 6px color-mix(in srgb,var(--blue) 30%,transparent)}
+.slipbar-t{display:grid;min-width:0;margin-right:auto}
+.slipbar-t b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slipbar-t small{font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;white-space:nowrap;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.18)}
+.dot::before{content:"";width:7px;height:7px;border-radius:50%;background:#6ee7a0}
+.dot.wn::before{background:#ffc857} .dot.bd::before{background:#ff8a80}
+.substrip{display:flex;justify-content:space-between;align-items:center;padding:4px 14px 2px;min-height:26px}
+.substrip-r{display:flex;align-items:center;gap:10px}
+/* 画面の言語（Web と同じ locale・ブックごと）。押している方だけ色付き */
+.sync{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px}
+.sync:empty{visibility:hidden}
+.sync.wn{color:var(--warn);background:var(--warnbg)} .sync.bad{color:var(--bad);background:var(--badbg)}
+.scroll{overflow:auto;padding:6px 10px 12px;display:grid;gap:10px;align-content:start}
+
+.msg{margin:0;font-size:13px;white-space:pre-line;padding:0 4px}
+.msg:empty{display:none}
+.msg.bad{color:var(--bad)} .msg.wn{color:var(--warn)} .msg.ok{color:var(--buy)}
+
+/* ---------- 開単ランチャー ---------- */
+.launch{gap:10px}
+/* 大窓が開けない・古い Excel（大王 11-19）: 大きい字で次の一手と理由 */
+.fallback{display:grid;gap:6px;padding:14px;border:2px solid var(--warn);border-radius:12px;background:var(--card);margin-bottom:10px}
+.fb-t{font-size:18px;line-height:1.35;color:var(--fg);text-wrap:balance}
+.fb-why{margin:0;font-size:13px;color:var(--bad);overflow-wrap:anywhere}
+.fb-fix{margin:0;font-size:12px;color:var(--muted)}
+.launch-btn{height:auto;padding:18px 16px;justify-content:flex-start;gap:14px;border-radius:12px}
+.launch-btn svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.8;flex:none}
+.launch-btn span{display:grid;text-align:left}
+.launch-btn b{font-size:22px;line-height:1.2}
+.launch-btn small{font-size:12px;opacity:.9;font-weight:600}
+.lc-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+/* 大秤の色（6 つの札・この PC に 1 つ）。選んだ札は青い輪 */
+.mc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.swatches{display:inline-flex;gap:6px}
+.swatches button{width:24px;height:24px;border-radius:6px;border:1px solid var(--line);padding:0;cursor:pointer}
+.swatches button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--blue)}
+.swatches button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.lc-sync{font-weight:700;color:var(--buy)}
+.lc-sync.wn{color:var(--warn)} .lc-sync.bad{color:var(--bad)}
+/* 選んでください N 件: 押すと大窓で「どちらの版を使いますか」 */
+.btn.warn-btn{width:100%;background:var(--warnbg);border-color:var(--warn);color:var(--warn);font-weight:700;white-space:normal;height:auto;min-height:40px;padding:6px 10px}
+.btn.warn-btn[hidden]{display:none}
+/* 送った後に Excel で直された伝票（drift.ts）: 黄色の帯＋「直す」 */
+.drift{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--warn);border-radius:6px;background:var(--warnbg);color:var(--warn);font-weight:700}
+.drift[hidden]{display:none}
+.drift>span{white-space:pre-line}
+.launch .link{justify-self:start}
+
+/* 仮番で開いた伝票が送れずに残っている間（provisional.ts）。黄色い帯 */
+.prov-bar{grid-row:3;margin:0;padding:6px 12px;background:var(--warnbg);color:var(--warn);font-size:12px;font-weight:700}
+.prov-bar[hidden]{display:none}
+.save-bar{margin:0;padding:6px 12px;background:var(--badbg);color:var(--bad);font-size:12px;font-weight:700}
+.save-bar[hidden]{display:none}
+

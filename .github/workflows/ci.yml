@@ -74,6 +74,7 @@ jobs:
       scale_agent: ${{ steps.select.outputs.scale_agent }}
       camera_agent: ${{ steps.select.outputs.camera_agent }}
       store_agent: ${{ steps.select.outputs.store_agent }}
+      excel_addin: ${{ steps.select.outputs.excel_addin }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -437,6 +438,53 @@ jobs:
       - run: npm run build
         if: needs.changes.outputs.kaisha_web == 'true'
 
+  excel-addin:
+    name: Excel Add-in (typecheck + test + build)
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: excel/scrap-metal-system/excel-addin
+    steps:
+      - name: Check selection result
+        working-directory: ${{ github.workspace }}
+        env:
+          SELECTION_RESULT: ${{ needs.changes.result }}
+          RUN_CHECK: ${{ needs.changes.outputs.excel_addin }}
+        run: |
+          set -e
+          test "$SELECTION_RESULT" = success
+          case "$RUN_CHECK" in true|false) ;; *) exit 1 ;; esac
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.excel_addin == 'true'
+      - uses: actions/setup-node@v4
+        if: needs.changes.outputs.excel_addin == 'true'
+        with:
+          node-version: '22'   # 20 へ下げない理由は frontend-checks の注記
+          cache: npm
+          cache-dependency-path: |
+            excel/scrap-metal-system/excel-addin/package-lock.json
+            excel/scrap-metal-system/frontend/package-lock.json
+      # 商品選択は Web の ProductSelector そのもの: React 等は frontend/node_modules の 1 本で組む。
+      # 先に frontend を入れないと、加載項の守卫（scripts/frontendDeps.mjs）が止める
+      - run: npm ci
+        if: needs.changes.outputs.excel_addin == 'true'
+        working-directory: excel/scrap-metal-system/frontend
+      - run: npm ci
+        if: needs.changes.outputs.excel_addin == 'true'
+      - run: npm run typecheck
+        if: needs.changes.outputs.excel_addin == 'true'
+      # 計算口径・秤の門・名簿・伝票番号・工作簿の初回づくりの回帰ゲート
+      - run: npm test
+        if: needs.changes.outputs.excel_addin == 'true'
+      # Web の選品窓テスト 30 ファイルを、加載項の「ブックごとの本機」（scopeStorage）を入れて走らせる。
+      # Web 側が key()/length 等を使い始めたら、ここが赤になる（frontend の変更でもこの job は回る）
+      - run: npm run test:web-picker
+        if: needs.changes.outputs.excel_addin == 'true'
+      - run: npx vite build
+        if: needs.changes.outputs.excel_addin == 'true'
+
   scanner-agent:
     name: Scanner Agent (lint + typecheck + test + build)
     needs: changes
@@ -712,3 +760,33 @@ jobs:
           [System.Management.Automation.Language.Parser]::ParseFile(
             (Join-Path $PWD 'scripts\install-windows.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
           if ($errors.Count -gt 0) { $errors | Format-List; throw 'Installer syntax invalid' }
+
+  excel-addin-installer-windows:
+    name: Excel Add-in installer (Windows PowerShell syntax)
+    needs: changes
+    if: needs.changes.outputs.excel_addin == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: excel/scrap-metal-system/excel-addin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Generates dist-installer from manifests only (node stdlib, no npm deps). Nothing is installed or registered.
+      - run: node scripts/webInstaller.mjs dist-installer
+      - name: Parse generated PowerShell without executing it
+        shell: powershell
+        run: |
+          $files = @(Get-ChildItem -Path dist-installer -Recurse -Filter *.ps1)
+          if ($files.Count -eq 0) { throw 'No .ps1 generated' }
+          $bad = 0
+          foreach ($f in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { Write-Host "SYNTAX ERROR: $($f.FullName)"; $errors | Format-List; $bad++ } else { Write-Host "OK: $($f.FullName)" }
+          }
+          if ($bad -gt 0) { throw "$bad installer script(s) have syntax errors" }

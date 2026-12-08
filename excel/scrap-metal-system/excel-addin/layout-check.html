@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>保存ボタンの y の門</title>
+<!--
+  開発用（build には入らない・vite dev でだけ開く）: https://localhost:3100/layout-check.html
+  大王 11-19 A 版で秤が「大きい方块 ⇄ 40px の帯＋このお客様の最近」と状態で大きさを変えるようになった。
+  その代わり「保存して印刷」と合計は下に固定（y を変えない）—— 3 つの窓 × 4 つの状態で y を実測して比べる。
+  jsdom は寸法を測れないので、この門はブラウザで開いて結果（PASS / FAIL）を読む。window.__layoutY に結果。
+-->
+<style>body{font:14px system-ui;margin:16px}iframe{border:1px solid #999;display:block;margin:8px 0}pre{white-space:pre-wrap}</style>
+<pre id="out">測っています…</pre>
+<script type="module">
+const SIZES = [
+  { name: '1366x768 の 92%', w: 1257, h: 640 },   // Windows 1366×768 で Excel 窓の 92%（タスクバー・リボン分を引く）
+  { name: '1920x1080 の 92%', w: 1766, h: 920 },
+  { name: 'Mac 1470x956 の 92%', w: 1352, h: 800 },
+];
+const STATES = ['ready', 'moving', 'scaleDown', 'netDown'];
+const out = document.getElementById('out');
+const lines = []; const result = { pass: true, rows: [] };
+
+function frame(w, h) {
+  return new Promise((ok) => {
+    const f = document.createElement('iframe');
+    f.width = String(w); f.height = String(h); f.src = '/dialog.html';
+    f.onload = () => setTimeout(() => ok(f), 400);
+    document.body.append(f);
+  });
+}
+function setState(d, st) {
+  d.getElementById('boot').hidden = true;
+  // 標签条は 1 枚でも出る（11-19）。本番と同じ高さで測るため 1 枚入れる
+  d.getElementById('tabs').innerHTML = '<div class="tab buy on"><button class="tab-go"><i class="tab-bd">買</i><span class="tab-tx"><b class="tab-pl">0000</b><b class="tab-nm">新規伝票</b></span><small>入力中</small></button><button class="tab-x">×</button></div><button class="tab-new">＋</button>';
+  const sc = d.getElementById('scale'); sc.hidden = false; sc.dataset.kind = st;
+  sc.dataset.tone = st === 'ready' ? 'ready' : st === 'moving' ? 'wait' : 'off';
+  sc.classList.toggle('can', st === 'ready');
+  d.querySelector('[data-m="bar"]').hidden = st !== 'moving';
+  d.querySelector('[data-m="pill"]').textContent = { ready: '安定', moving: '揺れています', scaleDown: '秤 未接続', netDown: 'ネット切断' }[st];
+  d.querySelector('[data-m="say-n"]').textContent = st === 'netDown' || st === 'scaleDown' ? '重さは手で打ってください（とても長い説明文が入っても帯は 1 行のまま）' : '';
+  const strip = st === 'scaleDown' || st === 'netDown';
+  const rc = d.getElementById('recent'); rc.hidden = !strip;
+  d.getElementById('rc-note').textContent = st === 'netDown' ? '最近の記録を読めませんでした（ネット）。記録が無いという意味ではありません' : '';
+  const list = d.getElementById('rc-list');
+  list.innerHTML = strip && st === 'scaleDown' ? Array.from({ length: 5 }, (_, i) => `<li><span class="rc-d">11/${18 - i}</span><span class="rc-p">ピカ線・込銅・真鍮 ほか${i}</span><span class="rc-a"><i>12,345kg</i>¥1,234,567</span></li>`).join('') : '';
+}
+for (const s of SIZES) {
+  const f = await frame(s.w, s.h);
+  const d = f.contentDocument;
+  const ys = {};
+  for (const st of STATES) {
+    setState(d, st);
+    await new Promise((r) => setTimeout(r, 60)); // rAF は窓が裏にあると止まる（getBoundingClientRect が同期で配置を確定する）
+    const b = d.getElementById('b-save').getBoundingClientRect();
+    const t = d.querySelector('.totals').getBoundingClientRect();
+    const sc = d.getElementById('scale').getBoundingClientRect();
+    const rc = d.getElementById('recent');
+    const rr = rc.hidden ? null : rc.getBoundingClientRect();
+    ys[st] = Math.round(b.top);
+    const bad = [];
+    if (b.bottom > s.h + 0.5) bad.push(`保存が窓の外 bottom=${Math.round(b.bottom)}`);
+    if ((st === 'scaleDown' || st === 'netDown') && Math.round(sc.height) !== 40) bad.push(`帯の高さ ${Math.round(sc.height)}≠40`);
+    if (rr && rr.bottom > t.top + 0.5) bad.push('最近が合計に重なる');
+    if (sc.bottom > t.top + 0.5) bad.push('秤が合計に重なる');
+    if (d.documentElement.scrollWidth > s.w + 0.5) bad.push(`横にはみ出す ${d.documentElement.scrollWidth}`);
+    result.rows.push({ size: s.name, state: st, y: ys[st], bad });
+    lines.push(`${s.name} ${st.padEnd(9)} 保存 y=${ys[st]} ${bad.length ? 'NG ' + bad.join(' / ') : 'ok'}`);
+    if (bad.length) result.pass = false;
+  }
+  const uniq = new Set(Object.values(ys));
+  if (uniq.size !== 1) { result.pass = false; lines.push(`  ✗ ${s.name}: 状態で保存の y が動いた ${JSON.stringify(ys)}`); }
+  else lines.push(`  ✓ ${s.name}: 4 状態とも y=${[...uniq][0]}`);
+  f.remove();
+}
+lines.unshift(result.pass ? 'PASS' : 'FAIL');
+out.textContent = lines.join('\n');
+window.__layoutY = result;
+</script>

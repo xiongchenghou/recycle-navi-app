@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>開単</title>
+  <!-- Office の窓のときだけ office.js を読む（面板に重ねた iframe で読むと「Office Online の中」と思って画面を空にする・実測） -->
+  <script>
+    if (new URLSearchParams(location.search).get('host') === 'office')
+      document.write('<script src="/office/office.js"><\/script>');
+  </script>
+  <link rel="stylesheet" href="/src/dialog.css" />
+</head>
+<body>
+  <div id="app" class="app buy">
+    <!-- 打ちかけの伝票のタブ（1 枚でも出す＝Web と同じ・tabs.ts）。最初から場所を取る（開いた後に表が下がらない） -->
+    <nav id="tabs" class="tabs" role="tablist" aria-label="打ちかけの伝票"></nav>
+    <!-- 1 段目: 取引区分・支払方法・伝票番号 -->
+    <header class="trade">
+      <div class="grp">
+        <span class="cap">取引区分</span>
+        <div class="seg" id="seg-type" role="radiogroup" aria-label="取引区分">
+          <button data-v="PURCHASE" role="radio">買取</button><button data-v="SALE" role="radio">販売</button>
+        </div>
+      </div>
+      <div class="grp" id="grp-pay">
+        <span class="cap">支払方法</span>
+        <div class="seg" id="seg-pay" role="radiogroup" aria-label="支払方法">
+          <button data-v="CASH" role="radio">現金</button><button data-v="MONTHLY" role="radio">月結</button><button data-v="TRANSFER" role="radio">振込</button>
+        </div>
+        <span id="pay-note" class="pay-note"></span>
+      </div>
+      <div class="slipno"><span class="cap">伝票番号</span><b id="slip-no">新規伝票</b></div>
+      <div class="meta"><span id="who"></span><span id="st" class="dot wn">確認中</span><span id="sync" class="sync"></span><span id="save-bar" class="save-bar" role="alert" title="ファイルが未保存です。今すぐ保存してください" hidden>ファイルが未保存です。今すぐ保存してください</span><span id="prov-bar" class="prov-bar" role="status" title="仮番で開単中・接続後に正式番号へ" hidden>仮番で開単中<span class="prov-more">・接続後に正式番号へ</span></span></div>
+      <button id="b-close" class="btn ghost" title="Excel に戻る">Excel に戻る <kbd>Esc</kbd></button>
+      <!-- 開いている伝票が Web で変わった（webWatch.ts）: 黄＝直された・赤＝作廃・灰＝完了 -->
+      <p id="web-bar" class="web-bar" role="status" hidden><span id="web-text"></span><button id="web-copy" class="btn" hidden>打った内容を新しい伝票にコピー</button></p>
+    </header>
+
+    <div class="body">
+      <div class="left">
+        <!-- 2 段目: お客様 -->
+        <section class="cust">
+          <label class="plate-box">
+            <span class="cap">車号</span>
+            <span class="plate-wrap">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+              <input id="f-plate" class="in plate" inputmode="numeric" placeholder="0000" autocomplete="off" />
+            </span>
+          </label>
+          <!-- 車牌詳細（地域・分類番号・かな）＝Web の PlateQuickEntry を iframe で（plateDetail.ts） -->
+          <div class="plate-d"><span class="cap">車牌詳細</span><button id="b-plate" type="button" title="車牌詳細"><b>車牌詳細</b><i aria-hidden="true">▸</i></button></div>
+          <label class="name-box">
+            <span class="cap">顧客名 <span id="cust-tag" class="tag"></span></span>
+            <input id="f-customer" class="in" autocomplete="off" placeholder="車号で自動・新客は手入力" />
+          </label>
+          <div id="cust-card" class="who-card" hidden></div>
+          <div id="cands" class="cands" role="listbox" aria-label="同じ車号のお客様" hidden></div>
+        </section>
+
+        <!-- 3 段目: 品目明細（表） -->
+        <section class="items">
+          <div class="items-head">
+            <b>品目明細</b><span id="t-lines" class="pill">0 行</span>
+            <span class="keys"><kbd>Enter</kbd> 品名 → 総重量 → 次の行の総重量　<kbd>⇧Enter</kbd> 戻る　<kbd>F2</kbd> 商品選択　<kbd>F8</kbd><kbd>F9</kbd> 大秤</span>
+            <span id="narrow-note" class="narrow-note" role="note">窓が狭いので一部の列が隠れています。Excel の窓を広げてください</span>
+          </div>
+          <div class="grid-wrap" id="grid-wrap">
+            <table class="grid">
+              <colgroup>
+                <col class="c-n" /><col class="c-name" /><col class="c-w" /><col class="c-w" /><col class="c-d" /><col class="c-w" /><col class="c-w" /><col class="c-p" /><col class="c-a" /><col class="c-x" />
+              </colgroup>
+              <thead>
+                <tr><th>#</th><th class="l">品名</th><th>総重量<i>kg</i></th><th>皮重<i>kg</i></th><th>ダスト<i>%</i></th><th>重量引<i>kg</i></th><th>正味<i>kg</i></th><th>単価<i id="price-unit">¥/kg</i></th><th>金額<i>¥</i></th><th></th></tr>
+              </thead>
+              <tbody id="rows"></tbody>
+              <!-- 合計の行（Web の entry-form__total-row）: 総重量・正味・金額を各列の真下に。表の下に貼り付く -->
+              <tfoot><tr><td colspan="2" class="tot-l">合計</td><td class="tot-n"><span class="fit" id="f-gross"></span></td><td colspan="3"></td><td class="tot-n"><span class="fit" id="f-net"></span></td><td></td><td class="tot-n tot-a"><span class="fit" id="f-amt"></span></td><td></td></tr></tfoot>
+            </table>
+            <div id="sugg" class="sugg" role="listbox" hidden></div>
+          </div>
+        </section>
+
+        <label class="remarks"><span class="cap">備考</span><input id="f-remarks" class="in" autocomplete="off" maxlength="200" placeholder="紙に出ます（任意）" /></label>
+      </div>
+
+      <aside class="right">
+        <!-- 大秤（営業 PC の秤の機械が後端へ上げた読み値）。OFF・口が無いときは出さない -->
+        <section id="scale" class="scale meter" data-tone="off" hidden aria-live="polite">
+          <div class="sc-h"><span data-m="title">大秤</span><span data-m="plate" class="m-plate"></span><span id="sc-st" class="st"><i></i><span data-m="pill"></span></span></div>
+          <div class="sc-v"><b id="sc-v" data-m="num">—</b><i data-m="unit">kg</i>
+            <span data-m="sub" class="m-sub"></span>
+            <span data-m="bar" class="m-bar" hidden><span class="m-track"><span data-m="bar-fill" class="m-fill"></span><span data-m="bar-mark" class="m-mark"></span></span><span class="m-lbl"><span data-m="bar-l"></span><span data-m="bar-r"></span></span></span>
+          </div>
+          <div id="sc-say" class="sc-say"><span data-m="say"><span data-m="say-t"></span><small data-m="say-n"></small></span><span data-m="steps" class="m-steps"><span data-m="s0"></span><b data-m="v0"></b><span data-m="s1"></span><b data-m="v1"></b><span data-m="s2"></span><b data-m="v2"></b></span></div>
+          <div class="sc-keys">
+            <button id="k-gross" data-m="key-gross" type="button" tabindex="-1"><b>総重量</b><span><kbd>F8</kbd><em></em></span></button>
+            <button id="k-tare" data-m="key-tare" type="button" tabindex="-1"><b>皮重</b><span><kbd>F9</kbd><em></em></span></button>
+          </div>
+        </section>
+        <!-- 秤が読めない（細い帯）ときだけ、空いた所に「このお客様の最近」（表示だけ・押せない・大王 11-19 A 版） -->
+        <section id="recent" class="recent" hidden aria-label="このお客様の最近の記録">
+          <span class="rc-k">このお客様の最近</span>
+          <p id="rc-note" class="rc-note"></p>
+          <ol id="rc-list" class="rc-list"></ol>
+        </section>
+
+        <!-- 合計と保存 -->
+        <footer class="totals">
+          <div class="who-sum"><span id="kind-badge" class="badge">買取</span><b id="sum-name">顧客名</b></div>
+          <div class="sum-row"><span>重量計</span><b id="t-weight">0.0<i>kg</i></b></div>
+          <div class="sum-row"><span>税抜金額</span><b id="t-ex">¥0</b></div>
+          <div class="sum-row"><span id="tax-lbl">うち消費税（10%）</span><b id="t-tax">¥0</b></div>
+          <div class="cash" id="cash"><span id="cash-lbl">お渡しする現金（税込）</span><b id="t-total">¥0</b></div>
+          <p id="msg" class="msg" role="status"></p>
+          <div class="acts">
+            <button id="b-new" class="btn">新しい伝票</button>
+            <button id="b-save" class="btn primary big">保存して印刷 <kbd data-mod="P">Ctrl+P</kbd></button>
+          </div>
+        </footer>
+      </aside>
+    </div>
+
+    <!-- 保存のあと: 印刷 -->
+    <!-- 期限切れ: 大窓の中で入り直す（relogin.ts）。面板は大窓の下で触れないので、ここで入る。Esc＝あとで -->
+    <div id="rl" class="pr rl" role="dialog" aria-modal="true" aria-labelledby="rl-t" hidden>
+      <div class="pr-box">
+        <h2 id="rl-t">ログインの期限が切れました</h2>
+        <p id="rl-note" class="pr-foot rl-note">ここで入り直すと、打っている伝票も商品選択もこのまま続きます。</p>
+        <label class="rl-f">ログイン ID<input id="rl-code" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+        <label class="rl-f">パスワード<input id="rl-pw" type="password" autocomplete="current-password"></label>
+        <p id="rl-err" class="msg bad" role="alert"></p>
+        <div class="pr-acts">
+          <button id="rl-later" class="pr-link">あとで</button>
+          <button id="rl-go" class="btn primary big">ログイン</button>
+        </div>
+      </div>
+    </div>
+    <!-- 標签の × で聞く箱は Web の TabCloseDialog（picker iframe・B2）。中身は dialog.ts の askDiscard -->
+    <!-- Excel と Web の両方で直された: どちらの版を使うか（conflict.ts・Esc＝あとで決める） -->
+    <div id="cf" class="pr" role="dialog" aria-modal="true" aria-labelledby="cf-t" hidden>
+      <div class="pr-box cf-box">
+        <h2 id="cf-t"></h2>
+        <p id="cf-sub" class="cf-sub">違うところ（左が Excel で直した値、右が Web の今の値）</p>
+        <div class="cf-scroll"><table class="cf-table"><thead><tr><th></th><th>Excel</th><th id="cf-col">Web</th></tr></thead><tbody id="cf-rows"></tbody></table></div>
+        <div class="pr-acts cf-acts">
+          <button id="cf-excel" class="btn primary">Excel の版を使う</button>
+          <button id="cf-web" class="btn">Web の版を使う</button>
+          <button id="cf-copy" class="btn">新しい伝票にコピー</button>
+          <button id="cf-later" class="btn ghost">あとで決める <kbd>Esc</kbd></button>
+        </div>
+        <p id="cf-full" class="cf-note cf-full" hidden>タブが 5 枚なので「新しい伝票にコピー」は使えません。コピーが要るときは「あとで決める」で閉じ、どれかのタブを保存するか閉じてから、面板の「選んでください」で選び直してください。</p>
+        <p id="cf-note" class="cf-note">選ぶまで系統は Web の版のままです。台帳には「要選択」と出ます。</p>
+      </div>
+    </div>
+    <!-- 印刷の後の「印刷は成功しましたか？」は Web の PrintResultDialog（picker.html の iframe・printView.ts） -->
+    <!-- 出納帳へ記入しますか？（Web の LedgerConfirmDialog と同じ・ledgerConfirm.ts）。印刷成功の後に出る -->
+    <div id="lg" class="pr" role="dialog" aria-modal="true" aria-labelledby="lg-t" hidden>
+      <div class="pr-box">
+        <h2 id="lg-t"></h2>
+        <div class="lg-card">
+          <div class="lg-row"><span id="lg-total-l"></span><b id="lg-total"></b></div>
+          <div id="lg-stamp-row" class="lg-row" hidden><span id="lg-stamp-l"></span><b>− ¥200</b></div>
+          <div class="pr-hero"><span id="lg-big-l"></span><b id="lg-big"></b></div>
+        </div>
+        <p id="lg-q" class="lg-q"></p>
+        <p id="lg-rows" class="lg-rows" hidden></p>
+        <p id="lg-ex" class="pr-foot"></p>
+        <p id="lg-effect" class="pr-foot"></p>
+        <p id="lg-err" class="msg bad"></p>
+        <div class="pr-acts">
+          <button id="lg-skip" class="btn"></button>
+          <button id="lg-ok" class="btn primary big"></button>
+        </div>
+      </div>
+    </div>
+    <div id="printer" class="printer" hidden>
+      <div class="sheet">
+        <header class="done-bar">
+          <span class="badge on">保存済</span>
+          <b id="p-title">No.</b>
+          <span id="p-sum" class="p-sum"></span>
+        </header>
+        <div class="p-body">
+          <iframe id="p-frame" title="伝票 PDF"></iframe>
+          <div id="p-note" class="note" hidden></div>
+        </div>
+        <footer class="p-acts">
+          <span id="p-warn" class="msg wn"></span>
+          <a id="p-open" class="btn" target="_blank" rel="noopener">PDF を開く</a>
+          <button id="p-back" class="btn">Excel に戻る <kbd>Esc</kbd></button>
+          <button id="p-next" class="btn">次の伝票へ <kbd>N</kbd></button>
+          <button id="p-print" class="btn primary big">印刷する <kbd>Enter</kbd></button>
+        </footer>
+      </div>
+    </div>
+
+    <div id="boot" class="boot">面板とつないでいます…</div>
+  </div>
+  <script type="module" src="/src/dialog.ts"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+/* 色・字の共通トークン。地・字・線の正本は Web の frontend/src/styles/tokens.css、意味色は同 index.css の .accent-*（tokensWebParity.test.ts が直接読んで比べる）。面板 style.css と大窓 dialog.css の両方が読む */
+:root{
+ --bg:#f5f5f7; --card:#ffffff; --fg:#1d1d1f; --muted:#515154; --faint:#69696e; --line:#d2d2d7; --soft:#e5e5ea;
+ --blue:#0071e3; --bluefg:#ffffff; --bluebg:#eaf3fe;
+ --link:#0066cc; /* 灰色の地に載る文字リンク（--blue は #f5f5f7 上で 4.31） */
+ --buy:#1e7a35; --buybg:#eaf6ef; --cash:#1e7a35; --cashbg:#f0faf3;
+ --warn:#9c4600; --warnbg:#fff4d6; --bad:#c20013; --badbg:#fdebe9;
+ --sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic Medium","Yu Gothic",Meiryo,"Noto Sans JP",sans-serif;
+ --num:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+ --fillblue:#0071e3; --fillbuy:#2e7d4f; --fillsale:#b4530a; /* 白文字を載せる塗り（4.5:1 以上） */
+ --r:10px; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+ /* 大秤メーターの面（Web frontend/src/styles/tokens.css #1751 の値を写す・import しない）。大王 11-19「固定换 A 炭灰」「Excel 跟开单页一样」。明暗どちらの主題でも替えない */
+ --scale-meter-bg-top:#383d47; --scale-meter-bg-bottom:#262b34; --scale-meter-line:#4d525a; --scale-meter-line-strong:#62676e;
+ --scale-meter-window:#13161b; --scale-meter-window-line:#0f1215; --scale-meter-track:#40464f; --scale-meter-text:#d5d6d8; --scale-meter-dim:#999ca1;
+}
+@media (prefers-color-scheme:dark){:root{
+ --bg:#000000; --card:#1c1c1e; --fg:#f5f5f7; --muted:#c8c8cd; --faint:#a8a8ad; --line:#48484a; --soft:#38383a;
+ --blue:#3b93f5; --bluefg:#ffffff; --bluebg:#16283f;
+ --link:#5ab0ff;
+ --buy:#86efac; --buybg:#16291f; --cash:#86efac; --cashbg:#132619;
+ --warn:#fbbf24; --warnbg:#3a2d12; --bad:#fca5a5; --badbg:#3d1b18;
+ --fillblue:#1f6fd0; --fillbuy:#1d6b42; --fillsale:#9c4708;
+ --shadow:none; color-scheme:dark}}
