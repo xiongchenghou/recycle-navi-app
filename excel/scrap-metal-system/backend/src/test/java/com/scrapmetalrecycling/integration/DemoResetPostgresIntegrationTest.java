@@ -73,6 +73,25 @@ class DemoResetPostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("残す表（端末・設定など）から消す表への外部キーが無い —— 有ると実演の後のリセットが外部キー違反で丸ごと巻き戻る")
+    void noKeptTableReferencesATableThatResetDeletes() {
+        DemoResetService reset = new DemoResetService(jdbc);
+        java.util.Set<String> deleted = new java.util.HashSet<>(reset.resettableTables());
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        jdbc.query("SELECT c.conrelid::regclass::text, c.confrelid::regclass::text, c.conname, c.confdeltype FROM pg_constraint c"
+                        + " WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace",
+                rs -> {
+                    String child = rs.getString(1), parent = rs.getString(2);
+                    // 'c' = ON DELETE CASCADE は残す表の行ごと消える＝これも困る。'n' = SET NULL だけは無害
+                    if (!deleted.contains(child) && deleted.contains(parent) && !"n".equals(rs.getString(4))) {
+                        bad.add(child + " -> " + parent + " (" + rs.getString(3) + ")");
+                    }
+                });
+        assertThat(deleted).as("母数: 消す側の表が数えられている").contains("slips", "customers", "customer_id_documents");
+        assertThat(bad).as("残す表 -> 消す表 の外部キー。親を KEEP に足すか、参照の扱いを決めること").isEmpty();
+    }
+
+    @Test
     void resetRemovesOnlyWhatWasMadeAfterSeedingAndKeepsSettings() {
         DemoMode.setForTest(true);
         DemoResetService reset = new DemoResetService(jdbc);

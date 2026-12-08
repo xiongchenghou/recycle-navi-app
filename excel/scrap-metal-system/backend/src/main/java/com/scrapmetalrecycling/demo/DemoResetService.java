@@ -38,9 +38,16 @@ public class DemoResetService {
 
     static final ZoneId JST = ZoneId.of("Asia/Tokyo");
 
-    /** 残す表。名前の形で決める（操作員・端末・代理・設定・移行の履歴・この境目そのもの） */
+    /**
+     * 残す表。名前の形で決める（操作員・端末・代理・設定・移行の履歴・この境目そのもの）。
+     * 班次 {@code counter_shifts} と共有作業の主体 {@code sw_principals} は、残す端末の表
+     * （counter_devices・field_terminals・sw_device_bindings）が外部キーで指すので一緒に残す ——
+     * 消すと実演で受付を 1 回した後のリセットが外部キー違反で丸ごと巻き戻る（Codex 査読 P1）。
+     * 「残す表 → 消す表」の外部キーが新しく生えたら {@code DemoResetPostgresIntegrationTest} が赤くなる。
+     */
     static final Pattern KEEP = Pattern.compile(
             "^(flyway_schema_history|demo_seed_watermarks|auth_token_epoch|pin_policy|emergency_.*|operator.*"
+                    + "|counter_shifts|sw_principals"
                     + "|.*device.*|.*agent.*|.*terminal.*|.*settings.*|.*_config)$");
 
     /** 種まきの時点で行が無く、id が数でない表に置く印。リセットでは全行を消す */
@@ -120,7 +127,7 @@ public class DemoResetService {
         if (!DemoMode.isOn()) throw new IllegalStateException("デモ環境ではないのでリセットできません");
     }
 
-    List<String> resettableTables() {
+    public List<String> resettableTables() {
         List<String> out = new ArrayList<>();
         for (String t : jdbc.queryForList("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
                 String.class)) {

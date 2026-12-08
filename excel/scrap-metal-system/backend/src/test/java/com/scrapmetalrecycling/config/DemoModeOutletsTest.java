@@ -139,6 +139,33 @@ class DemoModeOutletsTest {
         }
     }
 
+    /**
+     * 官網への外発は CatalogPublisher.send が唯一の出口（手動同期・商品保存・outbox・画像が全部通る）。
+     * 定時の入口だけ止めても手動の同期が素通りした（Codex 査読 P1）ので、出口そのものを止める。
+     */
+    @Test
+    void websitePublisherSendsNothingInDemo() throws Exception {
+        com.sun.net.httpserver.HttpServer server =
+                com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        java.util.concurrent.atomic.AtomicInteger hits = new java.util.concurrent.atomic.AtomicInteger();
+        server.createContext("/", ex -> { hits.incrementAndGet(); ex.sendResponseHeaders(200, -1); ex.close(); });
+        server.start();
+        try {
+            com.scrapmetalrecycling.service.CatalogPublisher publisher = new com.scrapmetalrecycling.service.CatalogPublisher(
+                    true, "http://127.0.0.1:" + server.getAddress().getPort(), "demo-key", "demo-secret", "127.0.0.1", 2);
+            DemoMode.setForTest(true);
+            org.assertj.core.api.Assertions.assertThatThrownBy(
+                            () -> publisher.post("/feed", "{}".getBytes(), "evt-1", 1L))
+                    .isInstanceOf(com.scrapmetalrecycling.service.CatalogPublisher.PublisherDisabledException.class)
+                    .hasMessageContaining("DEMO_MODE");
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> publisher.get("/feed", "evt-2", 1L))
+                    .hasMessageContaining("DEMO_MODE");
+            assertThat(hits.get()).as("宛先に 1 件も届かない").isZero();
+        } finally {
+            server.stop(0);
+        }
+    }
+
     @Test
     void offByDefault() {
         assertThat(DemoMode.isOn()).isFalse();
