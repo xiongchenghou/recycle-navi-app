@@ -65,7 +65,7 @@ import { offSlipTotal } from '../utils/offSlipCharges';
 import { SlipSplitBand } from './SlipSplitBand';
 import { SlipSplitPrintCard } from './SlipSplitPrintCard';
 import { splitGroupOf } from '../utils/slipSplit';
-import { splitSameNext, nextSplitMember, splitChainHolds, splitHandoffReady, splitPrintCount, splitPrintPlan, splitRetryNeedsCancel, splitSignedReady, splitSignedTabs, splitSameTarget, SPLIT_SAME_MAX_TRIES, SPLIT_SAME_RETRY_MS, splitTurnOf, splitWaitExpired } from '../utils/slipSplitTurn';
+import { splitSameNext, nextSplitMember, splitChainHolds, splitHandoffReady, splitPrintCount, splitPrintPlan, splitRetryNeedsCancel, splitSignedReady, splitSignedTabs, splitSameTarget, SPLIT_SAME_MAX_TRIES, SPLIT_SAME_RETRY_MS, splitTurnOf, splitVisitTotalYen, splitWaitExpired } from '../utils/slipSplitTurn';
 import { confirmSplitPlan, revertSplitPlan, runSplitMergeSame, type SplitResignOutcome } from '../utils/slipSplitReturn';
 import { withoutVoidedSignature } from '../utils/splitVoidedSignature';
 import SlipSplitBoard from './SlipSplitBoard';
@@ -510,8 +510,10 @@ async function guessNameKind(name: string, waitMs?: number): Promise<CustomerKin
 /* 🔴 拆単 B2: 送り手 2 か所の両方に積む（updateDisplay は列ごと上書き・落とすと iPad の接力が消える） */
 function splitTurnDisplay(tabId: string, quickReceipt: boolean) {
   const tabs = useSlipTabStore.getState().tabs;
-  const turn = splitTurnOf(splitGroupOf(tabs, tabId), tabId, splitSignedTabs(tabs), tabs.find(x => x.id === tabId)?.slipType, quickReceipt);
-  return turn ? { splitTurn: turn } : {};
+  const group = splitGroupOf(tabs, tabId);
+  const turn = splitTurnOf(group, tabId, splitSignedTabs(tabs), tabs.find(x => x.id === tabId)?.slipType, quickReceipt);
+  /* 特典の新版（大王 2026-12-09 ⑩）は来店の合計で測る。金額だけを送る（誰の分かは送らない） */
+  return turn ? { splitTurn: turn, splitVisitTotalYen: splitVisitTotalYen(group, tabs) ?? undefined } : {};
 }
 
 export default function SlipForm({ tabId, products, operators, isActive, onPriceUpdate, onProductsChanged }: Props) {

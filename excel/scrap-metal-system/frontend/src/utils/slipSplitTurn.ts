@@ -9,6 +9,20 @@ import { isSplitChildOf, splitReturnBlock, type SplitGroup, type SplitGroupTab }
  */
 export interface SplitTurn { no: number; of: number }
 
+/**
+ * 拆単の来店の合計（円）。まとまりの全員のタブの税込合計を足す（特典の新版は来店の合計で 1 回だけ・大王 2026-12-09 ⑩）。
+ * タブが見つからない人は 0 として数えない —— 読めない分で出し過ぎない。
+ */
+export function splitVisitTotalYen(group: SplitGroup | null, tabs: readonly { id: string; totalAmount?: number | null }[]): number | null {
+  if (!group) return null;
+  let sum = 0;
+  for (const m of group.members) {
+    const v = tabs.find(t => t.id === m.tabId)?.totalAmount;
+    if (typeof v === 'number' && Number.isFinite(v)) sum += v;
+  }
+  return sum;
+}
+
 /** 「次の方」で誰も押さなければ待機へ戻す（09-26 の 3 分） */
 export const SPLIT_NEXT_TIMEOUT_MS = 180_000;
 /** 証明書の読み取りを待って聞き直す（約 1 分で諦める・別の方のまま進む） */
