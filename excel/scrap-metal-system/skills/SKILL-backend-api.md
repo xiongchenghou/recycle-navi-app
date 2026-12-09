@@ -15,7 +15,7 @@ com.scrapmetalrecycling/
   util/       (27 utils)        # CsvUtil, ExpenseAccountNormalizer, FiscalYearUtil, FuriganaUtil, JwtUtil, JapaneseNameNormalizer, MetalsApiConverter, PaymentDueDateCalculator, PdfFontUtil, PinyinUtil, SlipTaxCalculator, CatalogSigner/CatalogWireBuilder等(官网発布系)
 ```
 
-> 現状: リポジトリは **V237 / 次の空きは V238**。本番は V235（2026-12-07 00:38 JST SSM 実測・failed0・後端 app-20261206-221806-eb71e27f8.jar・公開仓库 recycle-navi-app へ切替後の初便）。新しい移行は合流時に規則Aで番号を確定し、発布前に本番を再実測すること。
+> 現状: リポジトリは **V238 / 次の空きは V239**。本番は V235（2026-12-07 00:38 JST SSM 実測・failed0・後端 app-20261206-221806-eb71e27f8.jar・公開仓库 recycle-navi-app へ切替後の初便）。新しい移行は合流時に規則Aで番号を確定し、発布前に本番を再実測すること。
 > 本番に何版まで適用済みかは分支からは判定できない（実測が要る）。
 > F4(V11/V12)・F5(V13/V14/V15)・F6(V16) は本番稼働済み。本番の適用済みバージョンは
 > `flyway_schema_history` で確認すること（推測しない）。
@@ -692,7 +692,7 @@ com.scrapmetalrecycling/
 server.port=${SERVER_PORT:8080}
 server.servlet.context-path=/api
 spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5432/scrapmetaldb}
-spring.flyway.enabled=${FLYWAY_ENABLED:true}    # Flyway V1-V237候補 が唯一の DDL 事実源(次の新 DDL は V238__)
+spring.flyway.enabled=${FLYWAY_ENABLED:true}    # Flyway V1-V238候補 が唯一の DDL 事実源(次の新 DDL は V239__)
 spring.flyway.baseline-on-migrate=true
 spring.flyway.locations=classpath:db/migration
 spring.sql.init.mode=never                      # 旧 schema.sql 直接実行は無効（Flyway が唯一の事実源）

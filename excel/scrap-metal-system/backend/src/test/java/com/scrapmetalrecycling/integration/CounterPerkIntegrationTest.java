@@ -298,4 +298,22 @@ class CounterPerkIntegrationTest {
         assertThatThrownBy(() -> jdbc.update("UPDATE counter_perk_settings SET pick_timeout_sec = 121 WHERE id = 1"))
                 .as("DB の CHECK も 5〜120 秒の外を止める").isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
+
+    @Test
+    @DisplayName("🔴 特典の表示（V238）: 既定は旧版 CLASSIC（上線時は不変）・ADMIN が変えると一覧と盆の両方へ出る・小文字も受ける・3 つの外は断る・DB の CHECK も止める")
+    void displayMode() {
+        assertThat(perks.adminState().displayMode()).isEqualTo("CLASSIC");
+        assertThat(perks.tray().displayMode()).isEqualTo("CLASSIC");
+        assertThat(perks.setDisplayMode("new", "admin1")).isEqualTo("NEW");
+        assertThat(perks.adminState().displayMode()).isEqualTo("NEW");
+        assertThat(perks.tray().displayMode()).isEqualTo("NEW");
+        assertThat(jdbc.queryForObject("SELECT updated_by FROM counter_perk_settings WHERE id = 1", String.class)).isEqualTo("admin1");
+        assertThat(perks.setDisplayMode("OFF", "admin1")).isEqualTo("OFF");
+        assertThat(perks.tray().displayMode()).isEqualTo("OFF");
+        assertThatThrownBy(() -> perks.setDisplayMode("K", "admin1")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> perks.setDisplayMode(null, "admin1")).isInstanceOf(IllegalArgumentException.class);
+        assertThat(perks.adminState().displayMode()).as("断った値は書かない").isEqualTo("OFF");
+        assertThatThrownBy(() -> jdbc.update("UPDATE counter_perk_settings SET display_mode = 'X' WHERE id = 1"))
+                .as("DB の CHECK も 3 つの外を止める").isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
 }
