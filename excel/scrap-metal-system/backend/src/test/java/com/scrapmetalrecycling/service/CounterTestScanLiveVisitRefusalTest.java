@@ -86,6 +86,33 @@ class CounterTestScanLiveVisitRefusalTest {
         verify(sessions, never()).attachIntake(any(), any(), anyLong());
     }
 
+    /** 演示套件: デモ環境（DEMO_MODE）だけは営業の受付でも「仮スキャン（デモ）」を許す。is_test は FALSE で書く */
+    @Test void inDemoModeALiveVisitGetsANonTestSyntheticCopy() {
+        com.scrapmetalrecycling.config.DemoMode.setForTest(true);
+        try {
+            visit(false);
+            when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(77L);
+            assertThat(scans.scan(session, device)).isEqualTo(new CounterTestScanService.Result(77L, "DONE"));
+            var args = org.mockito.ArgumentCaptor.forClass(Object[].class);
+            verify(jdbc).queryForObject(anyString(), eq(Long.class), args.capture());
+            Object[] a = args.getValue();
+            assertThat(a[a.length - 1]).isEqualTo(false);
+            verify(sessions).attachIntake(session, device, 77L);
+        } finally {
+            com.scrapmetalrecycling.config.DemoMode.setForTest(false);
+        }
+    }
+
+    @Test void outsideDemoModeATestVisitStillWritesIsTestTrue() {
+        visit(true);
+        when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(42L);
+        scans.scan(session, device);
+        var args = org.mockito.ArgumentCaptor.forClass(Object[].class);
+        verify(jdbc).queryForObject(anyString(), eq(Long.class), args.capture());
+        Object[] a = args.getValue();
+        assertThat(a[a.length - 1]).isEqualTo(true);
+    }
+
     @Test void onlyAnOcrResultMarkedSyntheticCountsAsTheFake() {
         assertThat(CounterTestScanService.isSyntheticOcr("{\"synthetic\":true}")).isTrue();
         assertThat(CounterTestScanService.isSyntheticOcr("{\"synthetic\":false}")).isFalse();

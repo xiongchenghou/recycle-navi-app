@@ -20,6 +20,7 @@ public class CompanyNameReviewJob {
     @Scheduled(fixedDelayString = "${app.company-lookup.batch.delay-ms:8000}",
             initialDelayString = "${app.company-lookup.batch.initial-delay-ms:60000}")
     public void tick() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("会社しらべの点検")) return;
         if (!service.isEnabled()) return;
         try {
             CompanyNameReviewService.StepOutcome o = service.step();

@@ -125,6 +125,10 @@ public class CatalogPublisher {
 
     private PublisherResponse send(String path, byte[] rawBody, String eventId,
                                    long unixSeconds, boolean get) {
+        // 演示套件: 官網への外発の唯一の出口。手動の同期・商品保存・outbox・画像も全部ここを通る
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("公開価格 publisher")) {
+            throw new PublisherDisabledException("デモ環境のため官網へは送りません（DEMO_MODE）。");
+        }
         if (!enabled) {
             throw new PublisherDisabledException(
                     "公開価格 publisher は無効です（既定）。外発は行いません。");

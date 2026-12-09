@@ -66,6 +66,7 @@ public class RetentionAlertService {
 
     @Scheduled(cron = "${app.retention.alert-cron:0 40 9,10,11 * * *}", zone = "Asia/Tokyo")
     public void scheduledAlert() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("価格差の知らせ")) return;
         try {
             Overview o = retention.overview();
             try {

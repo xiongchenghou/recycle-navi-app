@@ -32,6 +32,7 @@ import com.scrapmetalrecycling.util.LedgerRowState;
 import com.scrapmetalrecycling.util.JstBusinessDate;
 import com.scrapmetalrecycling.util.LedgerLawJudgment;
 import lombok.extern.slf4j.Slf4j;
+import com.scrapmetalrecycling.util.CompanyLines;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -278,8 +279,9 @@ public class LegalLedgerPdfService {
         LocalDateTime now = LocalDateTime.now(JstBusinessDate.ZONE);
         // 🔴 2 回組む。1 回目は捨てる紙で、「実際に何枚になったか・どの行が何枚目か」を数えるため。
         //    行の高さは住所と品目の折り返しで変わるので、行数を定数で割っても頁数は出ない。
-        Sheets measured = render(rows, c, operatorName, now, null);
-        Sheets sheets = render(rows, c, operatorName, now, measured);
+        String company = companyFooterLine();
+        Sheets measured = render(rows, c, operatorName, now, company, null);
+        Sheets sheets = render(rows, c, operatorName, now, company, measured);
         return new Printed(sheets.pdf(), sha256(sheets.pdf()), rows.size(),
                 sheets.pageCount(), c.describe());
     }
@@ -362,7 +364,7 @@ public class LegalLedgerPdfService {
      * @param measured 1 回目に数えた結果。{@code null} なら数えるための空撃ち
      */
     private Sheets render(List<Map<String, Object>> rows, Criteria c, String operator,
-                          LocalDateTime now, Sheets measured) {
+                          LocalDateTime now, String company, Sheets measured) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Map<Integer, Integer> pageOfRow = new HashMap<>();
         float headerHeight;
@@ -379,12 +381,12 @@ public class LegalLedgerPdfService {
                     : measure(pdfDoc, contentWidth,
                             headerParagraphs(font, note, pageSuffix(9999, 9999)));
             float footerH = measured != null ? measured.footerH()
-                    : measure(pdfDoc, contentWidth, footerParagraphs(font, rows.size(), rows.size()));
+                    : measure(pdfDoc, contentWidth, footerParagraphs(font, company, rows.size(), rows.size()));
 
             headerHeight = headerH;
             footerHeight = footerH;
             pdfDoc.addEventHandler(PdfDocumentEvent.END_PAGE,
-                    new PageFurniture(font, note, rows.size(), headerH, footerH, measured));
+                    new PageFurniture(font, note, company, rows.size(), headerH, footerH, measured));
 
             try (Document doc = new Document(pdfDoc, landscape, false)) {
                 doc.setMargins(MARGIN + headerH + GAP, MARGIN, MARGIN + footerH + GAP, MARGIN);
@@ -416,15 +418,17 @@ public class LegalLedgerPdfService {
     private static final class PageFurniture implements IEventHandler {
         private final PdfFont font;
         private final String note;
+        private final String company;
         private final int total;
         private final float headerH;
         private final float footerH;
         private final Sheets measured;
 
-        PageFurniture(PdfFont font, String note, int total,
+        PageFurniture(PdfFont font, String note, String company, int total,
                       float headerH, float footerH, Sheets measured) {
             this.font = font;
             this.note = note;
+            this.company = company;
             this.total = total;
             this.headerH = headerH;
             this.footerH = footerH;
@@ -453,7 +457,7 @@ public class LegalLedgerPdfService {
                 }
             }
             try (Canvas foot = new Canvas(pdfCanvas, new Rectangle(MARGIN, MARGIN, w, footerH))) {
-                for (Paragraph paragraph : footerParagraphs(font, total == 0 ? 0 : onThisPage, total)) {
+                for (Paragraph paragraph : footerParagraphs(font, company, total == 0 ? 0 : onThisPage, total)) {
                     foot.add(paragraph);
                 }
             }
@@ -481,11 +485,24 @@ public class LegalLedgerPdfService {
         return "　／　頁 " + page + "/" + pages;
     }
 
-    private static String footerNote(int onThisPage, int total) {
-        return "仁和商事株式会社　古物商 第4527400019742号／"
-                + "特定金属くず買受業 神奈川県公安委員会 第45260017号"
-                + "　　この頁 " + onThisPage + "／" + total + " 件";
+    /** 頁脚の 1 行目。会社の行は {@link #companyFooterLine()}（会社設定だけから読む・V237〔仮番〕） */
+    static String footerNote(String company, int onThisPage, int total) {
+        return company + "　　この頁 " + onThisPage + "／" + total + " 件";
     }
+
+    /**
+     * 頁脚の会社の行。<b>コードに店の名前を書かない</b>（演示套件・デモ環境で架空の会社を出すため）。
+     * 組み立ては {@link CompanyLines#legalLedgerFooter} の 1 か所。
+     */
+    String companyFooterLine() {
+        List<Map<String, Object>> rs = jdbc.queryForList(
+                "SELECT legal_ledger_footer, company_name, antique_dealer_license_no, metal_scrap_notification_no "
+                        + "FROM company_settings ORDER BY id LIMIT 1");
+        Map<String, Object> r = rs == null || rs.isEmpty() ? Map.of() : rs.get(0);
+        return CompanyLines.legalLedgerFooter(str(r.get("legal_ledger_footer")), str(r.get("company_name")),
+                str(r.get("antique_dealer_license_no")), str(r.get("metal_scrap_notification_no")));
+    }
+
 
     /** 頁頭の 2 段（表題と抽出条件）。測るときと描くときで同じ物を作る */
     private static List<Paragraph> headerParagraphs(PdfFont font, String note, String suffix) {
@@ -518,9 +535,9 @@ public class LegalLedgerPdfService {
      * 段落を足したらその場で高さも測り直されるので、余白の計算は自動で追随する ——
      * 逆に言うと、ここを通さずに頁脚へ直接足すと<b>黙って欠ける</b>。
      */
-    private static List<Paragraph> footerParagraphs(PdfFont font, int onThisPage, int total) {
+    private static List<Paragraph> footerParagraphs(PdfFont font, String company, int onThisPage, int total) {
         return List.of(
-                new Paragraph(footerNote(onThisPage, total))
+                new Paragraph(footerNote(company, onThisPage, total))
                         .setFont(font).setFontSize(FS_NOTE).setFixedLeading(NOTE_LEADING).setMargin(0),
                 new Paragraph(checkLegend())
                         .setFont(font).setFontSize(FS_NOTE).setFixedLeading(NOTE_LEADING).setMargin(0));

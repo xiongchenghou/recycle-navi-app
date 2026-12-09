@@ -77,13 +77,13 @@ public final class MetalMarketReportEmail {
         return sb.toString();
     }
 
-    public static String weeklyHtml(Weekly w, String appUrl) {
+    public static String weeklyHtml(Weekly w, String appUrl, String brand) {
         StringBuilder b = new StringBuilder(24_000);
         open(b, preheader(w));
         int week = w.asOf().get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
         int year = w.asOf().get(IsoFields.WEEK_BASED_YEAR);
         StringBuilder head = new StringBuilder();
-        head.append(eyebrow("仁和商事 · 金属行情周报 · " + year + " 年第 " + week + " 周（" + md(w.weekStart()) + "–" + md(w.asOf()) + "）", NAVY_SUB))
+        head.append(eyebrow(brand + " · 金属行情周报 · " + year + " 年第 " + week + " 周（" + md(w.weekStart()) + "–" + md(w.asOf()) + "）", NAVY_SUB))
                 .append("<div style=\"").append(F).append("font-size:22px;line-height:1.3;font-weight:700;color:#ffffff;margin-top:4px;\">")
                 .append(esc(w.title())).append("</div>")
                 .append("<div style=\"").append(F).append("font-size:15px;line-height:1.65;color:#ffffff;margin-top:12px;\">")
@@ -331,13 +331,13 @@ public final class MetalMarketReportEmail {
         return sb.toString();
     }
 
-    public static String flashHtml(FlashReport r, LocalDateTime at, String appUrl) {
+    public static String flashHtml(FlashReport r, LocalDateTime at, String appUrl, String brand) {
         MetalMarketReport.Direction dir = r.direction();
         String bg = r.flash().kind() == FlashKind.LME_ALU ? ALU : r.flash().kind() == FlashKind.FX ? FX : COPPER;
         StringBuilder b = new StringBuilder(12_000);
         open(b, r.headline());
         StringBuilder head = new StringBuilder();
-        head.append(eyebrow("仁和商事 · 金属快报 · " + at.toLocalDate() + " " + two(at.getHour()) + ":" + two(at.getMinute()), "#f3e3d8"))
+        head.append(eyebrow(brand + " · 金属快报 · " + at.toLocalDate() + " " + two(at.getHour()) + ":" + two(at.getMinute()), "#f3e3d8"))
                 .append("<div style=\"").append(F).append("font-size:22px;line-height:1.3;font-weight:700;color:#ffffff;margin-top:4px;\">")
                 .append(esc(r.headline())).append("</div>")
                 .append("<div style=\"margin-top:10px;\"><span style=\"").append(F).append(N).append("font-size:34px;font-weight:700;color:#ffffff;\">")

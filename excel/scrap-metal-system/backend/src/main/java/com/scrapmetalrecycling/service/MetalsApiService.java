@@ -100,6 +100,7 @@ public class MetalsApiService {
      * @throws IllegalStateException キー未設定 / API エラー / 妥当性チェック不合格
      */
     public List<MarketPriceDTO> fetchAndSave() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("metals-api の取得")) throw new IllegalStateException("デモ環境では metals-api を呼びません");
         if (!isConfigured()) {
             throw new IllegalStateException(
                     "METALS_API_KEY が未設定です。EC2 の環境変数に設定してください（コードに書かない）");

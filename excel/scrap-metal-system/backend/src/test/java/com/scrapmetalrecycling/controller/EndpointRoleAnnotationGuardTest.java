@@ -285,6 +285,8 @@ class EndpointRoleAnnotationGuardTest {
             Map.entry("EmergencyLockController#recover", EMERGENCY_RECOVER),
             // MetalTrendController（1）
             Map.entry("MetalTrendController#get", PUBLIC_TREND),
+            // DemoController（1・ほかは @RequireRole）
+            Map.entry("DemoController#status", "デモ環境の札: 公開の読取専用。DEMO_MODE か否かの 1 ビットだけ（本番は常に false）"),
             // NotificationController（2）
             Map.entry("NotificationController#downloadSlipPdf", STAFF),
             Map.entry("NotificationController#getNotificationStatus", STAFF),

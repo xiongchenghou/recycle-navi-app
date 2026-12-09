@@ -55,6 +55,18 @@ class TaxReportServiceTest {
     @Mock private DailyCashCountMapper dailyCashCountMapper;
     @Mock private CustomerMapper customerMapper;
     @Mock private CompanySettingsMapper companySettingsMapper;
+
+    /**
+     * 社名が空で、V237〔仮番〕が短い名前に今までの既定値「仁和商事」を入れた本番の既存行と同じ形。
+     * 以前はコードの既定値が出していた名前が、今は設定から出る（ファイル名は不変）。
+     */
+    @org.junit.jupiter.api.BeforeEach
+    void companyRowAsAfterV237() {
+        com.scrapmetalrecycling.entity.CompanySettings row = new com.scrapmetalrecycling.entity.CompanySettings();
+        row.setReportBrandName("仁和商事");
+        org.mockito.Mockito.lenient().when(companySettingsMapper.selectList(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(java.util.List.of(row));
+    }
     @Mock private NotificationSettingsMapper notificationSettingsMapper;
     @Mock private MonthlyTaxReportMapper reportMapper;
     @Mock private MonthlyTaxReportFileMapper fileMapper;
@@ -656,7 +668,7 @@ class TaxReportServiceTest {
                     .containsExactlyInAnyOrder("PURCHASE", "SALES", "EXPENSE",
                             "PURCHASE_TAX_BASIS", "TRANSITIONAL_RELIEF", "ZIP",
                             "PENDING_OUTBOUND", "VOIDED_PURCHASE");
-            // 会社設定なし → 既定の仁和商事、修正版マーカーなし
+            // 社名が空 → 短い名前（V237 が入れた仁和商事）、修正版マーカーなし
             assertThat(res.getFiles()).extracting(FileInfo::getFileName)
                     .contains("202606_仁和商事_仕入記録.csv", "202606_仁和商事_売上記録.csv",
                             "202606_仁和商事_経費一覧.csv", "202606_仁和商事_仕入税額根拠.csv",

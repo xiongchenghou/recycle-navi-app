@@ -58,6 +58,7 @@ public class CopperPriceScraperService {
 
     @Transactional
     public MarketPriceDTO fetchAndSave() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("JX 建値の取得")) throw new IllegalStateException("デモ環境では JX 建値を取りに行きません");
         log.info("Fetching copper price from JX Metals...");
 
         try {

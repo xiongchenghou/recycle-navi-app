@@ -91,5 +91,14 @@ public class CompanySettings {
      */
     private String googleReviewUrl;
 
+    /**
+     * 法定台帳 PDF の頁脚の会社の行（V237〔仮番〕）。空なら社名・古物商番号・金属くず届出番号から組み立てる。
+     * 本番の既存行には V237 が今までコードに書いてあった文字列を入れてある（出力は不変）。
+     */
+    private String legalLedgerFooter;
+
+    /** 行情メールの見出し・税理士資料で社名が空のときの短い名前（V237〔仮番〕）。空なら社名 */
+    private String reportBrandName;
+
     private LocalDateTime updatedAt;
 }

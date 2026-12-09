@@ -47,6 +47,7 @@ public class BackupDiskWatchService {
 
     @Scheduled(cron = "${app.backup.watch-cron:0 5 * * * *}", zone = "Asia/Tokyo")
     public void watch() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("バックアップ容量の見張り")) return;
         if (!enabled) return;
         try {
             check(Instant.now());

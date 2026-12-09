@@ -76,6 +76,12 @@ class LegalLedgerPdfIntegrationTest {
 
     @BeforeEach
     void setup() {
+        // 頁脚の会社の行は company_settings だけから読む（V237〔仮番〕）。本番の既存行は V237 が
+        // 今までコードに書いてあった文字列をこの列へ入れた —— それと同じ行を置いて「紙は不変」を見る
+        String footer = "仁和商事株式会社　古物商 第4527400019742号／特定金属くず買受業 神奈川県公安委員会 第45260017号";
+        if (jdbc.update("UPDATE company_settings SET legal_ledger_footer = ?", footer) == 0) {
+            jdbc.update("INSERT INTO company_settings (company_name, legal_ledger_footer) VALUES ('仁和商事株式会社', ?)", footer);
+        }
         jdbc.update("DELETE FROM ledger_print_archives");
         jdbc.update("DELETE FROM slip_legal_ledger_changes");
         jdbc.update("DELETE FROM slip_legal_ledger");

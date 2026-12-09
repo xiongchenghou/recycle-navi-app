@@ -122,7 +122,6 @@ public class TaxReportService {
     private static final Set<String> PENDING_SHIPMENT_STATUSES =
             Set.of("draft", "shipped", "pending_confirm", "adjusting");
 
-    private static final String DEFAULT_COMPANY_NAME = "仁和商事";
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final LocalDate SPECIAL_METAL_EFFECTIVE_DATE = LocalDate.of(2026, 9, 1);
 
@@ -2839,14 +2838,19 @@ public class TaxReportService {
         return bos.toByteArray();
     }
 
+    /**
+     * 社名 → 短い名前（{@code report_brand_name}）→「会社名未設定」。
+     * 店の名前をコードに書かない（V237〔仮番〕・演示套件）。本番の既存行は V237 が短い名前に
+     * 今までの既定値を入れてあるので、社名が空の場合も出力は変わらない。
+     */
     private String resolveCompanyName() {
         List<CompanySettings> list = companySettingsMapper.selectList(null);
-        if (list != null && !list.isEmpty()
-                && list.get(0).getCompanyName() != null
-                && !list.get(0).getCompanyName().isBlank()) {
-            return list.get(0).getCompanyName();
+        CompanySettings s = list == null || list.isEmpty() ? null : list.get(0);
+        if (s != null && s.getCompanyName() != null && !s.getCompanyName().isBlank()) {
+            return s.getCompanyName();
         }
-        return DEFAULT_COMPANY_NAME;
+        return com.scrapmetalrecycling.util.CompanyLines.brandName(
+                s == null ? null : s.getReportBrandName(), null);
     }
 
     private String toJson(Object value) {

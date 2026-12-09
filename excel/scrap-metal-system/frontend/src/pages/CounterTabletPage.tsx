@@ -187,6 +187,7 @@ import {
   WaitForOperatorFace,
 } from '../components/counter/CounterFaces';
 import { CounterOfflineFace, CounterWaitDots } from '../components/counter/CounterWaitFaces';
+import DemoBadge from '../components/demo/DemoBadge';
 
 /**
  * カウンター受付端末（iPad）の画面（V93・便 2「骨」）。
@@ -307,6 +308,8 @@ export default function CounterTabletPage() {
     <I18nContext.Provider value={i18n}>
       {/* 緊急ロック（裁定 300）: 停止画面を上に被せるだけ。下の画面は外さない＝解除で元の画面へ戻る */}
       <DeviceLockdownOverlay variant="customer" probe={probeCounterLockdown} />
+      {/* 演示套件の「デモ」札（D 稿 ②）。殻（transform を持つ）の外に置く —— 中だと fixed が殻に縛られる。押せない・本番は何も描かない */}
+      <DemoBadge short />
       {/* 🔴 固定明色。端末の暗色設定に従わない（裁定 5-4） ——
           廃鉄場の窓際で暗色になると、客には何も読めない */}
       {/* 🔴 高さの根拠は<b>ここ 1 つだけ</b>（2026-09-16）。以前は外が `min-h-screen`(100vh)・

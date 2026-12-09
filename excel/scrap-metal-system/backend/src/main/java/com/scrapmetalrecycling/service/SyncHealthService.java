@@ -1274,6 +1274,7 @@ public class SyncHealthService {
      * 通知が飛ばなかったこと自体は log.warn に残す。</p>
      */
     void maybeNotify(SyncHealthDTO.DayReport report, LocalDateTime now) {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("同期健全性の警報")) return;
         if (report == null || "OK".equals(report.getStatus())) {
             return;
         }

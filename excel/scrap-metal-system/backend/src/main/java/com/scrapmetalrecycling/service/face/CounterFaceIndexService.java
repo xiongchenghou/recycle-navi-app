@@ -103,6 +103,7 @@ public class CounterFaceIndexService {
      */
     @Scheduled(fixedDelayString = "${app.face.index-interval-ms:120000}", initialDelayString = "${app.face.index-initial-delay-ms:90000}")
     public void scheduledSync() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("顔の索引（AWS）")) return;
         CounterFaceSearchSettings.Value s = settings.read();
         if (!collection.isConfigured()) return; // A の開関は見ない（11-23: 顔で探す頁は C だけで動く）
         try {
@@ -118,6 +119,7 @@ public class CounterFaceIndexService {
 
     /** 1 回ぶん合わせる。消す方を先にやる（申し出のあった方の顔を、足す前に必ず消す） */
     public SyncResult sync() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("顔の索引（AWS・手動）")) return new SyncResult(0, 0, 0, false);
         return sync(true);
     }
 
@@ -148,6 +150,7 @@ public class CounterFaceIndexService {
 
     /** この方の顔を顔庫から今すぐ消す（停止の申し出）。AWS が落ちていても行は残り、次の回の {@link #sync} が消す */
     public void forget(long customerId) {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("顔の索引から消す（AWS）")) return;
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "SELECT id, face_id FROM customer_face_index WHERE customer_id = ?", customerId);
         if (rows.isEmpty()) return;

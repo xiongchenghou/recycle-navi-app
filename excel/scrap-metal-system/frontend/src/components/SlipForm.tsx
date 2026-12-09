@@ -186,6 +186,7 @@ import { applyIdNameToSlip } from '../utils/idDocumentNameToSlip';
 import type { UndoAutoRecognitionTarget } from '../utils/counterIdentityResolution';
 import { useSlipIdIntake } from '../hooks/useSlipIdIntake';
 import CounterHandoffButton from './counter/CounterHandoffButton';
+import DemoTestScanButton from './demo/DemoTestScanButton';
 import { openOcrScreenWindow } from './counter/WatchOcrScreenButton';
 import OcrTestLaunchButton from './counter/OcrTestLaunchButton';
 import { canLaunchOcrTest } from '../utils/ocrTestLaunch';
@@ -10648,6 +10649,8 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
                   {/* カメラの無い MacBook で OCR を通しで試す入口（大王 2026-11-02「开单页一键」・管理員だけ・PC だけ）。
                       テストの回へ入れて別窓を開く。段取りは utils/ocrTestLaunch.ts */}
                   {canLaunchOcrTest(loggedInRole, isMobile) && <OcrTestLaunchButton />}
+                  {/* 演示套件「仮スキャン（デモ）」: デモ環境・受付中だけ（判断は utils/demoMode.ts・本番は何も描かない） */}
+                  <DemoTestScanButton sessionId={counterSession?.id} active={isActive} />
                   {counterDispatchDeviceId && <button type="button" data-testid="zone-force-restart" className="text-xs text-blue-700 underline dark:text-blue-300 max-md:min-h-touch"
                     onClick={() => openCounterRecovery(counterDispatchDeviceId, tabId)}>{t('counterRecovery.forceRestart')}</button>}
                   {tab.slipType !== 'SALE' && !isLocked && counterSession == null && (

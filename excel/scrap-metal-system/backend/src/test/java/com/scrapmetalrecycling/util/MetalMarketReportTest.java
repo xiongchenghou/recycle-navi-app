@@ -323,7 +323,7 @@ class MetalMarketReportTest {
             assertThat(r.direction()).isEqualTo(MetalMarketReport.Direction.UP);
             assertThat(r.subject()).isEqualTo("【快报】铜建値一次急跌 ¥100（-4.2%）｜可以考虑上调铜类收货价");
             assertThat(r.impactLabel()).isEqualTo("按比例上调后，每周多付给客人");
-            assertThat(MetalMarketReportEmail.flashHtml(r, AS_OF.atTime(9, 5), null))
+            assertThat(MetalMarketReportEmail.flashHtml(r, AS_OF.atTime(9, 5), null, "見本商事"))
                     .contains("调价的代价", "可以这样调").doesNotContain("建议今天这样调", "不调价会怎样");
 
             Inputs mixed = inputs(jx, Map.of("銅A", d("1200"), "銅B", d("2110")),

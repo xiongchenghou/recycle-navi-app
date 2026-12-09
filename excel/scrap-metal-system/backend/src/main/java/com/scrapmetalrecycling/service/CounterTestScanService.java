@@ -96,7 +96,9 @@ public class CounterTestScanService {
                 + "WHERE id = ? AND device_id = ? AND status = 'IN_PROGRESS' FOR UPDATE", sessionId, deviceId);
         if (rows.isEmpty()) throw new ResourceNotFoundException("接客中の受付が見つかりません");
         Map<String, Object> row = rows.getFirst();
-        if (!Boolean.TRUE.equals(row.get("test_mode")))
+        boolean testVisit = Boolean.TRUE.equals(row.get("test_mode"));
+        // デモ環境（DEMO_MODE）だけは営業の受付でも使える ——「仮スキャン（デモ）」。本番は従来どおりテストの受付だけ
+        if (!testVisit && !com.scrapmetalrecycling.config.DemoMode.isOn())
             throw refuse("TEST_SCAN_LIVE_VISIT", "模擬スキャンはテスト用の受付コードでだけ使えます");
         // 簡易受付・個人でない受付は liveContext が先に断る（ここで重ねて見ない）
         if (!"PROFILE".equals(row.get("step")))
@@ -107,14 +109,15 @@ public class CounterTestScanService {
             // 応答が端末へ届かずに押し直した回（Codex #879）: 既に結んだのが<b>この受付の合成の預かり</b>なら同じものを返す。
             // 返さないと端末は失敗扱いのまま、押し直しは断られ、受付をやり直すしかなくなる。本物を読んだ受付は従来どおり断る
             // 🔴 別の人物を選び直した回（「新しい客」→「前に来た客」）は新しい合成で差し替える —— 押し直しと区別するのは人物だけ
-            String attachedOcr = jdbc.queryForList("SELECT ocr_json FROM customer_id_document_intake WHERE id = ? AND is_test",
+            String attachedOcr = jdbc.queryForList("SELECT ocr_json FROM customer_id_document_intake WHERE id = ? AND "
+                            + (testVisit ? "is_test" : "NOT is_test"),
                     String.class, attached.longValue()).stream().findFirst().orElse(null);
             if (!isSyntheticOcr(attachedOcr)) throw refuse("TEST_SCAN_ALREADY_SCANNED", "この受付にはすでに証明書があります");
             if (personaOf(attachedOcr) == wanted) return new Result(attached.longValue(), "DONE");
         }
 
         long seed = sessionId.getMostSignificantBits() ^ sessionId.getLeastSignificantBits();
-        Person person = wanted == Persona.RETURNING ? returningTestPerson(live.plateNo()) : newPerson(sessionId);
+        Person person = wanted == Persona.RETURNING ? returningTestPerson(live.plateNo(), testVisit) : newPerson(sessionId);
         byte[] image = syntheticCard(seed);
         ObjectNode ocr = JSON.createObjectNode();
         ocr.put("name", person.name()).put("nameKana", person.nameKana()).put("address", person.address())
@@ -126,9 +129,9 @@ public class CounterTestScanService {
                 "INSERT INTO customer_id_document_intake (plate_no, side, doc_type, mime, byte_size, sha256, image_bytes, source, "
                         + "doc_no, ocr_status, ocr_json, ocr_extracted_at, id_name, id_address, id_birth_date, "
                         + "created_by_operator_id, created_by_name, created_at, is_test) "
-                        + "VALUES (?, 'FRONT', ?, 'image/png', ?, ?, ?, 'COUNTER', ?, 'DONE', ?, ?, ?, ?, ?::date, ?, ?, ?, TRUE) RETURNING id",
+                        + "VALUES (?, 'FRONT', ?, 'image/png', ?, ?, ?, 'COUNTER', ?, 'DONE', ?, ?, ?, ?, ?::date, ?, ?, ?, ?) RETURNING id",
                 Long.class, live.plateNo(), person.docType(), image.length, sha256(image), image, person.docNo(), ocr.toString(), now,
-                person.name(), person.address(), person.birthDate(), live.operatorId(), live.operatorName(), now);
+                person.name(), person.address(), person.birthDate(), live.operatorId(), live.operatorName(), now, testVisit);
         // 普通のスキャンと同じ結び方（無操作タイムアウトの延長・古い申告の掃除もここ）
         sessions.attachIntake(sessionId, deviceId, intakeId);
         return new Result(intakeId, "DONE");
@@ -154,12 +157,22 @@ public class CounterTestScanService {
      * PC で打った車番の客を先に、無ければ控えの新しい順。🔴 {@code is_test=FALSE}（本物の客）は SQL で外す。
      */
     Person returningTestPerson(String plateNo) {
+        return returningTestPerson(plateNo, true);
+    }
+
+    /**
+     * {@code testVisit=false} はデモ環境の営業の受付だけ（DEMO_MODE で通る）—— デモの客（架空）の中から探す。
+     * 本番では呼ばれない（営業の受付は scan の入口で断られる）。
+     */
+    Person returningTestPerson(String plateNo, boolean testVisit) {
         var rows = jdbc.queryForList("SELECT c.customer_kind, c.name AS customer_name, c.invoice_registration, "
                 + "d.id_name, d.id_name_kana, d.id_address, d.id_birth_date, d.doc_no, d.doc_type "
                 + "FROM customer_id_documents d JOIN customers c ON c.id = d.customer_id "
-                + "WHERE c.is_test AND d.is_test AND c.merged_into_customer_id IS NULL AND d.side = 'FRONT' "
+                + (testVisit ? "WHERE c.is_test AND d.is_test" : "WHERE NOT c.is_test AND NOT d.is_test")
+                + " AND c.merged_into_customer_id IS NULL AND d.side = 'FRONT' "
                 + "AND d.contact_id IS NULL AND d.ocr_status = 'DONE' AND d.id_name IS NOT NULL AND d.id_birth_date IS NOT NULL "
-                + "ORDER BY CASE WHEN c.plate_no = ? THEN 0 ELSE 1 END, d.id DESC LIMIT 20", plateNo == null ? "" : plateNo.trim());
+                + "ORDER BY CASE WHEN c.plate_no = ? THEN 0 ELSE 1 END, d.id DESC LIMIT 20",
+                plateNo == null ? "" : plateNo.trim());
         for (var row : rows) {
             if (com.scrapmetalrecycling.util.CustomerCategoryResolver.isCorporate((String) row.get("customer_kind"),
                     (String) row.get("customer_name"), (String) row.get("invoice_registration"))) continue;

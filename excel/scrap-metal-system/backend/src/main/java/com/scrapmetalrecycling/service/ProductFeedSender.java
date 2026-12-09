@@ -28,6 +28,7 @@ public class ProductFeedSender {
 
     @Scheduled(fixedDelay = 300_000, initialDelay = 60_000)
     public void tick() {
+        if (com.scrapmetalrecycling.config.DemoMode.blocks("商品フィード送り")) return;
         priceCenter.requestScheduledSync();
     }
 }

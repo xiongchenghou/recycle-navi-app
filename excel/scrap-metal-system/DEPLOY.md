@@ -165,7 +165,7 @@ pg_restore -h <RDS端点地址> -U postgres -d scrapmetaldb --no-owner --no-priv
 # Spring Boot 启动时由 Flyway 自动执行 db/migration/ 下尚未应用的迁移创建/升级所有表
 # (Flyway 是唯一 DDL 事实源; spring.sql.init.mode 默认 never, schema.sql 不再执行)
 # 生产库版本以部署前后的 flyway_schema_history 实测为准，不以本文档快照推断
-#    适用済V1-V131不改写；本候选临时V132/V133/V134/V136（V133 一時計量票は main 合流・配布済み）；其他新DDL从V237__开始，合流瞬间按规则A重新确认
+#    适用済V1-V131不改写；本候选临时V132/V133/V134/V136（V133 一時計量票は main 合流・配布済み）；其他新DDL从V238__开始，合流瞬间按规则A重新确认
 ```
 
 ### 2.8 收紧 RDS 安全组（数据迁移完成后）
