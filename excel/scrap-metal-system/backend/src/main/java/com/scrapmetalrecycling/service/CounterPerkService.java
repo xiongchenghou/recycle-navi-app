@@ -352,7 +352,8 @@ public class CounterPerkService implements PerkNameVoiceStore {
                 .stream().findFirst().map(String::trim).orElse("B");
     }
 
-    private String displayMode() {
+    /** 後台の表示（V238）: NEW／CLASSIC／OFF。読めなければ旧版 */
+    public String displayMode() {
         return jdbc.queryForList("SELECT display_mode FROM counter_perk_settings WHERE id = 1", String.class)
                 .stream().findFirst().map(String::trim).filter(DISPLAY_MODES::contains).orElse(DISPLAY_MODE_FALLBACK);
     }

@@ -156,6 +156,13 @@ export function useCounterPerk(
     sendPerkChoice(sessionId, choice).catch(() => undefined);
   }, [sessionId, updateNew]);
   const onNewBack = useCallback(() => updateNew(perkNewBackToPick), [updateNew]);
+  /* 全面を出したら PC へ「まだ選んでいます」（NONE）を 1 回送る（⑦）。後端は選んだ後の NONE を無視する */
+  const newShownFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!newActive || !sessionId || newShownFor.current === sessionId) return;
+    newShownFor.current = sessionId;
+    sendPerkChoice(sessionId, null).catch(() => undefined);
+  }, [newActive, sessionId]);
   const onNewSheet = useCallback((open: boolean) => updateNew((s) => perkNewSheet(s, open)), [updateNew]);
 
   const pay = counterDrinkPay(displayJson);

@@ -188,6 +188,24 @@ class CounterPerkIntegrationTest {
     }
 
     @Test
+    @DisplayName("新版（V238）: PC の札は表示だけ（statusOnly）・NONE は「まだ選んでいます」・選び直しで中身が替わる・旧版は今まで通り")
+    void statusOnlyCueInNewMode() throws Exception {
+        long tea = perk("お茶", drinks, true);
+        choices.customerChoice(visit, device, null);
+        assertThat(choices.cuesOn(device)).singleElement().satisfies(cue -> assertThat(cue.statusOnly()).isFalse());
+        perks.setDisplayMode("NEW", "admin1");
+        assertThat(choices.cuesOn(device)).singleElement().satisfies(cue -> {
+            assertThat(cue.statusOnly()).isTrue();
+            assertThat(cue.choice()).isEqualTo("NONE");
+        });
+        choices.customerChoice(visit, device, String.valueOf(tea));
+        assertThat(choices.cuesOn(device)).singleElement().satisfies(cue -> {
+            assertThat(cue.statusOnly()).isTrue();
+            assertThat(cue.perkId()).isEqualTo(tea);
+        });
+    }
+
+    @Test
     @DisplayName("🔴 出納帳へ記入したら札は消え、もう書けない（続き伝票の束でも）")
     void ledgerConfirmationClosesTheCue() {
         choices.customerChoice(visit, device, "OMAKASE");

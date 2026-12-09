@@ -57,10 +57,11 @@ export default function PerkCueCard({ cue, onClose }: { cue: CounterPerkChoiceCu
           <span aria-hidden="true" className="mr-1">{item ? '🎁' : '·'}</span>
           {t('counterPerkPc.title', { no: plate })}
         </p>
-        <button type="button" disabled={busy} aria-label={t('counterPerkPc.close')}
+        {/* 新版は状態を出すだけ（× も渡したも無い・大王 2026-12-09 ⑦）。札は出納帳へ記入すると後端が下ろす */}
+        {!cue.statusOnly && <button type="button" disabled={busy} aria-label={t('counterPerkPc.close')}
           onClick={async () => { setBusy(true); setFailed(false); const r = await onClose(); setBusy(false); if (r === 'failed') setFailed(true); }}
           className={`-mr-1 -mt-1 grid h-7 w-7 flex-none place-items-center rounded-lg disabled:opacity-40 max-md:min-h-touch max-md:min-w-touch ${item ? 'text-[#e9d9b4] hover:bg-white/10' : 'text-content-secondary hover:bg-surface-hover'}`}
-          data-testid="perk-cue-close">×</button>
+          data-testid="perk-cue-close">×</button>}
       </div>
       {item ? (
         <div className="relative mt-1 flex items-center gap-3">

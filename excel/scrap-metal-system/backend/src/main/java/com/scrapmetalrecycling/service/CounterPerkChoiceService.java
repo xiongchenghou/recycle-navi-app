@@ -56,7 +56,8 @@ public class CounterPerkChoiceService {
 
     /** PC 右上の札 1 件。名前は選んだ時点の写し。⚠️ 客の個人資料は入れない */
     public record PerkChoiceCue(UUID sessionId, String pcTabKey, String plateNo, String choice, Long perkId,
-                                String nameJa, String nameEn, boolean drink, boolean nameVoiceReady, LocalDateTime at) {}
+                                String nameJa, String nameEn, boolean drink, boolean nameVoiceReady, LocalDateTime at,
+                                boolean statusOnly) {}
 
     /**
      * 平板（端末）から。{@code value} = 品の id（数字）／OMAKASE／DECLINED／null（時間切れ）。
@@ -117,6 +118,9 @@ public class CounterPerkChoiceService {
                         + "AND s.display_json LIKE ? AND NOT " + LEDGERED,
                 deviceId, LocalDateTime.now(JST).minusHours(CUE_WINDOW_HOURS), "%\"" + KEY + "\"%");
         List<PerkChoiceCue> out = new ArrayList<>();
+        /* 特典の新版（大王 2026-12-09 ⑦）: PC は「選択：○○／今日は結構です／まだ選んでいます」を出すだけ（× も渡したも無い）。
+           NONE は新版では「まだ選んでいます」（平板が全面を出した時に送る・時間切れは無い） */
+        boolean statusOnly = rows.isEmpty() ? false : "NEW".equals(perks.displayMode());
         for (var row : rows) {
             JsonNode c = object(row.get("display_json")).path(KEY);
             if (!c.isObject() || c.path("acked").asBoolean()) continue;
@@ -124,7 +128,7 @@ public class CounterPerkChoiceService {
             out.add(new PerkChoiceCue((UUID) row.get("id"), (String) row.get("pc_tab_key"), (String) row.get("plate_no"),
                     c.path("choice").asText(NONE), perkId, c.path("nameJa").asText(null), c.path("nameEn").asText(null),
                     c.path("drink").asBoolean(), perkId != null && perks.nameVoiceReady(perkId),
-                    time(c.path("at").asText(null))));
+                    time(c.path("at").asText(null)), statusOnly));
         }
         out.sort((a, b) -> Objects.compare(a.at(), b.at(), Comparator.nullsLast(Comparator.naturalOrder())));
         return out;

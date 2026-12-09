@@ -449,7 +449,7 @@ class CounterSessionServiceTest {
             CounterCompanyCheckService.CompanyCheckCue check = new CounterCompanyCheckService.CompanyCheckCue(
                     SESSION, "tab-1", "54", "WAIT", null, "合成会社", null, false, false, null);
             CounterPerkChoiceService.PerkChoiceCue perk = new CounterPerkChoiceService.PerkChoiceCue(
-                    SESSION, "tab-1", "54", "OMAKASE", null, null, null, false, false, null);
+                    SESSION, "tab-1", "54", "OMAKASE", null, null, null, false, false, null, false);
 
             assertThat(state.withIdExitRequests(List.of(exit)).residentWait()).isEqualTo(wait);
             assertThat(state.withIdExitRequests(List.of()).residentWait()).isEqualTo(wait);
