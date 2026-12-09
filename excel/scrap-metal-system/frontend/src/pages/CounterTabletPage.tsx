@@ -138,6 +138,8 @@ import {
   splitDrinkMachineAtEntry, splitDrinkTimeoutSendsNotYet, splitSlotPrefetchActive, type SplitDrinkHold,
 } from '../utils/counterSplitDrink';
 import { useCounterPerk } from '../hooks/useCounterPerk';
+import { perkNewAutoCloseDeadline } from '../utils/counterPerkNew';
+import { CounterPerkNewOverlay } from '../components/counter/CounterPerkNew';
 import { counterDoneView, type CounterDoneView } from '../utils/counterDone';
 import { CounterDoneFace } from '../components/counter/CounterDoneFace';
 import {
@@ -1423,17 +1425,7 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
 
   // 受付が替わったら前の受付の締切を持ち越さない
   useEffect(() => { setAutoCloseDeadline(null); }, [session?.id]);
-  useEffect(() => {
-    if (autoCloseDeadline == null || !awaitingPc) return;
-    const tick = () => {
-      const at = Date.now();
-      setAutoCloseNow(at);
-      if (autoCloseOverdue(autoCloseDeadline, at) && awaitingPcRef.current) finish();
-    };
-    const timer = window.setInterval(tick, 1_000);
-    return () => window.clearInterval(timer);
-  }, [autoCloseDeadline, awaitingPc, finish]);
-  const autoCloseSeconds = awaitingPc && autoCloseDeadline != null ? autoCloseSecondsLeft(autoCloseDeadline, autoCloseNow) : null;
+  /* 印刷後に閉じる時計は特典の新版の後で回す（新版は選ぶまで止め、選んだ時から 30 秒・utils/counterPerkNew.ts） */
 
   /**
    * 🔴 <b>置きっぱなしの iPad が古い JS を回し続けるのを終わらせる</b>（2026-09-19）。
@@ -2335,8 +2327,21 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
   const splitPage = counterSplitPage({ resign: splitResign?.kind, turn: splitTurn, step: splitStep, mineSeen: splitMineStillSeen(splitMineSeenFor, splitSeenKey ?? undefined, displayDetailsRev(session?.displayJson)), recheck: splitRecheckFor === splitSeenKey, nextPressed: splitNextPressedFor === splitSeenKey });
   /** 確定した後、下の帯を飲み物のご案内へ差し替える便か（大王 2026-10-25 方案 A・判断は utils/counterDrinkPerk.ts）。スロット頁の間は第 1 位の分 */
   const splitDrinkSessionId = splitDrink?.sessionId ?? session?.id ?? null;
-  const { view: perkView, holdsBand: perkHoldsBand, cue: perkCue, cueJaUrl: perkCueJaUrl, specialMinYen: perkSpecialMin, tier: perkTier, allDrink: perkAllDrink } = useCounterPerk(
+  const { view: perkView, holdsBand: perkHoldsBand, cue: perkCue, cueJaUrl: perkCueJaUrl, specialMinYen: perkSpecialMin, tier: perkTier, allDrink: perkAllDrink, newView: perkNewCore } = useCounterPerk(
     splitDrinkSessionId, splitDrink ? splitDrink.displayJson : session?.displayJson, quick, splitDrink ? splitDrink.perkArmed : awaitingPc);
+  /* 特典の新版（大王 2026-12-09 ⑥）: 出ている間は選ぶまで時計を止め、選んだ（結構です）時から 30 秒を数え直す */
+  const autoCloseAt = perkNewAutoCloseDeadline(autoCloseDeadline, perkNewCore != null, perkNewCore?.state ?? null);
+  useEffect(() => {
+    if (autoCloseAt == null || !awaitingPc) return;
+    const tick = () => {
+      const at = Date.now();
+      setAutoCloseNow(at);
+      if (autoCloseOverdue(autoCloseAt, at) && awaitingPcRef.current) finish();
+    };
+    const timer = window.setInterval(tick, 1_000);
+    return () => window.clearInterval(timer);
+  }, [autoCloseAt, awaitingPc, finish]);
+  const autoCloseSeconds = awaitingPc && autoCloseAt != null ? autoCloseSecondsLeft(autoCloseAt, autoCloseNow) : null;
   /* 機械の有無は署名の前から聞いておく（入った瞬間に決めて、後から届いた答えで機械を出さない・111） */
   const splitSlot = useCounterWaitSlot(splitDrinkSessionId, splitSlotPrefetchActive({ pageStateCurrent, step, turn: splitTurn, resign: splitResign != null, holding: splitDrink != null }));
   const splitRecheck = splitRecheckFor != null && splitRecheckFor === splitSeenKey;
@@ -2480,7 +2485,7 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
   } : null;
   const reviewCard = reviewOnDetails({
     priceNotifyCard: priceCard,
-    ask: reviewHere, awaitingPc, sale: display.mode === 'SALE', drinkOrPerk: perkView != null || drinkNotice != null,
+    ask: reviewHere, awaitingPc, sale: display.mode === 'SALE', drinkOrPerk: perkView != null || perkNewCore != null || drinkNotice != null,
     slotStageVisible, sameRevisionAsConfirmed: session != null && confirmedRev?.sessionId === session.id && confirmedRev.rev === (session.displayJson ?? null),
   }) ? reviewHere.url : null;
   const reviewDone = reviewAskFor(reviewAsk, finishedSessionId);
@@ -2502,6 +2507,16 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
     trackCounterUx('TAP', 'review-full-shown');
     void markCounterReviewShown(id).catch(() => undefined);
   }, [reviewCardSession, reviewFullShownFor]);
+  /* 特典の新版の口コミの面: 後端が FULL と答えた客だけ QR（最多 3 回の数え方は明細の席の大きい画面と同じ） */
+  const perkNewReviewUrl = reviewHere.ask === 'FULL' && display.mode !== 'SALE' ? reviewHere.url ?? null : null;
+  const perkNewSession = perkNewCore != null && perkNewReviewUrl != null ? session?.id ?? null : null;
+  const handlePerkNewReviewShown = useCallback(() => {
+    if (perkNewSession == null || reviewFullShownFor === perkNewSession) return;
+    const id = perkNewSession;
+    setReviewFullShownFor(id);
+    trackCounterUx('TAP', 'review-full-shown');
+    void markCounterReviewShown(id).catch(() => undefined);
+  }, [perkNewSession, reviewFullShownFor]);
   const slotOnScreen = waitSlot != null || showSplitDrink;
   const noteSlotBusy = useCallback((until: number | null) => { slotBusyUntilRef.current = until; setSlotBusyUntil(until); }, []);
   /* 明細が届いても転びは見届ける。ただし 8 秒で必ず明細へ（裁定 10-28 の「すぐ譲る」を上限つきで覆す） */
@@ -3109,6 +3124,10 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
           />
         )}
         {splitDrink && perkView && <CounterPerkOverlay {...perkView} backLabelKey="counterTablet.split.drink.perkBack" />}
+        {!splitDrink && awaitingPc && perkNewCore && (
+          <CounterPerkNewOverlay {...perkNewCore} reviewUrl={perkNewReviewUrl} muted={voiceSilenced}
+            closeSeconds={autoCloseSeconds} onReviewShown={handlePerkNewReviewShown} />
+        )}
         {showSplitNext && (
           <CounterSplitNextFace ready={splitNextReady} onStart={() => {
             setSplitNextPressedFor(splitSeenKey);

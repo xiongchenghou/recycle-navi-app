@@ -1,0 +1,98 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CounterPerkNewOverlay } from './CounterPerkNew';
+import type { PerkTray } from '../../api/counterPerks';
+import {
+  PERK_NEW_START, PERK_NEW_TO_REVIEW_MS, perkNewBackToPick, perkNewChoose, perkNewSheet, perkNewShowReview, type PerkNewChoice,
+} from '../../utils/counterPerkNew';
+
+/**
+ * 特典の新版（大王 2026-12-09・草稿 v2）を実際に描いて、全部の釦を押す。
+ * 状態の移り方は hooks/useCounterPerk と同じ純関数をつなぐ（hook は poll・後端が要るので描画テストでは使わない）。
+ */
+const tray = (n: number): PerkTray => ({
+  items: Array.from({ length: n }, (_, i) => ({ id: i + 1, nameJa: `見本${i + 1}`, drink: true })),
+  displayMode: 'NEW',
+} as unknown as PerkTray);
+
+function Harness({ n = 2, reviewUrl = 'https://g.page/r/x' as string | null, onChoose = (_c: PerkNewChoice) => {}, onShown = () => {} }) {
+  const [s, setS] = useState(PERK_NEW_START);
+  return (
+    <CounterPerkNewOverlay state={s} tray={tray(n)} reviewUrl={reviewUrl} muted closeSeconds={null}
+      onChoose={(c) => {
+        onChoose(c);
+        setS((p) => perkNewChoose(p, c, Date.now()));
+        setTimeout(() => setS((p) => perkNewShowReview(p, c)), PERK_NEW_TO_REVIEW_MS);
+      }}
+      onBackToPick={() => setS(perkNewBackToPick)} onSheet={(o) => setS((p) => perkNewSheet(p, o))} onReviewShown={onShown} />
+  );
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.reject(new Error('jsdom')));
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+describe('特典の新版（描画）', () => {
+  it('2 本＋今日は結構です・選ぶと選んだ札が大きく他は淡く・0.7 秒で口コミの面・3 秒で「見た」', () => {
+    const chose = vi.fn();
+    const shown = vi.fn();
+    render(<Harness onChoose={chose} onShown={shown} />);
+    expect(screen.getAllByTestId('counter-perk-new-item')).toHaveLength(2);
+    expect(screen.getByTestId('counter-perk-new-decline')).toBeTruthy();
+    expect(screen.getByTestId('counter-perk-new-close').textContent, '選ぶ前は「止まっています」').not.toBe('');
+
+    fireEvent.click(screen.getAllByTestId('counter-perk-new-item')[1]);
+    expect(chose).toHaveBeenCalledWith(2);
+    expect(screen.getAllByTestId('counter-perk-new-item')[1].getAttribute('data-look')).toBe('selected');
+    expect(screen.getAllByTestId('counter-perk-new-item')[0].getAttribute('data-look')).toBe('dim');
+    expect(screen.queryByTestId('counter-perk-new-review')).toBeNull();
+
+    act(() => { vi.advanceTimersByTime(PERK_NEW_TO_REVIEW_MS); });
+    expect(screen.getByTestId('counter-perk-new-review')).toBeTruthy();
+    expect(screen.getByTestId('counter-perk-new-qr')).toBeTruthy();
+    expect(shown).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(3_000); });
+    expect(shown).toHaveBeenCalledTimes(1);
+  });
+
+  it('「選び直す」で札へ戻り前の選びは光ったまま・結構ですへ替えられる', () => {
+    const chose = vi.fn();
+    render(<Harness onChoose={chose} />);
+    fireEvent.click(screen.getAllByTestId('counter-perk-new-item')[0]);
+    act(() => { vi.advanceTimersByTime(PERK_NEW_TO_REVIEW_MS); });
+    fireEvent.click(screen.getByTestId('counter-perk-new-change'));
+    expect(screen.getAllByTestId('counter-perk-new-item')[0].getAttribute('data-look')).toBe('selected');
+    fireEvent.click(screen.getByTestId('counter-perk-new-decline'));
+    expect(chose).toHaveBeenLastCalledWith('DECLINED');
+    act(() => { vi.advanceTimersByTime(PERK_NEW_TO_REVIEW_MS); });
+    expect(screen.getByTestId('counter-perk-new').getAttribute('data-perk-new-choice')).toBe('DECLINED');
+    expect(screen.getByTestId('counter-perk-new-got').textContent).not.toContain('見本');
+  });
+
+  it('「明細を見る」で全面が退き「特典に戻る」だけ浮く・戻ると元の面', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByTestId('counter-perk-new-see-details'));
+    expect(screen.queryByTestId('counter-perk-new')).toBeNull();
+    fireEvent.click(screen.getByTestId('counter-perk-new-back-to-gift'));
+    expect(screen.getByTestId('counter-perk-new')).toBeTruthy();
+  });
+
+  it('口コミの QR が無い客はお礼の文だけ', () => {
+    render(<Harness reviewUrl={null} />);
+    fireEvent.click(screen.getAllByTestId('counter-perk-new-item')[0]);
+    act(() => { vi.advanceTimersByTime(PERK_NEW_TO_REVIEW_MS); });
+    expect(screen.getByTestId('counter-perk-new-got')).toBeTruthy();
+    expect(screen.queryByTestId('counter-perk-new-qr')).toBeNull();
+  });
+
+  it('1 本だけでも札は 2 枚（1 本＋結構です）・動画が流れなくても押せる', () => {
+    render(<Harness n={1} />);
+    expect(screen.getByTestId('counter-perk-new-cards').getAttribute('data-count')).toBe('1');
+    fireEvent.click(screen.getAllByTestId('counter-perk-new-item')[0]);
+    expect(screen.getAllByTestId('counter-perk-new-item')[0].getAttribute('data-look')).toBe('selected');
+  });
+});

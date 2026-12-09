@@ -13,7 +13,7 @@ import { useI18n } from '../i18n/useI18n';
 import { useAuthStore } from '../stores/useAuthStore';
 import { getApiErrorMessage } from '../api/client';
 import {
-  perkAdminApi, type CounterPerk, type PerkAdminState, type PerkCategory, type PerkOpenVideo, type PhotoAssist,
+  perkAdminApi, type CounterPerk, type PerkAdminState, type PerkCategory, type PerkDisplayMode, type PerkOpenVideo, type PhotoAssist,
 } from '../api/counterPerks';
 import {
   applyPerkOrder, fitWithin, nameAfterAssist, parseSpecialMinYen, perkFormProblem, perkOrderAfterDrop, perkPickTimeoutOptions, perksOnTray, perksOverflow,
@@ -24,6 +24,7 @@ import { PERK_SPECIAL_PICK_TIMEOUT_MS } from '../utils/counterPerk';
 
 /** K＝看板娘（V225・既定）。A/B/C は残して切り替えられる（大王 2026-11-21） */
 const VIDEOS: PerkOpenVideo[] = ['K', 'A', 'B', 'C'];
+const PERK_DISPLAY_MODES: PerkDisplayMode[] = ['NEW', 'CLASSIC', 'OFF'];
 
 /**
  * 管理頁「特典」（大王 2026-10-25・D 草稿 MreiqSQC51Cz1jxUbPMuZZ）。5 万以上の客に OCR が出す盆の中身。
@@ -98,6 +99,17 @@ export default function CounterPerksPage() {
     }
   };
 
+  const setMode = async (m: PerkDisplayMode) => {
+    if (!isAdmin || m === (state.displayMode ?? 'CLASSIC')) return;
+    setState({ ...state, displayMode: m });
+    try {
+      await perkAdminApi.setDisplayMode(m);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, t('counterPerks.saveFailed')));
+      void load();
+    }
+  };
+
   const setVideo = async (v: PerkOpenVideo) => {
     if (!isAdmin || v === state.openVideo) return;
     setState({ ...state, openVideo: v });
@@ -130,6 +142,22 @@ export default function CounterPerksPage() {
         : <p data-no-jump="reserved" className="mb-3 min-h-[1.25rem] text-sm text-amber-800 dark:text-amber-300" data-testid="perk-admin-add-reason">
           {state.categories.length === 0 ? t('counterPerks.addNeedsCategory') : ''}
         </p>}
+
+      {/* 特典の新版／旧版／関（大王 2026-12-09 ⑬・V238）。既定は旧版＝上線しても今まで通り */}
+      <Card className="mb-4 p-3">
+        <p className="mb-2 text-sm font-bold text-content">{t('counterPerks.mode.title')}</p>
+        <div className="inline-flex overflow-hidden rounded-lg border border-line" role="group">
+          {PERK_DISPLAY_MODES.map((m) => (
+            <button key={m} type="button" disabled={!isAdmin} onClick={() => void setMode(m)}
+              aria-pressed={(state.displayMode ?? 'CLASSIC') === m}
+              className={`min-w-[88px] px-4 py-2 text-sm font-bold disabled:cursor-default ${(state.displayMode ?? 'CLASSIC') === m ? 'bg-[#0071e3] text-white' : 'bg-surface text-content'}`}
+              data-testid="perk-admin-mode" data-mode={m}>
+              {t(`counterPerks.mode.${m}`)}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-content-secondary">{t('counterPerks.mode.hint')}</p>
+      </Card>
 
       <SpecialMinCard key={state.specialMinYen} value={state.specialMinYen} canEdit={isAdmin}
         onSaved={(yen) => setState((s) => (s ? { ...s, specialMinYen: yen } : s))} />

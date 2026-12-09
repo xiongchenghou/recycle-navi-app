@@ -38,6 +38,9 @@ public class CounterPerkService implements PerkNameVoiceStore {
     static final Set<String> PHOTO_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
     /** 開場の動画。K＝看板娘（V225・大王 2026-11-21。盆が全部飲み物のときだけ・品が混じれば前端が B へ退く） */
     static final Set<String> VIDEOS = Set.of("A", "B", "C", "K");
+    /** 特典の表示（V238・大王 2026-12-09 ⑬）: NEW＝新版／CLASSIC＝旧版／OFF＝出さない。読めなければ CLASSIC */
+    static final Set<String> DISPLAY_MODES = Set.of("NEW", "CLASSIC", "OFF");
+    static final String DISPLAY_MODE_FALLBACK = "CLASSIC";
     /** 特典を出す金額の下限（V185・大王 2026-10-28「做成后台可调」）。読めないときの値＝10 万円（大王 10-28 晚） */
     public static final int SPECIAL_MIN_FALLBACK = 100_000;
     /** 5,000 円未満はふだんの飲み物の段と重なって意味が無い。上は桁違いの打ち間違いを止める（V185 の CHECK と同じ） */
@@ -58,7 +61,7 @@ public class CounterPerkService implements PerkNameVoiceStore {
                        boolean hasPhoto, String photoVersion, String nameVoiceStatus) {}
 
     public record AdminState(List<Perk> perks, List<Category> categories, String openVideo, int trayMax, int specialMinYen,
-                             int pickTimeoutSec, List<Integer> pickTimeoutChoices) {}
+                             int pickTimeoutSec, List<Integer> pickTimeoutChoices, String displayMode) {}
 
     /** 品の新規・編集。写真は base64（前端で縮めた JPEG）。{@code photoBase64} が null なら写真を変えない */
     public record PerkIn(Long categoryId, String nameJa, String nameEn, Boolean enabled,
@@ -70,7 +73,8 @@ public class CounterPerkService implements PerkNameVoiceStore {
     public record TrayItem(long id, String nameJa, String nameEn, boolean drink, String photo) {}
 
     /** {@code specialMinYen} は特典を出す下限（平板はこの値で「特典か・ふだんの飲み物か」を決める）。{@code pickTimeoutSec} は盆を出しておく秒数（V226） */
-    public record Tray(List<TrayItem> items, boolean allDrink, String openVideo, int specialMinYen, int pickTimeoutSec) {}
+    public record Tray(List<TrayItem> items, boolean allDrink, String openVideo, int specialMinYen, int pickTimeoutSec,
+                       String displayMode) {}
 
     /** 受付へ写す、客が選んだ品の控え（名前は選んだ時点の写し） */
     public record ChosenPerk(long id, String nameJa, String nameEn, boolean drink) {}
@@ -79,7 +83,8 @@ public class CounterPerkService implements PerkNameVoiceStore {
 
     @Transactional(readOnly = true)
     public AdminState adminState() {
-        return new AdminState(perks(), categories(), openVideo(), TRAY_MAX, specialMinYen(), pickTimeoutSec(), PICK_TIMEOUT_CHOICES);
+        return new AdminState(perks(), categories(), openVideo(), TRAY_MAX, specialMinYen(), pickTimeoutSec(), PICK_TIMEOUT_CHOICES,
+                displayMode());
     }
 
     @Transactional
@@ -181,6 +186,16 @@ public class CounterPerkService implements PerkNameVoiceStore {
         return v;
     }
 
+    /** 特典の表示を変える（ADMIN・V238）。NEW／CLASSIC／OFF のどれか（小文字も受ける） */
+    @Transactional
+    public String setDisplayMode(String mode, String actor) {
+        String m = mode == null ? "" : mode.trim().toUpperCase();
+        if (!DISPLAY_MODES.contains(m)) throw new IllegalArgumentException("表示は 新版（NEW）・旧版（CLASSIC）・出さない（OFF）のどれかです");
+        jdbc.update("UPDATE counter_perk_settings SET display_mode = ?, updated_at = ?, updated_by = ? WHERE id = 1",
+                m, LocalDateTime.now(JST), actor);
+        return m;
+    }
+
     /** 特典を出す金額の下限を変える（ADMIN）。5,000 円〜1 億円の整数 */
     @Transactional
     public int setSpecialMinYen(Integer yen, String actor) {
@@ -232,7 +247,8 @@ public class CounterPerkService implements PerkNameVoiceStore {
             items.add(new TrayItem(((Number) r.get("id")).longValue(), (String) r.get("name_ja"), (String) r.get("name_en"),
                     Boolean.TRUE.equals(r.get("is_drink")), photo));
         }
-        return new Tray(items, !items.isEmpty() && items.stream().allMatch(TrayItem::drink), openVideo(), specialMinYen(), pickTimeoutSec());
+        return new Tray(items, !items.isEmpty() && items.stream().allMatch(TrayItem::drink), openVideo(), specialMinYen(), pickTimeoutSec(),
+                displayMode());
     }
 
     /** 客が選んだ品（受付へ写す控え）。消された・閉じられた品は選べない */
@@ -334,6 +350,12 @@ public class CounterPerkService implements PerkNameVoiceStore {
     private String openVideo() {
         return jdbc.queryForList("SELECT open_video FROM counter_perk_settings WHERE id = 1", String.class)
                 .stream().findFirst().map(String::trim).orElse("B");
+    }
+
+    /** 後台の表示（V238）: NEW／CLASSIC／OFF。読めなければ旧版 */
+    public String displayMode() {
+        return jdbc.queryForList("SELECT display_mode FROM counter_perk_settings WHERE id = 1", String.class)
+                .stream().findFirst().map(String::trim).filter(DISPLAY_MODES::contains).orElse(DISPLAY_MODE_FALLBACK);
     }
 
     private int specialMinYen() {

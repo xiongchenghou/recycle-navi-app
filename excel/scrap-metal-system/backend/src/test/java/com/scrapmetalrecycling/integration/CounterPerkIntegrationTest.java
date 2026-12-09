@@ -188,6 +188,24 @@ class CounterPerkIntegrationTest {
     }
 
     @Test
+    @DisplayName("新版（V238）: PC の札は表示だけ（statusOnly）・NONE は「まだ選んでいます」・選び直しで中身が替わる・旧版は今まで通り")
+    void statusOnlyCueInNewMode() throws Exception {
+        long tea = perk("お茶", drinks, true);
+        choices.customerChoice(visit, device, null);
+        assertThat(choices.cuesOn(device)).singleElement().satisfies(cue -> assertThat(cue.statusOnly()).isFalse());
+        perks.setDisplayMode("NEW", "admin1");
+        assertThat(choices.cuesOn(device)).singleElement().satisfies(cue -> {
+            assertThat(cue.statusOnly()).isTrue();
+            assertThat(cue.choice()).isEqualTo("NONE");
+        });
+        choices.customerChoice(visit, device, String.valueOf(tea));
+        assertThat(choices.cuesOn(device)).singleElement().satisfies(cue -> {
+            assertThat(cue.statusOnly()).isTrue();
+            assertThat(cue.perkId()).isEqualTo(tea);
+        });
+    }
+
+    @Test
     @DisplayName("🔴 出納帳へ記入したら札は消え、もう書けない（続き伝票の束でも）")
     void ledgerConfirmationClosesTheCue() {
         choices.customerChoice(visit, device, "OMAKASE");
@@ -297,5 +315,23 @@ class CounterPerkIntegrationTest {
         assertThat(perks.adminState().pickTimeoutSec()).as("断った値は書かない").isEqualTo(30);
         assertThatThrownBy(() -> jdbc.update("UPDATE counter_perk_settings SET pick_timeout_sec = 121 WHERE id = 1"))
                 .as("DB の CHECK も 5〜120 秒の外を止める").isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("🔴 特典の表示（V238）: 既定は旧版 CLASSIC（上線時は不変）・ADMIN が変えると一覧と盆の両方へ出る・小文字も受ける・3 つの外は断る・DB の CHECK も止める")
+    void displayMode() {
+        assertThat(perks.adminState().displayMode()).isEqualTo("CLASSIC");
+        assertThat(perks.tray().displayMode()).isEqualTo("CLASSIC");
+        assertThat(perks.setDisplayMode("new", "admin1")).isEqualTo("NEW");
+        assertThat(perks.adminState().displayMode()).isEqualTo("NEW");
+        assertThat(perks.tray().displayMode()).isEqualTo("NEW");
+        assertThat(jdbc.queryForObject("SELECT updated_by FROM counter_perk_settings WHERE id = 1", String.class)).isEqualTo("admin1");
+        assertThat(perks.setDisplayMode("OFF", "admin1")).isEqualTo("OFF");
+        assertThat(perks.tray().displayMode()).isEqualTo("OFF");
+        assertThatThrownBy(() -> perks.setDisplayMode("K", "admin1")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> perks.setDisplayMode(null, "admin1")).isInstanceOf(IllegalArgumentException.class);
+        assertThat(perks.adminState().displayMode()).as("断った値は書かない").isEqualTo("OFF");
+        assertThatThrownBy(() -> jdbc.update("UPDATE counter_perk_settings SET display_mode = 'X' WHERE id = 1"))
+                .as("DB の CHECK も 3 つの外を止める").isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
 }

@@ -36,6 +36,8 @@ public class CounterPerkController {
     public record EnabledIn(Boolean enabled) {}
     public record OrderIn(List<Long> ids) {}
     public record VideoIn(String video) {}
+
+    public record DisplayModeIn(String mode) {}
     public record SpecialMinIn(Integer yen) {}
     public record PickTimeoutIn(Integer sec) {}
     public record PhotoAssistIn(String photoBase64, String photoContentType) {}
@@ -105,6 +107,13 @@ public class CounterPerkController {
     @PutMapping("/video")
     public VideoIn video(@RequestBody VideoIn in, HttpServletRequest http) {
         return new VideoIn(perks.setOpenVideo(in == null ? null : in.video(), actors.requireAdmin(http).loginCode()));
+    }
+
+    /** 特典の表示 新版／旧版／関（V238・大王 2026-12-09 ⑬）。読みは一覧（GET）と平板の盆 */
+    @RequireRole("ADMIN")
+    @PutMapping("/display-mode")
+    public DisplayModeIn displayMode(@RequestBody DisplayModeIn in, HttpServletRequest http) {
+        return new DisplayModeIn(perks.setDisplayMode(in == null ? null : in.mode(), actors.requireAdmin(http).loginCode()));
     }
 
     /** 特典を出す金額の下限（大王 2026-10-28「做成后台可调」）。読みは一覧（GET）と平板の盆 */

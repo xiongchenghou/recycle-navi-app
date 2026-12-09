@@ -287,6 +287,8 @@ export interface CounterPerkChoiceCue {
   nameVoiceReady?: boolean | null;
   /** 時間帯の無い JST */
   at?: string | null;
+  /** 特典の新版（大王 2026-12-09 ⑦）: PC は状態を出すだけ（× も渡したも無い）・NONE は「まだ選んでいます」 */
+  statusOnly?: boolean | null;
 }
 
 /** 会社名の確認の札 1 件。⚠️ 運転手（個人）の名前は入っていない（裁定 B-5）。会社名は PC のタブにも出ている値 */

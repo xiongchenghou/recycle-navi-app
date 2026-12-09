@@ -29,6 +29,9 @@ export interface CounterPerk {
   nameVoiceStatus?: string | null;
 }
 
+/** 特典の表示（V238・大王 2026-12-09 ⑬）: NEW＝新版／CLASSIC＝旧版／OFF＝出さない。古い後端は返さない → CLASSIC */
+export type PerkDisplayMode = 'NEW' | 'CLASSIC' | 'OFF';
+
 export interface PerkAdminState {
   perks: CounterPerk[];
   categories: PerkCategory[];
@@ -39,6 +42,7 @@ export interface PerkAdminState {
   /** 盆を出しておく秒数（V226）と下拉に並べる秒数。古い後端は返さない → 10 秒・既定の並び */
   pickTimeoutSec?: number;
   pickTimeoutChoices?: number[];
+  displayMode?: PerkDisplayMode;
 }
 
 export interface PerkInput {
@@ -73,6 +77,8 @@ export const perkAdminApi = {
   setVideo: async (video: PerkOpenVideo) => (await client.put<{ video: PerkOpenVideo }>('/counter-perks/video', { video })).data,
   setSpecialMin: async (yen: number) => (await client.put<{ yen: number }>('/counter-perks/special-min', { yen })).data,
   setPickTimeout: async (sec: number) => (await client.put<{ sec: number }>('/counter-perks/pick-timeout', { sec })).data,
+  setDisplayMode: async (mode: PerkDisplayMode) =>
+    (await client.put<{ mode: PerkDisplayMode }>('/counter-perks/display-mode', { mode })).data,
   /** 写真（認証つきで取って object URL にする —— img の src に JWT を付けられない） */
   photo: async (id: number) => (await client.get<Blob>(`/counter-perks/${id}/photo`, { responseType: 'blob' })).data,
   photoAssist: async (photoBase64: string, photoContentType: string) =>
@@ -104,6 +110,8 @@ export interface PerkTray {
   specialMinYen?: number;
   /** 盆を出しておく秒数（V226）。古い後端は返さない → 前端は 10 秒 */
   pickTimeoutSec?: number;
+  /** 特典の表示（V238）。古い後端は返さない → 旧版 */
+  displayMode?: PerkDisplayMode;
 }
 
 export async function fetchPerkTray(): Promise<PerkTray> {

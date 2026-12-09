@@ -49,6 +49,8 @@ export interface CounterContactWaiver { phone?: { at?: string }; address?: { at?
 export interface CounterDisplay {
   /** 拆単 B2: 「N 人目 ／ M 人」（PC が積む・utils/slipSplitTurn.ts） */
   splitTurn?: SplitTurn;
+  /** 拆単の来店の合計（円・PC が積む・特典の新版が最後の 1 人で下限を測る・大王 2026-12-09 ⑩）。金額だけ・誰の分かは来ない */
+  splitVisitTotalYen?: number;
   /** 計量中の品目数（G3・裁定 185 ②）。サーバーが置く・明細を送ると消える。🔴 件数だけ（金額・品名は来ない） */
   weighingItems?: number;
   /** 司機直接署名: 証件を読み直さず署名へ直行し、署名面に司機名＋会社名を大きく出す。サーバーだけが書く印（PC の要求では付かない） */
@@ -515,6 +517,8 @@ export function parseCounterDisplay(displayJson?: string | null, receptionMode: 
     return {
       ...(obj.mode === 'SALE' || obj.mode === 'PURCHASE' ? { mode: obj.mode } : {}),
       ...(parseSplitTurn(obj.splitTurn) ? { splitTurn: parseSplitTurn(obj.splitTurn) } : {}),
+      ...(typeof obj.splitVisitTotalYen === 'number' && Number.isFinite(obj.splitVisitTotalYen) && obj.splitVisitTotalYen >= 0
+        ? { splitVisitTotalYen: obj.splitVisitTotalYen } : {}),
       ...(obj.mode === 'SALE' ? { subtotal: pick('subtotal'), tax: pick('tax'),
         taxRate: typeof obj.taxRate === 'number' && Number.isFinite(obj.taxRate) ? obj.taxRate : undefined } : {}),
       // 確認済みの印（再読込・再接続で常駐へ戻る根拠）。販売・買取どちらも読む

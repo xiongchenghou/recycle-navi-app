@@ -62,7 +62,7 @@ class CounterPerkAdminOnlyAuthTest {
         when(operators.selectById(ADMIN_ID)).thenReturn(operator(ADMIN_ID, "admin1", "ADMIN"));
         when(operators.selectById(OPERATOR_ID)).thenReturn(operator(OPERATOR_ID, "op1", "OPERATOR"));
         CurrentActorService actors = new CurrentActorService(operators, mock(OperatorCapabilityMapper.class));
-        when(perks.adminState()).thenReturn(new CounterPerkService.AdminState(List.of(), List.of(), null, 6, 100_000, 10, List.of(10, 15)));
+        when(perks.adminState()).thenReturn(new CounterPerkService.AdminState(List.of(), List.of(), null, 6, 100_000, 10, List.of(10, 15), "CLASSIC"));
         mvc = MockMvcBuilders.standaloneSetup(new CounterPerkController(perks, photoAi, actors))
                 .addInterceptors(new JwtAuthFilter(auth, epoch, true, "", false, "", ""), new RoleAuthInterceptor())
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
@@ -82,7 +82,7 @@ class CounterPerkAdminOnlyAuthTest {
         return "Bearer " + JWT.generateToken(id, id == ADMIN_ID ? "admin1" : "op1", role, 1L);
     }
 
-    /** ADMIN だけの 12 本（作成・更新・削除・並べ替え・分類 3 つ・動画・特典の下限金額・盆で待つ秒数・写真補助） */
+    /** ADMIN だけの 13 本（作成・更新・削除・並べ替え・分類 3 つ・動画・特典の下限金額・盆で待つ秒数・表示 新版／旧版／関・写真補助） */
     private static List<RequestBuilder> adminOnly(String auth) {
         String json = "application/json";
         return List.of(
@@ -96,6 +96,7 @@ class CounterPerkAdminOnlyAuthTest {
                 put("/counter-perks/video").header("Authorization", auth).contentType(json).content("{\"video\":\"a\"}"),
                 put("/counter-perks/special-min").header("Authorization", auth).contentType(json).content("{\"yen\":100000}"),
                 put("/counter-perks/pick-timeout").header("Authorization", auth).contentType(json).content("{\"sec\":20}"),
+                put("/counter-perks/display-mode").header("Authorization", auth).contentType(json).content("{\"mode\":\"NEW\"}"),
                 post("/counter-perks/photo-assist").header("Authorization", auth).contentType(json)
                         .content("{\"photoBase64\":\"AA==\",\"photoContentType\":\"image/png\"}"));
     }
@@ -121,7 +122,7 @@ class CounterPerkAdminOnlyAuthTest {
     }
 
     @Test
-    @DisplayName("陽性対照: ADMIN は 12 本とも通る（403 にならない）")
+    @DisplayName("陽性対照: ADMIN は 13 本とも通る（403 にならない）")
     void adminCanEdit() throws Exception {
         String auth = bearer(ADMIN_ID, "ADMIN");
         for (RequestBuilder req : adminOnly(auth)) {
