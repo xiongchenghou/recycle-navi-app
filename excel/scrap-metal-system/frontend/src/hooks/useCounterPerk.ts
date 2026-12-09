@@ -7,6 +7,19 @@ import {
   PERK_FLOW_TIMING, PERK_KANBAN_TIMING, perkFlowOpenDone, perkIsKanban, perkKanbanCueJaUrl,
 } from '../utils/counterPerkFlow';
 import type { CounterPerkView } from '../components/counter/CounterPerkTray';
+import {
+  PERK_NEW_START, PERK_NEW_TO_REVIEW_MS, perkDisplayMode, perkNewBackToPick, perkNewChoose, perkNewEligible, perkNewSheet, perkNewShowReview,
+  type PerkNewChoice, type PerkNewState,
+} from '../utils/counterPerkNew';
+
+/** 新版の特典（大王 2026-12-09）の、頁が足す物（口コミ・無音・秒）を除いた核 */
+export interface CounterPerkNewCore {
+  state: PerkNewState;
+  tray: PerkTray;
+  onChoose: (choice: PerkNewChoice) => void;
+  onBackToPick: () => void;
+  onSheet: (open: boolean) => void;
+}
 
 /**
  * 受付 iPad の 5 万以上の特典（大王 2026-10-25）。流れの判断は `utils/counterPerkFlow.ts` の純関数、ここは時計と通信だけ。
@@ -35,6 +48,8 @@ export function useCounterPerk(
   view: CounterPerkView | null; holdsBand: boolean; cue: CounterPerkOpenCue | CounterPerkConfirmCue | null; cueJaUrl: string | null; specialMinYen: number;
   /** いま効いている段（盆が空なら self へ退く。盆を取り終える前は special のまま）。tray 無しの間は allDrink＝true で話す */
   tier: CounterPerkTier; allDrink: boolean;
+  /** 後台が新版（V238）で、この客に出すとき。旧版の view とは同時に出ない */
+  newView: CounterPerkNewCore | null;
 } {
   const eligible = counterPerkTier(displayJson, corporateQuick) !== 'none';
   const [trayFor, setTrayFor] = useState<{ sessionId: string; tray: PerkTray | null } | null>(null);
@@ -53,8 +68,15 @@ export function useCounterPerk(
   const tray = trayLoaded ? trayFor.tray : null;
   /* 盆を取り終えるまでは下限が分からない → 'special' として帯を持って待つ（perkHoldsBand） */
   const specialMinYen = trayLoaded ? perkSpecialMinYen(tray) : PERK_SPECIAL_MIN_YEN;
-  const tier = !eligible ? 'none' : trayLoaded ? counterPerkTier(displayJson, corporateQuick, specialMinYen) : 'special';
+  /* 後台の表示（V238）: 新版・関は旧版の流れを動かさない。新版は出す客（月結・拆単の途中を除く）にだけ全面を出す */
+  const mode = trayLoaded ? perkDisplayMode(tray) : 'CLASSIC';
+  const rawTier = !eligible ? 'none' : trayLoaded ? counterPerkTier(displayJson, corporateQuick, specialMinYen) : 'special';
+  const newEligible = mode === 'NEW' && tray != null && tray.items.length > 0
+    && perkNewEligible({ displayJson, corporateQuick, specialMinYen });
+  /* 新版・関では旧版の盆を開かない: 段は special → self（拆単の頁が旧版の盆を開かない・ふだんの飲み物の帯の判断は今まで通り） */
+  const tier: CounterPerkTier = mode !== 'CLASSIC' && rawTier === 'special' ? 'self' : rawTier;
   const active = awaitingPc && sessionId != null && perkEffectiveTier(tier, tray) === 'special';
+  const newActive = awaitingPc && sessionId != null && newEligible;
 
   /* 看板娘（V225）: 開場は 1 本目の動画の終わりで盆へ・時計は保険 */
   const kanban = perkIsKanban(tray);
@@ -118,16 +140,37 @@ export function useCounterPerk(
     setFlow((prev) => (prev && prev.sessionId === sessionId ? { sessionId, flow: perkFlowBack(prev.flow, Date.now()) } : prev));
   }, [sessionId]);
 
+  /* 新版: 受付ごとに覚える（PC が送り直して確認し直しても選びは残る）。画面が閉じたら確定 */
+  const [newFor, setNewFor] = useState<{ sessionId: string; state: PerkNewState } | null>(null);
+  const newState = newFor && newFor.sessionId === sessionId ? newFor.state : PERK_NEW_START;
+  const updateNew = useCallback((f: (s: PerkNewState) => PerkNewState) => {
+    if (!sessionId) return;
+    setNewFor((prev) => ({ sessionId, state: f(prev && prev.sessionId === sessionId ? prev.state : PERK_NEW_START) }));
+  }, [sessionId]);
+  const onNewChoose = useCallback((choice: PerkNewChoice) => {
+    if (!sessionId) return;
+    updateNew((s) => perkNewChoose(s, choice, Date.now()));
+    const sid = sessionId;
+    window.setTimeout(() => setNewFor((prev) => (prev && prev.sessionId === sid
+      ? { sessionId: sid, state: perkNewShowReview(prev.state, choice) } : prev)), PERK_NEW_TO_REVIEW_MS);
+    sendPerkChoice(sessionId, choice).catch(() => undefined);
+  }, [sessionId, updateNew]);
+  const onNewBack = useCallback(() => updateNew(perkNewBackToPick), [updateNew]);
+  const onNewSheet = useCallback((open: boolean) => updateNew((s) => perkNewSheet(s, open)), [updateNew]);
+
   const pay = counterDrinkPay(displayJson);
   const shown = active && tray && current;
   const cue = shown ? perkFlowCue(current, tray, pay) : null;
   return {
     view: shown ? { flow: current, tray, pay, kanban, onChoose, onReopen, onBack, onOpenDone } : null,
-    holdsBand: perkHoldsBand(awaitingPc, tier, trayLoaded, tray),
+    /* 盆を取り終える前は待って持つ・旧版は今まで通り・新版は出す客だけ持つ・関は持たない（ふだんの飲み物の帯へ） */
+    holdsBand: newActive || (!trayLoaded ? perkHoldsBand(awaitingPc, rawTier, false, null)
+      : mode === 'CLASSIC' && perkHoldsBand(awaitingPc, tier, true, tray)),
     cue,
     cueJaUrl: perkKanbanCueJaUrl(kanban, cue),
     specialMinYen,
     tier: trayLoaded ? perkEffectiveTier(tier, tray) : tier,
     allDrink: tray?.allDrink ?? true,
+    newView: newActive && tray ? { state: newState, tray, onChoose: onNewChoose, onBackToPick: onNewBack, onSheet: onNewSheet } : null,
   };
 }

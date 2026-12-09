@@ -475,3 +475,13 @@
 @media (prefers-reduced-motion: reduce) {
   .cpk-pc-item::after { animation: none; }
 }
+
+/* 特典ドリンク 新版（大王 2026-12-09・草稿 v2）: 2 本が交互に跳ねる。選んだら止める（札の位置は動かさない＝transform だけ） */
+.cpk-new-hop { display: inline-flex; align-items: flex-end; animation: cpk-new-hop 2.4s ease-in-out infinite; }
+@keyframes cpk-new-hop {
+  0%, 40%, 100% { transform: translateY(0); }
+  15% { transform: translateY(-16px); }
+  25% { transform: translateY(0); }
+  31% { transform: translateY(-5px); }
+}
+@media (prefers-reduced-motion: reduce) { .cpk-new-hop { animation: none; } }
