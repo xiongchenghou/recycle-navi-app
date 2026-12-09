@@ -9,11 +9,13 @@ import type { CounterPerkChoiceCue } from '../api/counter';
  *   <li>札は出納帳へ記入するか × で閉じるまで（後端が出さなくなる）。選び直したら同じ受付の札が中身ごと替わり、品ならもう一度言う</li>
  * </ul>
  */
-export type PerkCueKind = 'item' | 'omakase' | 'declined' | 'timeout' | 'choosing';
+export type PerkCueKind = 'item' | 'omakase' | 'declined' | 'timeout' | 'choosing' | 'unchosen';
 
 export function perkCueKind(cue: Pick<CounterPerkChoiceCue, 'choice' | 'perkId' | 'nameJa' | 'statusOnly'>): PerkCueKind {
   if (cue.choice === 'OMAKASE') return 'omakase';
   if (cue.choice === 'DECLINED') return 'declined';
+  // 新版の全面に 2 分だれも触らず閉じた（大王 2026-12-10 卡答 N2）。「結構です」と同じ扱い・PC は「未選択」
+  if (cue.choice === 'UNCHOSEN') return 'unchosen';
   // 品は名前まで取れたときだけ（閉じられた品の id だけ残った等は「まだ」と同じ扱い —— 名前の無い品を言わない）
   if (cue.perkId != null && cue.nameJa?.trim()) return 'item';
   // 新版は時間切れが無い: 平板が全面を出した時に送る NONE は「まだ選んでいます」（大王 2026-12-09 ⑦）

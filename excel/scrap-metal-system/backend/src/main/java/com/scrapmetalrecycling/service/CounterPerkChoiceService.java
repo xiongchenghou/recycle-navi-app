@@ -40,6 +40,14 @@ public class CounterPerkChoiceService {
     public static final String OMAKASE = "OMAKASE";
     public static final String DECLINED = "DECLINED";
     public static final String NONE = "NONE";
+    /** 新版の全面に 2 分だれも触らず閉じた（大王 2026-12-10 卡答 N2・「結構です」と同じ扱い・PC は「未選択」） */
+    public static final String UNCHOSEN = "UNCHOSEN";
+    /** 札を初めて出した時の設定（新版か）。営業中に切り替えても出ている札の見た目を変えない（N3②） */
+    static final String NEW_MODE = "newMode";
+    /** 札を初めて出した時刻（選び直しても変えない）。新版の札はここから 30 分で下りる（N3①） */
+    static final String SINCE = "since";
+    /** 新版の札が出ている上限（大王 2026-12-10 OCR改善経由: 店員がどれを持って行くか見届けられる長さ） */
+    static final long NEW_CUE_MINUTES = 30;
     /** 札を出す窓（署名・会社名の札と同じ 12 時間） */
     static final long CUE_WINDOW_HOURS = 12;
 
@@ -71,7 +79,7 @@ public class CounterPerkChoiceService {
         String v = value == null ? "" : value.trim();
         if (v.isEmpty()) {
             next.put("choice", NONE);
-        } else if (OMAKASE.equals(v) || DECLINED.equals(v)) {
+        } else if (OMAKASE.equals(v) || DECLINED.equals(v) || UNCHOSEN.equals(v)) {
             next.put("choice", v);
         } else if (v.chars().allMatch(Character::isDigit) && v.length() <= 18) {
             CounterPerkService.ChosenPerk p = perks.chosen(Long.parseLong(v));
@@ -85,7 +93,12 @@ public class CounterPerkChoiceService {
                 && prev.path("perkId").asLong(-1) == next.path("perkId").asLong(-1)) return;
         // 選んだ後に時間切れが来ても（平板の時計のずれ・再送）選んだ物を消さない
         if (NONE.equals(next.path("choice").asText()) && prev.isObject() && !NONE.equals(prev.path("choice").asText(NONE))) return;
-        next.put("at", LocalDateTime.now(JST).toString());
+        // 2 分の無操作（UNCHOSEN）は選ぶ前だけ。選んだ後に届いても選んだ物を消さない
+        if (UNCHOSEN.equals(next.path("choice").asText()) && prev.isObject() && !NONE.equals(prev.path("choice").asText(NONE))) return;
+        String nowText = LocalDateTime.now(JST).toString();
+        next.put("at", nowText);
+        next.put(SINCE, prev.isObject() && prev.hasNonNull(SINCE) ? prev.path(SINCE).asText() : nowText);
+        next.put(NEW_MODE, prev.isObject() && prev.has(NEW_MODE) ? prev.path(NEW_MODE).asBoolean() : "NEW".equals(perks.displayMode()));
         display.set(KEY, next);
         jdbc.update("UPDATE counter_sessions SET display_json = ?, updated_at = ? WHERE id = ?",
                 display.toString(), LocalDateTime.now(JST), sessionId);
@@ -113,17 +126,27 @@ public class CounterPerkChoiceService {
     public List<PerkChoiceCue> cuesOn(UUID deviceId) {
         if (deviceId == null) return List.of();
         var rows = jdbc.queryForList(
-                "SELECT s.id, s.pc_tab_key, s.plate_no, s.display_json FROM counter_sessions s "
+                "SELECT s.id, s.pc_tab_key, s.plate_no, s.display_json, "
+                        + "EXISTS (SELECT 1 FROM counter_sessions n WHERE n.device_id = s.device_id AND n.id <> s.id "
+                        + "        AND n.created_at > s.created_at AND n.status IN ('PENDING','IN_PROGRESS','COMPLETED')) AS superseded "
+                        + "FROM counter_sessions s "
                         + "WHERE s.device_id = ? AND s.status IN ('IN_PROGRESS', 'COMPLETED') AND s.updated_at > ? "
                         + "AND s.display_json LIKE ? AND NOT " + LEDGERED,
                 deviceId, LocalDateTime.now(JST).minusHours(CUE_WINDOW_HOURS), "%\"" + KEY + "\"%");
         List<PerkChoiceCue> out = new ArrayList<>();
         /* 特典の新版（大王 2026-12-09 ⑦）: PC は「選択：○○／今日は結構です／まだ選んでいます」を出すだけ（× も渡したも無い）。
            NONE は新版では「まだ選んでいます」（平板が全面を出した時に送る・時間切れは無い） */
-        boolean statusOnly = rows.isEmpty() ? false : "NEW".equals(perks.displayMode());
+        boolean nowNew = rows.isEmpty() ? false : "NEW".equals(perks.displayMode());
         for (var row : rows) {
             JsonNode c = object(row.get("display_json")).path(KEY);
             if (!c.isObject() || c.path("acked").asBoolean()) continue;
+            /* N3②: 見た目は札を初めて出した時の設定で決める（この版より前に書かれた札だけ今の設定） */
+            boolean statusOnly = c.has(NEW_MODE) ? c.path(NEW_MODE).asBoolean() : nowNew;
+            /* N3①（12-10 改め）: 新版の札（× が無い）は iPad が閉じても下ろさない（店員がどれを持って行くか見る札）。
+               同じ iPad へ次の受付が来た・出納帳へ記入した（上の SQL）・札が出て 30 分、のいちばん早い時に下りる。振込・後払いでも 12 時間居座らない */
+            if (statusOnly && Boolean.TRUE.equals(row.get("superseded"))) continue;
+            LocalDateTime since = time(c.path(SINCE).asText(c.path("at").asText(null)));
+            if (statusOnly && since != null && since.isBefore(LocalDateTime.now(JST).minusMinutes(NEW_CUE_MINUTES))) continue;
             Long perkId = c.hasNonNull("perkId") ? c.path("perkId").asLong() : null;
             out.add(new PerkChoiceCue((UUID) row.get("id"), (String) row.get("pc_tab_key"), (String) row.get("plate_no"),
                     c.path("choice").asText(NONE), perkId, c.path("nameJa").asText(null), c.path("nameEn").asText(null),

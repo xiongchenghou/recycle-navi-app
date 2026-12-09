@@ -12,6 +12,9 @@ describe('counterPerkCue — PC 右上の特典の札', () => {
     expect(perkCueKind({ choice: 'NONE', perkId: null, nameJa: null })).toBe('timeout');
     // 新版（大王 2026-12-09 ⑦）: 時間切れは無く、NONE は「まだ選んでいます」・選んだ物は今まで通り
     expect(perkCueKind({ choice: 'NONE', perkId: null, nameJa: null, statusOnly: true })).toBe('choosing');
+    // 2 分の無操作で閉じた（N2）は「未選択」—— 新版でも旧版でも「時間切れ」「まだ選んでいます」と言わない
+    expect(perkCueKind({ choice: 'UNCHOSEN', perkId: null, nameJa: null, statusOnly: true })).toBe('unchosen');
+    expect(perkCueKind({ choice: 'UNCHOSEN', perkId: null, nameJa: null, statusOnly: false })).toBe('unchosen');
     expect(perkCueKind({ choice: 'DECLINED', perkId: null, nameJa: null, statusOnly: true })).toBe('declined');
     expect(perkCueKind({ ...item, statusOnly: true })).toBe('item');
     expect(perkCueKind({ choice: 'PERK', perkId: 9, nameJa: ' ' })).toBe('timeout');

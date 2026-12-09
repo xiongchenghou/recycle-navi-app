@@ -119,7 +119,7 @@ export async function fetchPerkTray(): Promise<PerkTray> {
 }
 
 /** 客の選びを自分の受付へ写す。choice＝品の id／OMAKASE／DECLINED／null（時間切れ） */
-export async function sendPerkChoice(sessionId: string, choice: number | 'OMAKASE' | 'DECLINED' | null): Promise<void> {
+export async function sendPerkChoice(sessionId: string, choice: number | 'OMAKASE' | 'DECLINED' | 'UNCHOSEN' | null): Promise<void> {
   await counterAgentClient.post('/counter-agent/perk-choice',
     { sessionId, choice: choice == null ? null : String(choice) }, { timeout: 10_000 });
 }

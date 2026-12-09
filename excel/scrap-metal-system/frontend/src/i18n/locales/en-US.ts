@@ -12226,6 +12226,7 @@ export const enUS: Messages = {
   'counterPerkPc.timeout': 'Customer has not chosen yet',
   'counterPerkPc.timeoutSub': 'Please ask them',
   'counterPerkPc.choosing': 'Still choosing',
+  'counterPerkPc.unchosen': 'Not chosen',
   'counterPerkPc.failed': 'Could not close. Please press again',
   'counterCompanyPc.failed': 'Could not send. Please try again',
   'counterCompanyPc.corrected': 'Corrected by customer',

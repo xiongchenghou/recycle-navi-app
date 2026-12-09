@@ -2342,6 +2342,21 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
     return () => window.clearInterval(timer);
   }, [autoCloseAt, awaitingPc, finish]);
   const autoCloseSeconds = awaitingPc && autoCloseAt != null ? autoCloseSecondsLeft(autoCloseAt, autoCloseNow) : null;
+  /* 特典の新版（大王 2026-12-10 卡答 N2）: 出た時か最後に触れた時から 2 分だれも触らなければ閉じて待機へ。
+     秒読み・催促は出さない。選ぶ前なら「未選択」を送る（結構ですと同じ扱い・PC は「未選択」） */
+  const perkIdleDeadline = !splitDrink && awaitingPc ? perkNewCore?.idleDeadline ?? null : null;
+  const perkIdleChoice = perkNewCore?.idleChoice ?? null;
+  const perkIdleSession = session?.id ?? null;
+  useEffect(() => {
+    if (perkIdleDeadline == null || perkIdleSession == null) return;
+    const id = window.setTimeout(() => {
+      if (!awaitingPcRef.current || currentSessionIdRef.current !== perkIdleSession) return;
+      if (perkIdleChoice) void sendPerkChoice(perkIdleSession, perkIdleChoice).catch(() => undefined);
+      trackCounterUx('TAP', 'perk-new-idle-close');
+      finish();
+    }, Math.max(0, perkIdleDeadline - Date.now()));
+    return () => window.clearTimeout(id);
+  }, [perkIdleDeadline, perkIdleChoice, perkIdleSession, finish]);
   /* 機械の有無は署名の前から聞いておく（入った瞬間に決めて、後から届いた答えで機械を出さない・111） */
   const splitSlot = useCounterWaitSlot(splitDrinkSessionId, splitSlotPrefetchActive({ pageStateCurrent, step, turn: splitTurn, resign: splitResign != null, holding: splitDrink != null }));
   const splitRecheck = splitRecheckFor != null && splitRecheckFor === splitSeenKey;

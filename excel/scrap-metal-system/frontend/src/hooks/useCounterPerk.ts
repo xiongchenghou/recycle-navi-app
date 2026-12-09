@@ -8,7 +8,7 @@ import {
 } from '../utils/counterPerkFlow';
 import type { CounterPerkView } from '../components/counter/CounterPerkTray';
 import {
-  PERK_NEW_START, PERK_NEW_TO_REVIEW_MS, perkDisplayMode, perkNewBackToPick, perkNewChoose, perkNewEligible, perkNewSheet, perkNewShowReview,
+  PERK_NEW_START, PERK_NEW_TO_REVIEW_MS, perkDisplayMode, perkNewIdleChoice, perkNewIdleDeadline, perkNewTouch, perkNewBackToPick, perkNewChoose, perkNewEligible, perkNewSheet, perkNewShowReview,
   type PerkNewChoice, type PerkNewState,
 } from '../utils/counterPerkNew';
 
@@ -19,6 +19,12 @@ export interface CounterPerkNewCore {
   onChoose: (choice: PerkNewChoice) => void;
   onBackToPick: () => void;
   onSheet: (open: boolean) => void;
+  /** 客が画面のどこかに触れた（2 分の無操作を数え直す・N2） */
+  onTouch: () => void;
+  /** 無操作で閉じる時刻（出た時か最後に触れた時から 2 分）。頁がこの時刻に閉じる */
+  idleDeadline: number | null;
+  /** 無操作で閉じるとき後端へ送る物（選ぶ前だけ UNCHOSEN） */
+  idleChoice: 'UNCHOSEN' | null;
 }
 
 /**
@@ -158,11 +164,15 @@ export function useCounterPerk(
   const onNewBack = useCallback(() => updateNew(perkNewBackToPick), [updateNew]);
   /* 全面を出したら PC へ「まだ選んでいます」（NONE）を 1 回送る（⑦）。後端は選んだ後の NONE を無視する */
   const newShownFor = useRef<string | null>(null);
+  const [shownAt, setShownAt] = useState<{ sessionId: string; at: number } | null>(null);
   useEffect(() => {
     if (!newActive || !sessionId || newShownFor.current === sessionId) return;
     newShownFor.current = sessionId;
+    setShownAt({ sessionId, at: Date.now() });
     sendPerkChoice(sessionId, null).catch(() => undefined);
   }, [newActive, sessionId]);
+  const onNewTouch = useCallback(() => updateNew((s) => perkNewTouch(s, Date.now())), [updateNew]);
+  const newShownAt = shownAt && shownAt.sessionId === sessionId ? shownAt.at : null;
   const onNewSheet = useCallback((open: boolean) => updateNew((s) => perkNewSheet(s, open)), [updateNew]);
 
   const pay = counterDrinkPay(displayJson);
@@ -178,6 +188,7 @@ export function useCounterPerk(
     specialMinYen,
     tier: trayLoaded ? perkEffectiveTier(tier, tray) : tier,
     allDrink: tray?.allDrink ?? true,
-    newView: newActive && tray ? { state: newState, tray, onChoose: onNewChoose, onBackToPick: onNewBack, onSheet: onNewSheet } : null,
+    newView: newActive && tray ? { state: newState, tray, onChoose: onNewChoose, onBackToPick: onNewBack, onSheet: onNewSheet,
+      onTouch: onNewTouch, idleDeadline: perkNewIdleDeadline(newShownAt, newState), idleChoice: perkNewIdleChoice(newState) } : null,
   };
 }
