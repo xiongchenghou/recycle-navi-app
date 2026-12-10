@@ -108,6 +108,24 @@ public class NotificationService {
     }
 
     /**
+     * 🔴 テスト伝票（「テスト開始」の回に打った伝票）は、メール・LINE・Slack のどれからも外へ出さない。
+     * 自動・操作員の明示・訂正カード・管理画面の再送・売掛金リマインダの全部がこの 1 つの判定を使う。
+     */
+    public static boolean isBlockedTestSlip(Boolean isTest) {
+        return Boolean.TRUE.equals(isTest);
+    }
+
+    /** 台帳のキーが伝票の物なら伝票 id（{@code SLIP_CREATED:id[:Pn]}・{@code SLIP_CORRECTION:種別:id:版…}）。違えば null。 */
+    private static Long slipIdOfEventKey(String eventKey) {
+        if (eventKey == null) return null;
+        java.util.regex.Matcher m = SLIP_EVENT_KEY.matcher(eventKey);
+        return m.find() ? Long.valueOf(m.group(1)) : null;
+    }
+
+    private static final java.util.regex.Pattern SLIP_EVENT_KEY =
+            java.util.regex.Pattern.compile("^(?:SLIP_CREATED|SLIP_CORRECTION:[A-Z_]+):(\\d+)(?::|$)");
+
+    /**
      * 伝票保存時の通知送信
      */
     public void notifySlipCreated(SlipDTO slip) {
@@ -132,6 +150,7 @@ public class NotificationService {
     }
 
     private void sendSlipCreated(SlipDTO slip, NotificationSettings settings) {
+        if (isBlockedTestSlip(slip.getIsTest())) return;
         // 🔴 伝票ごとの自動通知は Slack のカードだけ（大王 2026-10-18 問答卡「邮件只收日报・周报・月报」）。
         // メール・LINE は自動では送らない。開単画面で人が明示的に選んだ便（notifySlipCreatedChannel）は別。
         if (Boolean.TRUE.equals(settings.getSlackEnabled())) {
@@ -281,7 +300,7 @@ public class NotificationService {
      */
     public void notifySlipCorrectionAfterCommit(com.scrapmetalrecycling.util.SlipCorrectionSlackCard.Kind kind,
                                                 SlipDTO slip, String operator, String reason) {
-        if (slip == null || slip.getId() == null || Boolean.TRUE.equals(slip.getIsTest())) return;
+        if (slip == null || slip.getId() == null || isBlockedTestSlip(slip.getIsTest())) return;
         String who = firstNonBlank(operator, requestOperator());
         LocalDateTime at = nowJst();
         Runnable send = () -> {
@@ -1342,6 +1361,7 @@ public class NotificationService {
 
     /** 保存後アクションの伝票通知。自動通知と同じキーを使い、同じ伝票を二重送信しない。 */
     public boolean notifySlipCreatedChannel(SlipDTO slip, String channel) {
+        if (isBlockedTestSlip(slip.getIsTest())) return false;
         String eventKey = "SLIP_CREATED:" + (slip.getId() == null ? "NO-" + slip.getSlipNo() : slip.getId());
         String normalized = channel == null ? "" : channel.trim().toUpperCase(Locale.ROOT);
         String message = buildSlipMessage(slip);
@@ -1373,6 +1393,11 @@ public class NotificationService {
 
     /** ADMIN の明示操作だけが FAILED を再送できる。SENT の再送は ledger 側で拒否する。 */
     public com.scrapmetalrecycling.dto.NotificationDeliveryDTO retryDelivery(long id) {
+        Long slipId = slipIdOfEventKey(deliveryLedger.find(id).getEventKey());
+        com.scrapmetalrecycling.entity.Slip slip = slipId == null ? null : slipMapper.selectById(slipId);
+        if (slip != null && isBlockedTestSlip(slip.getIsTest())) {
+            throw new IllegalStateException("テスト伝票のため送信しません");
+        }
         NotificationDelivery delivery = deliveryLedger.claimRetry(id);
         boolean sent = sendDelivery(delivery);
         deliveryLedger.complete(delivery.getId(), sent,

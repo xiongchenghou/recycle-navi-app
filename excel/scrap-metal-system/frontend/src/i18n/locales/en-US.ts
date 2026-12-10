@@ -1532,6 +1532,7 @@ export const enUS: Messages = {
   'slip.honninKakunin.label': 'ID check record',
   'slip.honninKakunin.failed': 'Could not create the ID check record',
   'slip.toast.sendDone': '{label} sent',
+  'slip.toast.testNotSent': 'Test slip: not sent (email, LINE, Slack)',
   'slip.toast.channelDisabled': '{label}: disabled on the server — please check the settings',
   'slip.toast.sendFailed': '{label} failed to send: {reason}',
   'slip.toast.unknownError': 'Unknown error',

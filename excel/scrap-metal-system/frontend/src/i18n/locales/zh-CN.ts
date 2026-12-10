@@ -1532,6 +1532,7 @@ export const zhCN: Messages = {
   'slip.honninKakunin.label': '本人确认书',
   'slip.honninKakunin.failed': '无法生成本人确认书',
   'slip.toast.sendDone': '{label} 发送成功',
+  'slip.toast.testNotSent': '测试单不发送（邮件・LINE・Slack）',
   'slip.toast.channelDisabled': '{label}：服务器端已关掉这个通道（请去设置里确认）',
   'slip.toast.sendFailed': '{label} 发送失败：{reason}',
   'slip.toast.unknownError': '未知错误',

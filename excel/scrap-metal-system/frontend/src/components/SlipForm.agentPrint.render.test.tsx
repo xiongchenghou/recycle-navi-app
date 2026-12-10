@@ -640,6 +640,27 @@ describe('actual SlipForm agent print wiring', () => {
     expect(current()).toMatchObject({ savedSlipId: 77, customerName: before.customerName,
       plateNo: before.plateNo, items: before.items, totalAmount: before.totalAmount });
   });
+  it('テスト伝票は「送信しません」と言い、送信済みとは言わない・紙は出す', async () => {
+    savedOrder(); agent.receipt.mockResolvedValue(null);
+    useSlipActionStore.getState().setAll({ doPrint: true, doEmail: true, doLine: true,
+      doSlack: true, doLedger: false, doSaleRecord: false });
+    executeActions.mockResolvedValue({ data: { slipNo: 77, email: 'test', line: 'test', slack: 'test' } });
+    worksheet(); await act(async () => {});
+    fireEvent.click(document.querySelector('[data-tour="btn-execute"]')!); await act(async () => {});
+    expect(printPdf).toHaveBeenCalledTimes(1);
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith('テスト伝票のため送信しません（メール・LINE・Slack）');
+    for (const [message] of vi.mocked(toast.success).mock.calls) expect(String(message)).not.toMatch(/メール|LINE|Slack/);
+    expect(current().actionsDone ?? {}).not.toMatchObject({ email: 1 });
+  });
+  it.each(['Mail', 'LINE', 'Slack'])('印刷済みのテスト伝票で %s を押しても、成功にも失敗にも見せない', async label => {
+    savedOrder(); store().updateTabFields(tabId, { slipStatus: 'PRINTED', isDirty: false });
+    executeActions.mockResolvedValue({ data: { slipNo: 77, email: 'test', line: 'test', slack: 'test' } });
+    worksheet(); await act(async () => {});
+    fireEvent.click(screen.getAllByRole('button', { name: label })[0]); await act(async () => {});
+    expect(executeActions).toHaveBeenCalledTimes(1);
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith('テスト伝票のため送信しません（メール・LINE・Slack）');
+    expect(toast.success).not.toHaveBeenCalled(); expect(toast.error).not.toHaveBeenCalled();
+  });
   it('a valid slip with a channel error in its successful response can still print', async () => {
     savedOrder(); agent.receipt.mockResolvedValue(null);
     useSlipActionStore.getState().setAll({ doPrint: true, doEmail: true, doLine: false,

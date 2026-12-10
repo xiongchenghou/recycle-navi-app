@@ -133,6 +133,7 @@ import { actualPayment, payBreakdown, stampDutyDeductible, handOverBox } from '.
 import PayBreakdownLine from './PayBreakdownLine';
 import CashHandOverZone from './CashHandOverZone';
 import {
+  TEST_SLIP_NOT_SENT,
   visibleLockedActions,
   isReprintStatus,
   visibleActionOptions,
@@ -6449,6 +6450,7 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
           if (r.data.email === true) { nonPrintParts.push(t('slip.channel.email')); done.email = (done.email || 0) + 1; }
           if (r.data.line === true) { nonPrintParts.push('LINE'); done.line = (done.line || 0) + 1; }
           if (r.data.slack === true) { nonPrintParts.push('Slack'); done.slack = (done.slack || 0) + 1; }
+          if ([r.data.email, r.data.line, r.data.slack].includes(TEST_SLIP_NOT_SENT)) toast.info(t('slip.toast.testNotSent'));
           return true;
         } catch (err) {
           toast.error(getApiErrorMessage(err, t('slip.toast.notifyFailed')));
@@ -9083,6 +9085,8 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
           [actionKey]: (prev[actionKey] || 0) + 1,
         });
         toast.success(t('slip.toast.sendDone', { label }));
+      } else if (status === TEST_SLIP_NOT_SENT) {
+        toast.info(t('slip.toast.testNotSent'));
       } else if (status === 'disabled') {
         toast.error(t('slip.toast.channelDisabled', { label }));
       } else {

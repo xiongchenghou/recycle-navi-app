@@ -64,4 +64,8 @@ public class ReceivableShipmentDTO {
 
     /** 最後に通知した時点の支払期日。現期日と食い違えば標記は無効（再約定済み）。 */
     private LocalDate reminderNotifiedDueDate;
+
+    /** 元伝票がテスト伝票か。リマインドから除くためだけに使う（API には出さない）。 */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Boolean testSlip;
 }
