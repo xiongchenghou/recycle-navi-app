@@ -5,10 +5,15 @@ import src from './CounterTabletPage.tsx?raw';
 describe('CounterTabletPage: 特典の新版を 2 分の無操作で閉じる', () => {
   it('母数: 頁の源を読めている', () => { expect(src.length).toBeGreaterThan(100_000); });
 
-  it('閉じた受付を片付けた受付として覚えてから finish（輪詢が同じ受付を拾い直して画面が戻らない）', () => {
+  it('閉じた受付と明細の版を覚えてから finish（輪詢が同じ受付を拾い直して画面が戻らない）・10 分の片付けの印は使わない', () => {
     const at = src.indexOf("trackCounterUx('TAP', 'perk-new-idle-close');");
     expect(at).toBeGreaterThan(0);
     const body = src.slice(at, src.indexOf('finish();', at) + 'finish();'.length);
-    expect(body).toContain('clearedSessionRef.current = perkIdleSession;');
+    expect(body).toContain('perkIdleClosedRef.current = { id: perkIdleSession, rev: perkIdleRev };');
+    expect(body).not.toContain('clearedSessionRef');
+  });
+
+  it('輪詢は版まで見て拾うか決める（PC が直して送り直した同じ受付はまた出る）', () => {
+    expect(src).toContain('perkNewIgnoreIdleClosed(perkIdleClosedRef.current, res.session.id, displayDetailsRev(res.session.displayJson))');
   });
 });

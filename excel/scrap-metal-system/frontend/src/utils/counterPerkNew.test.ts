@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PERK_NEW_IDLE_CLOSE_MS, PERK_NEW_START, perkDisplayMode, perkNewIdleChoice, perkNewIdleDeadline, perkNewTouch, perkNewAutoCloseDeadline, perkNewBackToPick, perkNewCardLook, perkNewCards, perkNewChoose,
+  PERK_NEW_IDLE_CLOSE_MS, PERK_NEW_START, perkDisplayMode, perkNewIdleChoice, perkNewIdleDeadline, perkNewIgnoreIdleClosed, perkNewTouch, perkNewAutoCloseDeadline, perkNewBackToPick, perkNewCardLook, perkNewCards, perkNewChoose,
   perkNewEligible, perkNewSheet, perkNewShowReview, perkNewVideoMuted,
 } from './counterPerkNew';
 import { splitVisitTotalYen } from './slipSplitTurn';
@@ -141,5 +141,19 @@ describe('🔴 2 分だれも触らなければ閉じる（N2・大王 2026-12-1
     expect(perkNewIdleChoice(PERK_NEW_START)).toBe('UNCHOSEN');
     expect(perkNewIdleChoice(perkNewChoose(PERK_NEW_START, 'DECLINED', 1))).toBeNull();
     expect(perkNewIdleChoice(perkNewChoose(PERK_NEW_START, 5, 1))).toBeNull();
+  });
+});
+
+describe('🔴 2 分の無操作で閉じた受付を拾い直さない・PC が直して送り直せばまた出す（Codex #60・OCR改善 12-10）', () => {
+  it('同じ受付・同じ版は拾わない（特典の画面がすぐ戻らない）', () => {
+    expect(perkNewIgnoreIdleClosed({ id: 's1', rev: 'r1' }, 's1', 'r1')).toBe(true);
+    expect(perkNewIgnoreIdleClosed({ id: 's1', rev: undefined }, 's1', undefined)).toBe(true);
+  });
+  it('🔴 同じ受付でも PC が明細を直して送り直した（版が変わった）なら iPad にまた出す', () => {
+    expect(perkNewIgnoreIdleClosed({ id: 's1', rev: 'r1' }, 's1', 'r2')).toBe(false);
+  });
+  it('別の受付・閉じた受付が無いなら拾う', () => {
+    expect(perkNewIgnoreIdleClosed({ id: 's1', rev: 'r1' }, 's2', 'r1')).toBe(false);
+    expect(perkNewIgnoreIdleClosed(null, 's1', 'r1')).toBe(false);
   });
 });

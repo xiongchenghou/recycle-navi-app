@@ -138,7 +138,7 @@ import {
   splitDrinkMachineAtEntry, splitDrinkTimeoutSendsNotYet, splitSlotPrefetchActive, type SplitDrinkHold,
 } from '../utils/counterSplitDrink';
 import { useCounterPerk } from '../hooks/useCounterPerk';
-import { perkNewAutoCloseDeadline } from '../utils/counterPerkNew';
+import { perkNewAutoCloseDeadline, perkNewIgnoreIdleClosed, type PerkNewIdleClosed } from '../utils/counterPerkNew';
 import { CounterPerkNewOverlay } from '../components/counter/CounterPerkNew';
 import { counterDoneView, type CounterDoneView } from '../utils/counterDone';
 import { CounterDoneFace } from '../components/counter/CounterDoneFace';
@@ -456,6 +456,8 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
   const [idleMs, setIdleMs] = useState(0);
   /** ③（裁定 181）10 分の無操作で画面を片付けた受付。輪詢が同じ受付を持って来ても拾わない */
   const clearedSessionRef = useRef<string | null>(null);
+  /** 特典の新版を 2 分の無操作で閉じた受付（版が同じ間は拾わない・utils/counterPerkNew.ts） */
+  const perkIdleClosedRef = useRef<PerkNewIdleClosed | null>(null);
   /* 拆単 B2（裁定 194〔仮番〕）: 判断は utils/slipSplitTurn.ts。受付をまたいで「次の方」を出し続ける印 */
   const [splitHold, setSplitHold] = useState(false);
   /* 署名のあとのスロット＋飲み物の頁（裁定 194⑧）。受付が次の人へ移っても第 1 位の分を持ち続ける */
@@ -719,7 +721,8 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
           if (res.deviceName && res.deviceName !== deviceName) setDeviceName(res.deviceName);
           // PC の受付端末頁の「いま更新」（2026-10-27）。果たすかどうかは入れ替えの効果が決める
           if (res.reloadRequestId) setForcedReloadId(res.reloadRequestId);
-          if (res.session && ignoreClearedSession(clearedSessionRef.current, res.session.id)) {
+          if (res.session && (ignoreClearedSession(clearedSessionRef.current, res.session.id)
+              || perkNewIgnoreIdleClosed(perkIdleClosedRef.current, res.session.id, displayDetailsRev(res.session.displayJson)))) {
             // ③ 10 分で片付けた受付がまだ後端で生きている —— 拾わずに少し待って聞き直す（詰めて叩かない）
             await new Promise((r) => setTimeout(r, 5_000));
             continue;
@@ -2347,6 +2350,7 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
   const perkIdleDeadline = !splitDrink && awaitingPc ? perkNewCore?.idleDeadline ?? null : null;
   const perkIdleChoice = perkNewCore?.idleChoice ?? null;
   const perkIdleSession = session?.id ?? null;
+  const perkIdleRev = displayDetailsRev(session?.displayJson);
   useEffect(() => {
     if (perkIdleDeadline == null || perkIdleSession == null) return;
     const id = window.setTimeout(() => {
@@ -2354,12 +2358,12 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
       if (perkIdleChoice) void sendPerkChoice(perkIdleSession, perkIdleChoice).catch(() => undefined);
       trackCounterUx('TAP', 'perk-new-idle-close');
       /* 後端の常駐（明細の確認）は PC が閉じる・印刷・次の受付まで生きている —— 空きの輪詢が同じ受付を拾い直して
-         特典の画面がすぐ戻らないよう、片付けた受付として覚える（拆単の 3 分・10 分の片付けと同じ） */
-      clearedSessionRef.current = perkIdleSession;
+         特典の画面がすぐ戻らないよう、閉じた受付と明細の版を覚える。PC が明細を直して送り直せば版が変わり、また出る */
+      perkIdleClosedRef.current = { id: perkIdleSession, rev: perkIdleRev };
       finish();
     }, Math.max(0, perkIdleDeadline - Date.now()));
     return () => window.clearTimeout(id);
-  }, [perkIdleDeadline, perkIdleChoice, perkIdleSession, finish]);
+  }, [perkIdleDeadline, perkIdleChoice, perkIdleSession, perkIdleRev, finish]);
   /* 機械の有無は署名の前から聞いておく（入った瞬間に決めて、後から届いた答えで機械を出さない・111） */
   const splitSlot = useCounterWaitSlot(splitDrinkSessionId, splitSlotPrefetchActive({ pageStateCurrent, step, turn: splitTurn, resign: splitResign != null, holding: splitDrink != null }));
   const splitRecheck = splitRecheckFor != null && splitRecheckFor === splitSeenKey;

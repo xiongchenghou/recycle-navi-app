@@ -140,3 +140,15 @@ export function perkNewCardLook(s: PerkNewState, key: PerkNewChoice): 'idle' | '
   if (s.choice == null) return 'idle';
   return s.choice === key ? 'selected' : 'dim';
 }
+
+/** 2 分の無操作で閉じた受付（id と、その時の明細の版） */
+export interface PerkNewIdleClosed { id: string; rev: string | undefined }
+
+/**
+ * 2 分の無操作で閉じた受付を、空きの輪詢がもう一度持って来たときに拾わないか（Codex #60・OCR改善 12-10）。
+ * 後端の常駐（明細の確認）はまだ生きているので同じ受付が返る —— 明細の版が同じなら拾わない（特典の画面がすぐ戻らない）。
+ * PC が明細を直して送り直した（版が変わった）・別の受付なら拾う（客にもう一度確認してもらう）。
+ */
+export function perkNewIgnoreIdleClosed(closed: PerkNewIdleClosed | null, incomingId: string, incomingRev: string | undefined): boolean {
+  return closed != null && closed.id === incomingId && closed.rev === incomingRev;
+}
