@@ -327,6 +327,8 @@ jobs:
           echo "$SHARD_TOTAL" > "$out/total.txt"
           # 全量の一覧（--filesOnly は import しないので 1 秒未満）。⚠️ `vitest list` は --shard を無視する
           npx vitest list --filesOnly | sort > "$out/all-files.txt"
+          (while sleep 5; do free -m | awk '/Mem/{print $7}' >> "$RUNNER_TEMP/memfree"; done) &
+          trap 'echo "MEM 最低可用 $(sort -n "$RUNNER_TEMP/memfree" | head -1) MB / $(nproc) 核"' EXIT
           npm run test -- --shard="$SHARD/$SHARD_TOTAL" --maxWorkers=4 --testTimeout=15000 \
             --reporter=default --reporter=json --outputFile.json="$out/report.json"
           node -e '
