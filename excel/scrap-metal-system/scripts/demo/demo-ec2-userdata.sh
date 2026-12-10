@@ -1,7 +1,9 @@
 #!/bin/bash
 # recycle-navi デモ機の初回構築（秘密はこの機内で生成し、外へ出さない）
 # 使い方と開停機の説明は私有リポジトリ recycle-navi-private の docs/RUNBOOK-demo-machine.md
-set -euxo pipefail
+# -x は付けない: 生成した DB パスワードが展開後の形でログとコンソール出力に残る
+set -euo pipefail
+install -m 600 /dev/null /var/log/demo-setup.log
 exec > >(tee -a /var/log/demo-setup.log) 2>&1
 timedatectl set-timezone Asia/Tokyo
 # swap 2GB（t4g.small は 2GB しかない）
@@ -15,7 +17,10 @@ systemctl enable --now postgresql
 install -d -m 700 /opt/scrap-metal
 if [ ! -f /opt/scrap-metal/.env ]; then
   DBPW=$(openssl rand -hex 24)
-  sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres PASSWORD '$DBPW'"
+  # 引数に載せず標準入力で渡す（ps にも出さない）
+  sudo -u postgres psql -v ON_ERROR_STOP=1 <<SQL
+ALTER USER postgres PASSWORD '$DBPW';
+SQL
   sudo -u postgres createdb scrapmetaldb
   umask 077
   cat > /opt/scrap-metal/.env <<ENV
@@ -39,6 +44,7 @@ LINE_ENABLED=false
 COMPANY_LOOKUP_AI_ENABLED=false
 ANTHROPIC_API_KEY=
 ENV
+  umask 022
 fi
 # ソース（公開リポジトリの main）から jar を作る
 if [ ! -d /opt/scrap-metal/src ]; then git clone --depth 1 https://github.com/xiongchenghou/recycle-navi-app.git /opt/scrap-metal/src; fi
