@@ -91,9 +91,9 @@ jobs:
   #    （run 47647481518: 編譯 1.5 分＋テスト 28 分・11,288 件）。forkCount=4 は runner ごと
   #    応答を失った（recycle-navi-app PR #4: 10 分で失聯・57 分で失敗）ので、1 台あたりは 2 のまま
   #    台数を増やす（公開倉庫の公式 runner は無料）。
-  #    - backend-test: テスト類を 4 片に分けて並行に mvn verify（各片 forkCount=2・25 分で打ち切り）
+  #    - backend-test: テスト類を 8 片に分けて並行に mvn verify（2026-12-10 に 4 → 8・各片 forkCount=2・25 分で打ち切り）
   #    - backend:      <b>分支保護の必須検査そのもの</b>。名前は一字も変えないこと。
-  #                    全量 verify の回は 4 片の結果を集め、どれかが失敗・取消・飛ばし・時間切れなら赤。
+  #                    全量 verify の回は全片の結果を集め、どれかが失敗・取消・飛ばし・時間切れなら赤。
   #                    さらに「全テスト類がちょうど 1 回ずつ回った」「件数が基線以上」を機械で確かめる。
   #                    前端だけ変わった回の守衛（backend_tests）と、後端が対象外の回は従来どおりここで扱う。
   backend-test:
@@ -101,7 +101,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests == ''
     runs-on: ubuntu-latest
-    # 1 片は約 10 分の見込み。固まった runner を 57 分待たない（PR #4 の失聯）。
+    # 1 片は約 5 分の見込み。固まった runner を 57 分待たない（PR #4 の失聯）。
     timeout-minutes: 25
     strategy:
       # 1 つの片が落ちても他は最後まで回す（どの片で何件落ちたかを 1 回で全部見せる）
@@ -109,7 +109,7 @@ jobs:
       matrix:
         # 片の数はこの配列の長さだけで決まる（分母は strategy.job-total）。
         # 増減したら門（下の backend）が片の番号 1..N が揃っているかを自動で見る。
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     defaults:
       run:
         working-directory: excel/scrap-metal-system/backend
@@ -183,7 +183,7 @@ jobs:
           set -e
           test "$SELECTION_RESULT" = success
           case "$RUN_CHECK" in true|false) ;; *) exit 1 ;; esac
-      # 全量 verify の回は 4 片がすべて success でなければ赤（failure / cancelled / skipped はすべて不可）。
+      # 全量 verify の回は全片がすべて success でなければ赤（failure / cancelled / skipped はすべて不可）。
       # matrix の結果は 1 つでも落ちれば failure、1 つでも取り消され・時間切れなら cancelled になる。
       - name: Check every backend test shard
         if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_tests == ''
@@ -241,7 +241,7 @@ jobs:
   #    1 本の job で lint → typecheck → test → build を順に回すと、vitest だけで 46 分
   #    （run 43041358020: 1371 ファイル・Duration 2783s）かかり、全窓口の PR と発布が待たされていた。
   #    - frontend-checks: lint / typecheck / build（従来と同じ手順・同じ順）
-  #    - frontend-test:   vitest を --shard で 4 つに割って並行に回す
+  #    - frontend-test:   vitest を --shard で 6 つに割って並行に回す（2026-12-10 に 4 → 6）
   #    - frontend:        <b>分支保護の必須検査そのもの</b>。名前は一字も変えないこと
   #                       （"Frontend (lint + typecheck + test + build)" が main の required check）。
   #                       上の 2 つの結果を集め、どれかが失敗・取消・誤って飛ばされたら赤にする。
@@ -291,7 +291,7 @@ jobs:
       matrix:
         # 分片の数はこの配列の長さだけで決まる（--shard の分母は strategy.job-total）。
         # 増減したら門（下の frontend）が分片の番号 1..N が揃っているかを自動で見る。
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         working-directory: excel/scrap-metal-system/frontend
@@ -306,11 +306,9 @@ jobs:
       # 計算ロジック（値引き行の符号・丸め）と入力フィルタの回帰ゲート。
       # 後端の SlipServiceCalculationTest と対になっており、1円のズレも通さない。
       #
-      # --maxWorkers=2: 私有倉庫の標準 runner は 2 核（後端 job の nproc 実測）。vitest の既定は
-      #   「核数 − 1」＝ <b>1 本</b>なので、従来はテストファイルを 1 つずつ直列に回していた
-      #   （2783s ≒ import 532 + environment 513 + tests 1539 + transform 86 の単純和）。
-      #   各ファイルは従来どおり別の子プロセスで隔離されたまま（pool/isolate は既定のまま）で、
-      #   同時に 2 つ走るだけ。手元（多核）ではもともと並列で回っている。
+      # --maxWorkers=4: 公開倉庫の公式 runner は 4 核 16GB（2026-12-10 に 2 → 4・方案 v3 の 1-6）。
+      #   vitest の既定は「核数 − 1」。各ファイルは別の子プロセスで隔離されたまま（pool/isolate は既定のまま）で、
+      #   同時に走る数だけが増える。runner が応答を失う・時間切れの赤が出るようなら 2 へ戻すこと。
       # --testTimeout=15000: 1 例ごとの打ち切り（既定 5 秒）を CI だけ 15 秒に。これは「固まった試験を
       #   止める」ための上限で、断言ではない。直列の時代から 3.6 秒かかる守衛
       #   （shoumeishoWording.guard「証件」が無い）が 2 本並走の揺れで 5.1 秒になり赤くなった
@@ -329,7 +327,7 @@ jobs:
           echo "$SHARD_TOTAL" > "$out/total.txt"
           # 全量の一覧（--filesOnly は import しないので 1 秒未満）。⚠️ `vitest list` は --shard を無視する
           npx vitest list --filesOnly | sort > "$out/all-files.txt"
-          npm run test -- --shard="$SHARD/$SHARD_TOTAL" --maxWorkers=2 --testTimeout=15000 \
+          npm run test -- --shard="$SHARD/$SHARD_TOTAL" --maxWorkers=4 --testTimeout=15000 \
             --reporter=default --reporter=json --outputFile.json="$out/report.json"
           node -e '
             const path = require("node:path");
