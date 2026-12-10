@@ -8,6 +8,7 @@ import com.scrapmetalrecycling.config.ForbiddenOperationException;
 import com.scrapmetalrecycling.dto.CurrentActor;
 import com.scrapmetalrecycling.util.CounterIpadAutoClose;
 import com.scrapmetalrecycling.util.CounterAwaitRelease;
+import com.scrapmetalrecycling.util.CounterPerkHold;
 import com.scrapmetalrecycling.util.CounterIdentityCheck;
 import com.scrapmetalrecycling.util.CounterIdleExpiry;
 import com.scrapmetalrecycling.util.CounterSuspendDeadline;
@@ -2504,6 +2505,8 @@ public class CounterSessionService {
             wakeWaitersAfterCommit();
             return;
         }
+        // 特典の新版: 前の版で選ばなかった印は持ち越さない（確認し直した後にもう一度選んでもらう）。選んだ物は残す
+        if (CounterPerkChoiceService.dropUnanswered(incoming)) next = incoming.toString();
         /* 🔴 明細が変わった: 受付を開き直し、旧い確認を数えない（iPad の確認釦が青へ戻り、客が新しい合計で確認し直す）。
            申告・署名・送信の時刻は残す（確認し直してもらうのは明細だけ）。
            ⚠️ 同じ iPad が次のお客様を接客中なら、端末ごとに生きた受付は 1 つ（部分一意索引）なので開き直せない */
@@ -3297,6 +3300,14 @@ public class CounterSessionService {
      */
     @Transactional
     public void confirm(UUID sessionId,UUID deviceId,String submittedJson,String completedStep,String operatorDocumentChoiceVersion,String seenDetailsRev) {
+        confirm(sessionId,deviceId,submittedJson,completedStep,operatorDocumentChoiceVersion,seenDetailsRev,false);
+    }
+    /**
+     * @param perkPending この確定のすぐ後に特典の新版の全面が出て、客はまだ選んでいない（iPad が言う）。
+     *        確定と同じ事務で「まだ選んでいます」を控える —— 先に刷ってある便は、控える前の隙間で 30 秒が走り出すため
+     */
+    @Transactional
+    public void confirm(UUID sessionId,UUID deviceId,String submittedJson,String completedStep,String operatorDocumentChoiceVersion,String seenDetailsRev,boolean perkPending) {
         completedStep=CounterStep.of(completedStep).name();
         CounterDocumentCustomerChoiceService.requireAgentSource(jdbc,sessionId,deviceId,operatorDocumentChoiceVersion,true);
         if(List.of("SIGNATURE","DETAILS","DONE").contains(completedStep)) CounterSeparateVisitorService.requireCapturedSource(jdbc,sessionId);
@@ -3343,6 +3354,7 @@ public class CounterSessionService {
         String displayNext = null;
         String detailsRevConfirmed = null;
         ObjectNode confirmedSync = null;
+        JsonNode perkChoice = null;
         Long detailsTotalConfirmed = null;
         if (confirmed == CounterStep.DETAILS && !current.isEmpty()) {
             ObjectNode display = displayObject(current.getFirst());
@@ -3378,6 +3390,8 @@ public class CounterSessionService {
             ObjectNode entry = log.addObject().put("rev", sync.path("rev").asText("")).put("at", now.toString());
             if (sync.hasNonNull("total")) entry.put("total", sync.get("total").asLong());
             display.set(DETAILS_SYNC, sync);
+            if (perkPending) CounterPerkChoiceService.markPending(display, now);
+            perkChoice = display.path(CounterPerkChoiceService.KEY);
             displayNext = display.toString();
         }
         StringBuilder sql = new StringBuilder(
@@ -3407,7 +3421,7 @@ public class CounterSessionService {
         if (detailsRevConfirmed != null) {
             CounterDetailConfirmations.recordPurchase(jdbc, sessionId, deviceId, detailsRevConfirmed,
                     detailsTotalConfirmed, now);
-            if (confirmedSync != null) stampAutoCloseIfPrinted(sessionId, confirmedSync, detailsRevConfirmed, now);
+            if (confirmedSync != null) stampAutoCloseIfPrinted(sessionId, confirmedSync, detailsRevConfirmed, perkChoice, now);
         }
         log.info("counter session confirmed id={} device={} step={}", sessionId, deviceId, confirmed);
         /* 便3 後半: 内容が変わったので `/session` で待っている iPad を起こす。
@@ -3823,11 +3837,21 @@ public class CounterSessionService {
     public boolean closeIpadFromPc(UUID sessionId, CurrentActor actor, boolean printed) {
         if (actor == null || actor.operatorId() == null)
             throw new ForbiddenOperationException("受付を操作する担当者を確認できませんでした");
-        var rows = jdbc.queryForList("SELECT id FROM counter_sessions WHERE id=? FOR UPDATE", sessionId);
+        var rows = jdbc.queryForList("SELECT display_json FROM counter_sessions WHERE id=? FOR UPDATE", String.class, sessionId);
         if (rows.isEmpty()) throw new ResourceNotFoundException("受付が見つかりません");
+        LocalDateTime now = LocalDateTime.now(JST);
+        /* 🔴 特典の新版で客がまだ選んでいない・選んだばかりなら、「印刷成功」では閉じない（大王 2026-12-09「没选完不自动关」）。
+           閉じる時刻だけ刻んでおく —— 選べば 30 秒で閉じ、次のお客様は待たずに通る。店員が自分で閉じるのは止めない */
+        LocalDateTime keepUntil = printed ? CounterPerkHold.keepOpenUntil(perkChoiceOf(rows.getFirst()), now) : null;
+        if (keepUntil != null) {
+            int kept = jdbc.update("UPDATE counter_detail_confirmations SET auto_close_at = GREATEST(COALESCE(auto_close_at, ?), ?) "
+                    + "WHERE session_id = ? AND closed_at IS NULL AND invalidated_at IS NULL", keepUntil, keepUntil, sessionId);
+            if (kept > 0) wakeWaitersAfterCommit();
+            return false;
+        }
         boolean closed = closeResident(sessionId,
                 printed ? CounterIpadAutoClose.CLOSED_PRINTED : CounterDetailConfirmations.CLOSED_BY_PC,
-                clip(actor.loginCode(), NAME_MAX), LocalDateTime.now(JST));
+                clip(actor.loginCode(), NAME_MAX), now);
         if (closed) log.info("counter iPad closed from PC id={} by={}", sessionId, actor.loginCode());
         return closed;
     }
@@ -3841,8 +3865,7 @@ public class CounterSessionService {
 
     /** 確認の要約に「閉じるまでの残り・再表示できるか・iPad が次の接客で塞がっているか」を足す（裁定 253〔仮番〕） */
     private CounterDetailConfirmations.View withAutoClose(UUID sessionId, CounterDetailConfirmations.View view) {
-        Long remaining = view.ipadShowing()
-                ? CounterIpadAutoClose.remainingMs(autoCloseAt(sessionId).orElse(null), LocalDateTime.now(JST)) : null;
+        Long remaining = view.ipadShowing() ? autoCloseInMs(sessionId) : null;
         boolean reshowable = reshowTarget(sessionId).isPresent();
         return view.withAutoClose(remaining, reshowable, reshowable && deviceBusyFor(sessionId));
     }
@@ -3857,7 +3880,31 @@ public class CounterSessionService {
 
     /** iPad の秒読み用: 閉じるまでの残り（ミリ秒）。印刷を出していなければ null */
     public Long autoCloseInMs(UUID sessionId) {
-        return CounterIpadAutoClose.remainingMs(autoCloseAt(sessionId).orElse(null), LocalDateTime.now(JST));
+        LocalDateTime at = autoCloseAt(sessionId).orElse(null);
+        // 特典を選ぶのを待っている間の締切は後端の保険（10 分）。秒読みとして iPad にも PC にも見せない
+        if (at == null || perkWaiting(sessionId)) return null;
+        return CounterIpadAutoClose.remainingMs(at, LocalDateTime.now(JST));
+    }
+
+    private static JsonNode perkChoiceOf(String displayJson) {
+        return displayObject(displayJson).path(CounterPerkChoiceService.KEY);
+    }
+
+    private boolean perkWaiting(UUID sessionId) {
+        return jdbc.queryForList("SELECT display_json FROM counter_sessions WHERE id = ?", String.class, sessionId).stream()
+                .anyMatch(json -> CounterPerkHold.waiting(perkChoiceOf(json)));
+    }
+
+    /**
+     * 特典の新版で客の答えが動いたので、刻んである「閉じる時刻」を引き直す（刷っていなければ何もしない）。
+     * まだ選んでいない＝上限まで待つ／選んだ＝ここから 30 秒（印刷は必ずこれより前なので、これが遅い方）／
+     * 2 分の無操作で iPad が自分で閉じた＝もう見せていないので今閉じる。
+     */
+    void rescheduleForPerk(UUID sessionId, JsonNode perkChoice, LocalDateTime now) {
+        LocalDateTime at = CounterPerkChoiceService.UNCHOSEN.equals(perkChoice.path("choice").asText())
+                ? now : CounterPerkHold.deadline(perkChoice, now);
+        jdbc.update("UPDATE counter_detail_confirmations SET auto_close_at = ? "
+                + "WHERE session_id = ? AND closed_at IS NULL AND invalidated_at IS NULL AND auto_close_at IS NOT NULL", at, sessionId);
     }
 
     /**
@@ -3877,7 +3924,7 @@ public class CounterSessionService {
         rememberPrintedRev(sessionId, rows.getFirst());
         int stamped = jdbc.update("UPDATE counter_detail_confirmations SET auto_close_at = ? "
                         + "WHERE session_id = ? AND closed_at IS NULL AND invalidated_at IS NULL",
-                CounterIpadAutoClose.deadline(now), sessionId);
+                CounterPerkHold.deadline(perkChoiceOf(rows.getFirst()), now), sessionId);
         if (stamped > 0) wakeWaitersAfterCommit();
         return stamped > 0;
     }
@@ -3984,11 +4031,11 @@ public class CounterSessionService {
      * 客が確認した版が既に刷った版なら、確認の時刻から 30 秒で iPad を閉じる（印刷と確認の遅いほうが起点）。
      * まだ刷っていなければ何もしない（従来どおり印刷が刻む）。既に刻んだ確認は刻み直さない。
      */
-    private void stampAutoCloseIfPrinted(UUID sessionId, ObjectNode sync, String confirmedRev, LocalDateTime now) {
+    private void stampAutoCloseIfPrinted(UUID sessionId, ObjectNode sync, String confirmedRev, JsonNode perkChoice, LocalDateTime now) {
         if (confirmedRev == null || confirmedRev.isBlank() || !confirmedRev.equals(sync.path(PRINTED_REV).asText(null))) return;
         jdbc.update("UPDATE counter_detail_confirmations SET auto_close_at = ? "
                         + "WHERE session_id = ? AND closed_at IS NULL AND invalidated_at IS NULL AND auto_close_at IS NULL",
-                CounterIpadAutoClose.deadline(now), sessionId);
+                CounterPerkHold.deadline(perkChoice, now), sessionId);
     }
 
     /**
@@ -4022,13 +4069,14 @@ public class CounterSessionService {
     public void reshowIpad(UUID sessionId, CurrentActor actor) {
         if (actor == null || actor.operatorId() == null)
             throw new ForbiddenOperationException("受付を操作する担当者を確認できませんでした");
-        var rows = jdbc.queryForList("SELECT id FROM counter_sessions WHERE id=? FOR UPDATE", sessionId);
+        var rows = jdbc.queryForList("SELECT display_json FROM counter_sessions WHERE id=? FOR UPDATE", String.class, sessionId);
         if (rows.isEmpty()) throw new ResourceNotFoundException("受付が見つかりません");
         LocalDateTime now = LocalDateTime.now(JST);
+        LocalDateTime deadline = CounterPerkHold.deadline(perkChoiceOf(rows.getFirst()), now);
         if (CounterDetailConfirmations.active(jdbc, sessionId)) {
             jdbc.update("UPDATE counter_detail_confirmations SET auto_close_at = ? "
                             + "WHERE session_id = ? AND closed_at IS NULL AND invalidated_at IS NULL",
-                    CounterIpadAutoClose.deadline(now), sessionId);
+                    deadline, sessionId);
             wakeWaitersAfterCommit();
             return;
         }
@@ -4043,7 +4091,7 @@ public class CounterSessionService {
             if (reopened == 0) throw new IllegalStateException("この明細は再表示できません");
         }
         jdbc.update("UPDATE counter_detail_confirmations SET closed_at = NULL, closed_by = NULL, closed_reason = NULL, "
-                + "auto_close_at = ? WHERE id = ?", CounterIpadAutoClose.deadline(now), target.confirmationId());
+                + "auto_close_at = ? WHERE id = ?", deadline, target.confirmationId());
         log.info("counter iPad re-shown from PC id={} by={}", sessionId, actor.loginCode());
         wakeWaitersAfterCommit();
     }
