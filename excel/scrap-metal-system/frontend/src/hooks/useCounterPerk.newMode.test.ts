@@ -49,6 +49,18 @@ describe('🔴 新版・関では旧版の盆が開かない（N1）', () => {
   });
 });
 
+describe('🔴 関（OFF）は金額に関わらず飲み物の帯の場所を持たない（降段が唯一の守り・A 審査 #60）', () => {
+  it.each(['¥100,000', '¥120,000', '¥1,000,000', '¥50,000'])('関・%s: 盆も札も出さず、帯の場所も持たない', async (total) => {
+    const hook = await render('OFF', total);
+    expect(hook.result.current.view).toBeNull();
+    expect(hook.result.current.cue).toBeNull();
+    expect(hook.result.current.holdsBand).toBe(false);
+  });
+  it('対照: 同じ金額でも旧版は持つ（試験が金額で空振りしていない）', async () => {
+    expect((await render('CLASSIC', '¥100,000')).result.current.holdsBand).toBe(true);
+  });
+});
+
 describe('🔴 新版は 2 分だれも触らなければ閉じる（N2・大王 2026-12-10）', () => {
   it('出た時から 2 分・触ると数え直す・選ぶ前に閉じれば「未選択」、選んだ後は何も送らない', async () => {
     const hook = await render('NEW');
