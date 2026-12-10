@@ -201,6 +201,12 @@ describe('iPad の枠（印刷後 30 秒で閉じる・「再表示」・裁定 
     expect(api.view.mock.calls.length).toBeGreaterThan(calls);
     expect(slot(h)?.className).toContain('w-16');
   });
+  it('🔴 印刷済みの伝票は客の欄ごと pointer-events-none —— 枠は自分で戻さないと「再表示」がマウスで押せない（2026-12-10 実測）', async () => {
+    api.view.mockResolvedValue({ ...closed, reshowable: true });
+    const h = mountChip();
+    await waitFor(() => expect(slot(h)?.getAttribute('data-state')).toBe('reshow'));
+    expect(slot(h)?.className.split(' ')).toContain('pointer-events-auto');
+  });
   it('次のお客様の接客中は「接客中」: 押しても送らず、浮いた一行で理由を言う', async () => {
     api.view.mockResolvedValue({ ...closed, reshowable: true, ipadBusy: true });
     const h = mountChip();

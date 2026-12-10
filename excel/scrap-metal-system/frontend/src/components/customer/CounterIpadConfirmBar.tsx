@@ -128,9 +128,10 @@ export default function CounterIpadConfirmBar({ sessionId, session, onClosed, ch
     }
     if (alive.current) setReshowing(false);
   };
-  /* 64×20 の枠。確認が在る間はずっと同じ大きさで居る（中身が空でも）—— 状態が替わっても隣を 1px も動かさない */
+  /* 64×20 の枠。確認が在る間はずっと同じ大きさで居る（中身が空でも）—— 状態が替わっても隣を 1px も動かさない。
+     印刷済みの伝票は客の欄ごと pointer-events-none なので、ここで戻す（「再表示」は印刷の後にしか出ない） */
   const slotBox = (state.kind === 'showing' || state.kind === 'closed') ? (
-    <span className="relative inline-flex h-5 w-16 shrink-0 items-center justify-center gap-1" data-testid="counter-ipad-slot" data-state={slot.kind}>
+    <span className="pointer-events-auto relative inline-flex h-5 w-16 shrink-0 items-center justify-center gap-1" data-testid="counter-ipad-slot" data-state={slot.kind}>
       {(slot.kind === 'showing' || slot.kind === 'countdown') && (
         <span role="img"
               aria-label={slot.kind === 'countdown' ? t('counter.confirm.slotCountdown', { n: slot.seconds }) : t('counter.confirm.chipShowing')}
@@ -173,7 +174,7 @@ export default function CounterIpadConfirmBar({ sessionId, session, onClosed, ch
       </span>
       {face.signed && shownSignature && (
         <button type="button" onClick={() => setZoomKey(k => (k === signatureKey ? null : signatureKey))}
-                className="inline-flex h-5 shrink-0 items-center rounded border border-line bg-white px-0.5"
+                className="pointer-events-auto inline-flex h-5 shrink-0 items-center rounded border border-line bg-white px-0.5"
                 title={t('counter.confirm.signatureZoom')} aria-expanded={zoomOpen} data-testid="counter-confirm-chip-signature">
           <img src={shownSignature} alt={t('counter.confirm.signatureAlt')} className="h-full w-auto max-w-[56px] object-contain" />
         </button>

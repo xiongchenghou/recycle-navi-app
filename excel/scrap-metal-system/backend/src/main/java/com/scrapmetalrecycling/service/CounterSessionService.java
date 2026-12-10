@@ -4059,7 +4059,7 @@ public class CounterSessionService {
     }
 
     /**
-     * PC の「再表示」。印刷に伴って閉じた確認を開き直し、同じ明細を iPad へもう一度出す（30 秒で閉じる）。
+     * PC の「再表示」。印刷に伴って閉じた確認を開き直し、同じ明細を iPad へもう一度出す（30 秒で閉じる。特典の新版で未選択なら選ぶまで待つ）。
      * 客は確認し直さない・署名し直さない（確認済みの版をそのまま見せるだけ）。
      *
      * <p>断るとき（{@link IllegalStateException}）: PC が自分で閉じた・明細を確認の後で直した・古くなった確認・
@@ -4072,9 +4072,13 @@ public class CounterSessionService {
         var rows = jdbc.queryForList("SELECT display_json FROM counter_sessions WHERE id=? FOR UPDATE", String.class, sessionId);
         if (rows.isEmpty()) throw new ResourceNotFoundException("受付が見つかりません");
         LocalDateTime now = LocalDateTime.now(JST);
-        LocalDateTime deadline = CounterPerkHold.deadline(perkChoiceOf(rows.getFirst()), now);
+        /* 特典の新版で選ばずに閉じた受付は、選ぶ画面がもう一度出る —— 「まだ選んでいます」へ戻し、30 秒では閉じない */
+        ObjectNode display = displayObject(rows.getFirst());
+        if (CounterPerkChoiceService.dropUnanswered(display)) CounterPerkChoiceService.markPending(display, now);
+        display.put(IPAD_RESHOWN_AT, now.toString());
+        LocalDateTime deadline = CounterPerkHold.deadline(display.path(CounterPerkChoiceService.KEY), now);
         if (CounterDetailConfirmations.active(jdbc, sessionId)) {
-            markReshown(sessionId, rows.getFirst(), now);
+            markReshown(sessionId, display);
             jdbc.update("UPDATE counter_detail_confirmations SET auto_close_at = ? "
                             + "WHERE session_id = ? AND closed_at IS NULL AND invalidated_at IS NULL",
                     deadline, sessionId);
@@ -4093,7 +4097,7 @@ public class CounterSessionService {
         }
         jdbc.update("UPDATE counter_detail_confirmations SET closed_at = NULL, closed_by = NULL, closed_reason = NULL, "
                 + "auto_close_at = ? WHERE id = ?", deadline, target.confirmationId());
-        markReshown(sessionId, rows.getFirst(), now);
+        markReshown(sessionId, display);
         log.info("counter iPad re-shown from PC id={} by={}", sessionId, actor.loginCode());
         wakeWaitersAfterCommit();
     }
@@ -4101,9 +4105,8 @@ public class CounterSessionService {
     /** 「再表示」を押した時刻（display_json・サーバだけが書く）。明細の版は同じなので、2 分の無操作で自分から閉じた iPad はこれで「もう一度出す」と分かる */
     static final String IPAD_RESHOWN_AT = "ipadReshownAt";
 
-    private void markReshown(UUID sessionId, String displayJson, LocalDateTime now) {
-        jdbc.update("UPDATE counter_sessions SET display_json = ? WHERE id = ?",
-                displayObject(displayJson).put(IPAD_RESHOWN_AT, now.toString()).toString(), sessionId);
+    private void markReshown(UUID sessionId, ObjectNode display) {
+        jdbc.update("UPDATE counter_sessions SET display_json = ? WHERE id = ?", display.toString(), sessionId);
     }
 
     private record ReshowTarget(UUID confirmationId, boolean sale) {}

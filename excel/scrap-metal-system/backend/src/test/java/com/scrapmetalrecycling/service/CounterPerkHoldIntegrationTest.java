@@ -250,6 +250,23 @@ class CounterPerkHoldIntegrationTest {
         assertThat(reshownAt()).as("サーバだけが書く").isEqualTo(second);
     }
 
+    @Test @DisplayName("🔴 「未選択」で閉じた受付の再表示は、もう一度「まだ選んでいます」から（30 秒で閉じない）。選び終えた受付の再表示は今までどおり 30 秒")
+    void reshowAfterUnchosenWaitsAgain() {
+        confirm(true);
+        sessions.markPrintSent(session, OWNER);
+        choose("UNCHOSEN");
+        closeDueIn(1);
+        sessions.reshowIpad(session, OWNER);
+        assertThat(cue()).isEqualTo("NONE");
+        closeDueIn(31);
+        assertThat(onIpad()).as("選ぶ画面がまた出たので 30 秒では閉じない").isTrue();
+        choose("DECLINED");
+        closeDueIn(31);
+        assertThat(onIpad()).isFalse();
+        sessions.reshowIpad(session, OWNER);
+        assertThat(secondsToClose()).isBetween(25L, 30L);
+    }
+
     private String reshownAt() {
         return jdbc.queryForObject("SELECT display_json::jsonb->>'ipadReshownAt' FROM counter_sessions WHERE id=?", String.class, session);
     }
