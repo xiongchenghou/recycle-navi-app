@@ -18,6 +18,12 @@ describe('server-owned document choice source transport', () => {
     await call(version);expect(http.post).toHaveBeenLastCalledWith(path, { ...body, operatorDocumentChoiceVersion: version });
     await call();expect(http.post).toHaveBeenLastCalledWith(path, body);
   });
+  it('確定の知らせ: 特典の新版がこの後出るときだけ perkPending を添える', async () => {
+    await confirmCounterSession('s', '{}', 'DETAILS', undefined, undefined, true);
+    expect(http.post).toHaveBeenLastCalledWith('/counter-agent/confirm', { sessionId: 's', step: 'DETAILS', submittedJson: '{}', perkPending: true });
+    await confirmCounterSession('s', '{}', 'DETAILS', undefined, undefined, false);
+    expect(http.post).toHaveBeenLastCalledWith('/counter-agent/confirm', { sessionId: 's', step: 'DETAILS', submittedJson: '{}' });
+  });
   it('passes the captured version to the real resolver without inventing one for ordinary requests', async () => {
     const body = { sessionId: 's', intakeId: 1, intakeSha256: 'a'.repeat(64), declared };
     await resolveCounterDocument({ ...body, operatorDocumentChoiceVersion: version });

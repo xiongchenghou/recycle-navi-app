@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { playCounterPageCue, resetCounterPageVoiceForTest, unlockCounterPageVoice } from './counterPageVoice';
 import { playCounterTakeBackCue } from './counterTakeBackVoice';
-import { registerCounterVoiceElement, resetCounterVoiceBusForTest, takeCounterVoice, unlockCounterVoiceElement } from './counterVoiceBus';
+import { counterVoiceSpeaking, noteCounterVoiceLead, registerCounterVoiceElement, resetCounterVoiceBusForTest, takeCounterVoice, unlockCounterVoiceElement } from './counterVoiceBus';
 import { TAKE_BACK_CUES } from './counterTakeBackVoice';
 
 /**
@@ -113,5 +113,27 @@ describe('錠外しの空鳴らしは本物の声を止めない', () => {
     page.pause.mockClear();
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
     expect(page.pause).not.toHaveBeenCalled();
+  });
+});
+
+describe('counterVoiceSpeaking: 特典の動画が「お忘れ物」の終わりを待つための判断', () => {
+  const el = (over: object) => registerCounterVoiceElement({ paused: true, ended: false, muted: false, pause: vi.fn(), ...over } as unknown as HTMLAudioElement);
+  const synth = (speaking: boolean) => ({ speaking, pending: false, cancel: vi.fn() }) as unknown as SpeechSynthesis;
+
+  it('鳴っている録音だけを数える（止まった・終わった・錠外しの無音は数えない）', () => {
+    expect(counterVoiceSpeaking(synth(false))).toBe(false);
+    el({}); el({ paused: false, ended: true }); el({ paused: false, muted: true });
+    expect(counterVoiceSpeaking(synth(false))).toBe(false);
+    el({ paused: false });
+    expect(counterVoiceSpeaking(synth(false))).toBe(true);
+  });
+
+  it('端末の読み上げも数える', () => { expect(counterVoiceSpeaking(synth(true))).toBe(true); });
+
+  it('開口前の間も数える。別の声・静音で番が進めば数えない', () => {
+    noteCounterVoiceLead(takeCounterVoice(null, synth(false)), 500);
+    expect(counterVoiceSpeaking(synth(false))).toBe(true);
+    takeCounterVoice(null, synth(false));
+    expect(counterVoiceSpeaking(synth(false))).toBe(false);
   });
 });

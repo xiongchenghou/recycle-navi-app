@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CounterPerkNewOverlay } from './CounterPerkNew';
 import type { PerkTray } from '../../api/counterPerks';
+import * as voiceBus from '../../utils/counterVoiceBus';
 import { useLayoutStore } from '../../stores/useLayoutStore';
 import {
-  PERK_NEW_START, PERK_NEW_SUB_IDLE_MS, PERK_NEW_TO_REVIEW_MS, perkNewBackToPick, perkNewChoose, perkNewSheet, perkNewShowReview, type PerkNewChoice,
+  PERK_NEW_START, PERK_NEW_SUB_IDLE_MS, PERK_NEW_TO_REVIEW_MS, PERK_NEW_VOICE_POLL_MS, PERK_NEW_VOICE_WAIT_MS, perkNewBackToPick, perkNewChoose, perkNewSheet, perkNewShowReview, type PerkNewChoice,
 } from '../../utils/counterPerkNew';
 
 /**
@@ -186,5 +187,59 @@ describe('🔴 字幕の改行と左下の一行', () => {
   it('選んだ後の秒読みは今まで通り出る', () => {
     render(<Harness closeSeconds={12} />);
     expect(screen.getByTestId('counter-perk-new-close').textContent).toContain('12');
+  });
+});
+
+describe('🔴 先に鳴っている声（「お忘れ物」）が終わるまで、動画も字幕も待つ（2 つの声を重ねない）', () => {
+  const subOn = () => screen.getByTestId('counter-perk-new-sub').className.includes('opacity-100');
+  const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+  let speaking = true;
+  let play: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    speaking = true;
+    vi.spyOn(voiceBus, 'counterVoiceSpeaking').mockImplementation(() => speaking);
+    play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
+  });
+
+  it('鳴っている間は静止画だけ・終わったらすぐ動画と字幕', () => {
+    render(<Harness />);
+    wait(4_000);
+    expect(play).not.toHaveBeenCalled();
+    expect(subOn()).toBe(false);
+    speaking = false;
+    wait(PERK_NEW_VOICE_POLL_MS);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(subOn()).toBe(true);
+  });
+
+  it('待っている間も飲み物は押せる・先に選んだら、声が終わっても動画を流さない', () => {
+    const chose = vi.fn();
+    render(<Harness onChoose={chose} />);
+    fireEvent.click(screen.getAllByTestId('counter-perk-new-item')[0]);
+    expect(chose).toHaveBeenCalledWith(1);
+    speaking = false;
+    wait(PERK_NEW_VOICE_WAIT_MS + 1_000);
+    expect(play).not.toHaveBeenCalled();
+    expect(subOn()).toBe(false);
+  });
+
+  it('終わりが分からない声でも、上限で動画を始める', () => {
+    render(<Harness />);
+    wait(PERK_NEW_VOICE_WAIT_MS - PERK_NEW_VOICE_POLL_MS);
+    expect(play).not.toHaveBeenCalled();
+    wait(PERK_NEW_VOICE_POLL_MS * 2);
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('何も鳴っていなければ今までどおりすぐ始める・流れ始めてから選んでも切らない', () => {
+    speaking = false;
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    render(<Harness />);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(subOn()).toBe(true);
+    fireEvent.click(screen.getAllByTestId('counter-perk-new-item')[0]);
+    wait(500);
+    expect(pause).not.toHaveBeenCalled();
+    expect(play).toHaveBeenCalledTimes(1);
   });
 });

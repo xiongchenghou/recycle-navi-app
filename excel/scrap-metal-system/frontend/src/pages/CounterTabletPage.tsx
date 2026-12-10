@@ -2330,7 +2330,7 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
   const splitPage = counterSplitPage({ resign: splitResign?.kind, turn: splitTurn, step: splitStep, mineSeen: splitMineStillSeen(splitMineSeenFor, splitSeenKey ?? undefined, displayDetailsRev(session?.displayJson)), recheck: splitRecheckFor === splitSeenKey, nextPressed: splitNextPressedFor === splitSeenKey });
   /** 確定した後、下の帯を飲み物のご案内へ差し替える便か（大王 2026-10-25 方案 A・判断は utils/counterDrinkPerk.ts）。スロット頁の間は第 1 位の分 */
   const splitDrinkSessionId = splitDrink?.sessionId ?? session?.id ?? null;
-  const { view: perkView, holdsBand: perkHoldsBand, cue: perkCue, cueJaUrl: perkCueJaUrl, specialMinYen: perkSpecialMin, tier: perkTier, allDrink: perkAllDrink, newView: perkNewCore } = useCounterPerk(
+  const { view: perkView, holdsBand: perkHoldsBand, cue: perkCue, cueJaUrl: perkCueJaUrl, specialMinYen: perkSpecialMin, tier: perkTier, allDrink: perkAllDrink, newView: perkNewCore, newPending: perkNewPending } = useCounterPerk(
     splitDrinkSessionId, splitDrink ? splitDrink.displayJson : session?.displayJson, quick, splitDrink ? splitDrink.perkArmed : awaitingPc);
   /* 特典の新版（大王 2026-12-09 ⑥）: 出ている間は選ぶまで時計を止め、選んだ（結構です）時から 30 秒を数え直す */
   const autoCloseAt = perkNewAutoCloseDeadline(autoCloseDeadline, perkNewCore != null, perkNewCore?.state ?? null);
@@ -2948,8 +2948,9 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
           ...declarationEnvelope(declaredNow()),
         }),
         'DETAILS',
-        ...(seenDetailsRev !== undefined ? [choiceVersion || undefined, seenDetailsRev] as const
-          : choiceVersion ? [choiceVersion] as const : [])
+        choiceVersion || undefined,
+        seenDetailsRev,
+        perkNewPending && splitDrinkSessionId === session.id
       );
       sent = true;
     } catch (error) {
@@ -2978,7 +2979,7 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
         setDrinkBigBoxFor(session.id);
       }
     } else if (!quick) finish();
-  }, [session, busy, idDoc, finish, declaredNow, declarationEnvelope, quick, perkSpecialMin, t, splitTurn, splitResign, splitSeenKey, splitRecheckFor, splitMineSeenFor]);
+  }, [session, busy, idDoc, finish, declaredNow, declarationEnvelope, quick, perkSpecialMin, perkNewPending, splitDrinkSessionId, t, splitTurn, splitResign, splitSeenKey, splitRecheckFor, splitMineSeenFor]);
 
   /* 拆単 B2: 署名の前に明細を見ているので、署名したら「確定する」をもう一度押させない */
   useEffect(() => {

@@ -56,6 +56,8 @@ export function useCounterPerk(
   tier: CounterPerkTier; allDrink: boolean;
   /** 後台が新版（V238）で、この客に出すとき。旧版の view とは同時に出ない */
   newView: CounterPerkNewCore | null;
+  /** 「確定する」を押せば新版の全面が出て、まだ選んでいない（確定の知らせに添える。盆を取り終える前は false＝後から NONE が届く） */
+  newPending: boolean;
 } {
   const eligible = counterPerkTier(displayJson, corporateQuick) !== 'none';
   const [trayFor, setTrayFor] = useState<{ sessionId: string; tray: PerkTray | null } | null>(null);
@@ -193,5 +195,6 @@ export function useCounterPerk(
     allDrink: tray?.allDrink ?? true,
     newView: newActive && tray ? { state: newState, tray, onChoose: onNewChoose, onBackToPick: onNewBack, onSheet: onNewSheet,
       onTouch: onNewTouch, idleDeadline: perkNewIdleDeadline(newShownAt, newState), idleChoice: perkNewIdleChoice(newState) } : null,
+    newPending: newEligible && newState.choice == null,
   };
 }

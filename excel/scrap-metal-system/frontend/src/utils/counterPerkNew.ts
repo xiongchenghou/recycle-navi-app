@@ -28,6 +28,10 @@ export const PERK_NEW_TO_REVIEW_MS = 700;
 
 /** 動画が進まないまま字幕を出しておく上限（始まらない・止まったきり・読めない）。動画（約 5 秒）より長い */
 export const PERK_NEW_SUB_IDLE_MS = 8_000;
+/** 案内の動画が、先に鳴っている声（「お忘れ物」）の終わりを待つ上限。録音は 7.3 秒（間を含む）。固まった声でいつまでも待たない */
+export const PERK_NEW_VOICE_WAIT_MS = 9_000;
+/** 声が終わったかを見る間隔 */
+export const PERK_NEW_VOICE_POLL_MS = 100;
 
 /** 案内の動画（約 5 秒・frontend/public/perk/）。音は動画の音轨。読めなければ静止画・それも無ければ置き札 */
 export const PERK_NEW_VIDEO_SRC = '/perk/perk-new-1.mp4';

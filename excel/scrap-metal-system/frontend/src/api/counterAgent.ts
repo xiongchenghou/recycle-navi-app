@@ -323,11 +323,14 @@ export async function confirmCounterSession(
   step: CounterStep,
   operatorDocumentChoiceVersion?: string,
   /** 客が署名の前に見た明細の修訂（拆単だけ）。今の修訂と違えばサーバが断る */
-  seenDetailsRev?: string
+  seenDetailsRev?: string,
+  /** この後すぐ特典の新版の全面が出て、客はまだ選んでいない。後端が確定と同時に控え、選ぶまで印刷で閉じない */
+  perkPending?: boolean
 ): Promise<void> {
   await agent.post('/counter-agent/confirm', { sessionId, submittedJson, step,
     ...(operatorDocumentChoiceVersion !== undefined ? { operatorDocumentChoiceVersion } : {}),
-    ...(seenDetailsRev !== undefined ? { seenDetailsRev } : {}) });
+    ...(seenDetailsRev !== undefined ? { seenDetailsRev } : {}),
+    ...(perkPending ? { perkPending } : {}) });
 }
 
 /** 客が「私ではありません」を押した（裁定 28-2）。PC が候補一覧へ戻る。 */
