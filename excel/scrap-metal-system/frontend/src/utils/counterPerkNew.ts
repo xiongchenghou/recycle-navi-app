@@ -7,7 +7,7 @@ import { parseCounterDisplay } from './counterTablet';
  *
  * <ul>
  *   <li>① 明細を見ている間は出さない。確定して署名を送った後（PC 待ち）に全面で出す。右上「明細を見る」で明細を重ねて見られる</li>
- *   <li>② 夫人の 3 秒の動画が一言だけ言う（声は動画の音轨・別に録らない）。選んだ後は黙る</li>
+ *   <li>② 案内の動画（約 5 秒）が一言だけ言う（声は動画の音轨・別に録らない）。選んだ後は黙る</li>
  *   <li>③ 白い札に 2 本＋同じ寸法の「今日は結構です」。おまかせ・秒読み・催促は無い</li>
  *   <li>④⑤ 選ぶと同じ画面で口コミの QR へ替わる。上の小さな釦で選び直せる。画面が閉じたら確定</li>
  *   <li>⑥ 印刷後 30 秒で閉じる時計は、選ぶまで止め、選んだ（結構です）時から 30 秒を数え直す（{@link perkNewAutoCloseDeadline}）</li>
@@ -26,7 +26,10 @@ export const PERK_NEW_CLOSE_AFTER_CHOICE_MS = 30_000;
 /** 選んでから口コミの面へ替わるまで（選んだ札が大きくなって✓が付くのを見せる・草稿 0.7 秒） */
 export const PERK_NEW_TO_REVIEW_MS = 700;
 
-/** 夫人の 3 秒（frontend/public/perk/）。音は動画の音轨。素材が届くまでは無い → 静止画・置き札 */
+/** 動画が進まないまま字幕を出しておく上限（始まらない・止まったきり・読めない）。動画（約 5 秒）より長い */
+export const PERK_NEW_SUB_IDLE_MS = 8_000;
+
+/** 案内の動画（約 5 秒・frontend/public/perk/）。音は動画の音轨。読めなければ静止画・それも無ければ置き札 */
 export const PERK_NEW_VIDEO_SRC = '/perk/perk-new-1.mp4';
 export const PERK_NEW_POSTER_SRC = '/perk/perk-new-1.jpg';
 

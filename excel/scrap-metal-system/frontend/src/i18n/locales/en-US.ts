@@ -11272,7 +11272,7 @@ export const enUS: Messages = {
   'counterTablet.perk.bandTimeoutSub': 'Tap here to choose again',
   'counterTablet.perk.change': 'Change',
   'counterTablet.perk.backToDetails': 'Back to details',
-  'counterTablet.perkNew.sub': 'A thank-you gift. Please choose one.',
+  'counterTablet.perkNew.sub': 'A thank-you gift. Please choose a drink you like.',
   'counterTablet.perkNew.title': 'A thank-you gift',
   'counterTablet.perkNew.tap': 'Tap to choose',
   'counterTablet.perkNew.decline': 'No thanks today',

@@ -11302,7 +11302,7 @@ export const jaJP = {
   'counterTablet.perk.bandTimeoutSub': 'ここを押すと、もう一度選べます',
   'counterTablet.perk.change': '変更',
   'counterTablet.perk.backToDetails': '明細に戻る',
-  'counterTablet.perkNew.sub': '感謝のプレゼントです。お好きな方をどうぞ。',
+  'counterTablet.perkNew.sub': '感謝のプレゼントです。お好きなお飲み物をどうぞ。',
   'counterTablet.perkNew.title': '感謝のプレゼント',
   'counterTablet.perkNew.tap': 'タップで選ぶ',
   'counterTablet.perkNew.decline': '今日は結構です',

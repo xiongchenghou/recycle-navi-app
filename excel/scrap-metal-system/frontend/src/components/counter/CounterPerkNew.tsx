@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/useI18n';
 import type { PerkTray, PerkTrayItem } from '../../api/counterPerks';
 import {
-  PERK_NEW_POSTER_SRC, PERK_NEW_VIDEO_SRC, perkNewCardLook, perkNewCards, type PerkNewChoice, type PerkNewState,
+  PERK_NEW_POSTER_SRC, PERK_NEW_SUB_IDLE_MS, PERK_NEW_VIDEO_SRC, perkNewCardLook, perkNewCards, type PerkNewChoice, type PerkNewState,
 } from '../../utils/counterPerkNew';
 import { perkItemName } from '../../utils/counterPerkFlow';
 import { ReviewQr } from './CounterReviewAsk';
@@ -11,7 +11,7 @@ import { REVIEW_SHOWN_AFTER_MS } from '../../utils/counterReviewAsk';
 /**
  * 特典ドリンク 新版の見た目だけ（大王 2026-12-09・草稿 v2 L65Kr8nUgmfBqTKuzMHghP）。判断は `utils/counterPerkNew.ts`。
  *
- * <p>署名を送った後の明細の頁に<b>全面で重ねる</b>。左 392px＝夫人の 3 秒、右＝札 3 枚（2 本＋今日は結構です）→ 選ぶと同じ所が口コミの QR へ替わる。
+ * <p>署名を送った後の明細の頁に<b>全面で重ねる</b>。左 392px＝案内の動画（約 5 秒）、右＝札 3 枚（2 本＋今日は結構です）→ 選ぶと同じ所が口コミの QR へ替わる。
  * 札の位置・大きさは最初から決まっていて、選ぶ・品切れ・動画の有無で他は動かない（裁定 111）。画面に「AI」は書かない（⑬）。</p>
  */
 export interface CounterPerkNewView {
@@ -37,7 +37,10 @@ function Presenter({ muted }: { muted: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [video, setVideo] = useState<'try' | 'playing' | 'failed'>('try');
   const [poster, setPoster] = useState(true);
+  /* 字幕は動画に付いて行く: 進むたびに保険の時計を巻き直し、播き終わりで消す。
+     始まらない・止まったきりなら保険で消え、遅れて始まればまた出る（場所は取ったまま＝裁定 111） */
   const [subOn, setSubOn] = useState(true);
+  const [progress, setProgress] = useState(0);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -49,9 +52,14 @@ function Presenter({ muted }: { muted: boolean }) {
     });
   }, [muted]);
   useEffect(() => {
-    const id = window.setTimeout(() => setSubOn(false), 3_000);
+    const id = window.setTimeout(() => setSubOn(false), PERK_NEW_SUB_IDLE_MS);
     return () => window.clearTimeout(id);
-  }, []);
+  }, [progress]);
+  const onProgress = () => {
+    if (ref.current?.ended) return;
+    setSubOn(true);
+    setProgress((n) => n + 1);
+  };
   return (
     <div className="relative overflow-hidden bg-[linear-gradient(180deg,#e8ecef_0%,#d3dadf_60%,#c3a77d_60%,#d9bf95_100%)]" data-testid="counter-perk-new-presenter">
       {poster ? (
@@ -63,10 +71,11 @@ function Presenter({ muted }: { muted: boolean }) {
         // eslint-disable-next-line jsx-a11y/media-has-caption -- 一言の字幕は下の <p>（画面の言葉）で出す・声は日本語のまま（⑨）
         <video ref={ref} src={PERK_NEW_VIDEO_SRC} playsInline preload="auto" data-testid="counter-perk-new-video"
                onError={() => setVideo('failed')}
+               onPlaying={onProgress} onTimeUpdate={onProgress} onEnded={() => setSubOn(false)}
                className={`absolute inset-0 h-full w-full object-cover ${video === 'playing' ? 'opacity-100' : 'opacity-0'}`} />
       )}
       <p className={`absolute inset-x-4 bottom-4 rounded-[10px] bg-black/55 px-3 py-2 text-center text-[15px] text-white transition-opacity duration-500 ${subOn ? 'opacity-100' : 'opacity-0'}`}
-         data-testid="counter-perk-new-sub">
+         style={{ textWrap: 'balance' }} data-testid="counter-perk-new-sub">
         {t('counterTablet.perkNew.sub')}
       </p>
     </div>

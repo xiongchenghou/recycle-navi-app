@@ -11276,7 +11276,7 @@ export const zhCN: Messages = {
   'counterTablet.perk.bandTimeoutSub': '点这里可以重新选择',
   'counterTablet.perk.change': '更改',
   'counterTablet.perk.backToDetails': '返回明细',
-  'counterTablet.perkNew.sub': '这是感谢礼物，请选您喜欢的。',
+  'counterTablet.perkNew.sub': '这是感谢您的礼物，请选您喜欢的饮料。',
   'counterTablet.perkNew.title': '感谢礼物',
   'counterTablet.perkNew.tap': '点击选择',
   'counterTablet.perkNew.decline': '今天不用了',

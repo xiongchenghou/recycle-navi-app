@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CounterPerkNewOverlay } from './CounterPerkNew';
 import type { PerkTray } from '../../api/counterPerks';
 import {
-  PERK_NEW_START, PERK_NEW_TO_REVIEW_MS, perkNewBackToPick, perkNewChoose, perkNewSheet, perkNewShowReview, type PerkNewChoice,
+  PERK_NEW_START, PERK_NEW_SUB_IDLE_MS, PERK_NEW_TO_REVIEW_MS, perkNewBackToPick, perkNewChoose, perkNewSheet, perkNewShowReview, type PerkNewChoice,
 } from '../../utils/counterPerkNew';
 
 /**
@@ -102,5 +102,66 @@ describe('特典の新版（描画）', () => {
     fireEvent.pointerDown(screen.getByTestId('counter-perk-new'));
     fireEvent.pointerDown(screen.getAllByTestId('counter-perk-new-item')[0]);
     expect(touch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('🔴 字幕は動画に付いて行く（話し終わる前に消さない・出しっぱなしにもしない）', () => {
+  const subOn = () => screen.getByTestId('counter-perk-new-sub').className.includes('opacity-100');
+  const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+  const video = () => screen.getByTestId('counter-perk-new-video');
+  beforeEach(() => { vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve()); });
+
+  it('流れている間は出したまま・播き終わったら消す', () => {
+    render(<Harness />);
+    fireEvent.playing(video());
+    wait(3_800);
+    expect(subOn(), '3.8 秒（話し終わり）でまだ出ている').toBe(true);
+    wait(1_200);
+    fireEvent.ended(video());
+    expect(subOn()).toBe(false);
+  });
+
+  it('始まらない・読めない動画でも、決めた時間で消える', () => {
+    render(<Harness />);
+    wait(PERK_NEW_SUB_IDLE_MS - 1);
+    expect(subOn()).toBe(true);
+    wait(1);
+    expect(subOn()).toBe(false);
+  });
+
+  it('読み込みが遅くて保険の直前に始まっても、話の途中で消えない', () => {
+    render(<Harness />);
+    wait(PERK_NEW_SUB_IDLE_MS - 500);
+    fireEvent.playing(video());
+    wait(3_800);
+    expect(subOn()).toBe(true);
+  });
+
+  it('保険で消えた後に動画が始まったら、また出して播き終わりで消す', () => {
+    render(<Harness />);
+    wait(PERK_NEW_SUB_IDLE_MS + 5_000);
+    expect(subOn()).toBe(false);
+    fireEvent.playing(video());
+    expect(subOn()).toBe(true);
+    fireEvent.ended(video());
+    expect(subOn()).toBe(false);
+  });
+
+  it('途中で何度か止まっても進んでいる間は出す・止まったきりなら消す', () => {
+    render(<Harness />);
+    fireEvent.playing(video());
+    for (let i = 0; i < 3; i += 1) { wait(PERK_NEW_SUB_IDLE_MS - 1_000); fireEvent.timeUpdate(video()); }
+    expect(subOn()).toBe(true);
+    wait(PERK_NEW_SUB_IDLE_MS);
+    expect(subOn()).toBe(false);
+  });
+
+  it('播き終わりの後に遅れて届いた timeupdate で字幕が戻らない', () => {
+    render(<Harness />);
+    fireEvent.playing(video());
+    Object.defineProperty(video(), 'ended', { value: true });
+    fireEvent.ended(video());
+    fireEvent.timeUpdate(video());
+    expect(subOn()).toBe(false);
   });
 });
