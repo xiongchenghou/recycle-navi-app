@@ -182,9 +182,10 @@ export function useCounterPerk(
   const cue = shown ? perkFlowCue(current, tray, pay) : null;
   return {
     view: shown ? { flow: current, tray, pay, kanban, onChoose, onReopen, onBack, onOpenDone } : null,
-    /* 盆を取り終える前は待って持つ・旧版は今まで通り・新版は出す客だけ持つ・関は持たない（ふだんの飲み物の帯へ） */
+    /* 盆を取り終える前は待って持つ・旧版は今まで通り・新版は出す客だけ持つ・関は持たない（ふだんの飲み物の帯へ）。
+       関を持たないのは上の降段（special → self）が守る —— ここに mode の条件を重ねない（等価変異で試験が届かない・A 審査 #60） */
     holdsBand: newActive || (!trayLoaded ? perkHoldsBand(awaitingPc, rawTier, false, null)
-      : mode === 'CLASSIC' && perkHoldsBand(awaitingPc, tier, true, tray)),
+      : perkHoldsBand(awaitingPc, tier, true, tray)),
     cue,
     cueJaUrl: perkKanbanCueJaUrl(kanban, cue),
     specialMinYen,
