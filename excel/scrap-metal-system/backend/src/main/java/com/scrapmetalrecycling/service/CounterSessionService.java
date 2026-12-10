@@ -2411,7 +2411,7 @@ public class CounterSessionService {
                 IPAD_BYPASS,DRIVER_DIRECT_SIGN,CounterIdentityCheck.WAIVER,CounterSignatureRevision.DISPLAY_KEY,
                 CounterSplitRelayService.RESIGN_KEY,CounterSplitRelayService.NOT_SAME_KEY,
                 CounterCompanyCheckService.KEY,CounterPerkChoiceService.KEY,CounterVoiceFamiliarService.KEY,
-                CounterVoiceFamiliarService.ONCE_KEY,CounterInvoiceConfirmService.KEY)) {
+                CounterVoiceFamiliarService.ONCE_KEY,CounterInvoiceConfirmService.KEY,IPAD_RESHOWN_AT)) {
             incoming.remove(control);
             if (previous.has(control)) incoming.set(control,previous.get(control));
         }
@@ -4074,6 +4074,7 @@ public class CounterSessionService {
         LocalDateTime now = LocalDateTime.now(JST);
         LocalDateTime deadline = CounterPerkHold.deadline(perkChoiceOf(rows.getFirst()), now);
         if (CounterDetailConfirmations.active(jdbc, sessionId)) {
+            markReshown(sessionId, rows.getFirst(), now);
             jdbc.update("UPDATE counter_detail_confirmations SET auto_close_at = ? "
                             + "WHERE session_id = ? AND closed_at IS NULL AND invalidated_at IS NULL",
                     deadline, sessionId);
@@ -4092,8 +4093,17 @@ public class CounterSessionService {
         }
         jdbc.update("UPDATE counter_detail_confirmations SET closed_at = NULL, closed_by = NULL, closed_reason = NULL, "
                 + "auto_close_at = ? WHERE id = ?", deadline, target.confirmationId());
+        markReshown(sessionId, rows.getFirst(), now);
         log.info("counter iPad re-shown from PC id={} by={}", sessionId, actor.loginCode());
         wakeWaitersAfterCommit();
+    }
+
+    /** 「再表示」を押した時刻（display_json・サーバだけが書く）。明細の版は同じなので、2 分の無操作で自分から閉じた iPad はこれで「もう一度出す」と分かる */
+    static final String IPAD_RESHOWN_AT = "ipadReshownAt";
+
+    private void markReshown(UUID sessionId, String displayJson, LocalDateTime now) {
+        jdbc.update("UPDATE counter_sessions SET display_json = ? WHERE id = ?",
+                displayObject(displayJson).put(IPAD_RESHOWN_AT, now.toString()).toString(), sessionId);
     }
 
     private record ReshowTarget(UUID confirmationId, boolean sale) {}

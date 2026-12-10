@@ -232,6 +232,28 @@ class CounterPerkHoldIntegrationTest {
         assertThat(secondsToClose()).isBetween(25L, 30L);
     }
 
+    @Test @DisplayName("🔴 2 分で閉じた後の「再表示」は、iPad が見分けられる印を残す（明細の版は同じなので、印が無いと拾わない）。送り直しでも消えない")
+    void reshowLeavesAMarkForTheIpad() {
+        confirm(true);
+        sessions.markPrintSent(session, OWNER);
+        choose("UNCHOSEN");
+        closeDueIn(1);
+        assertThat(reshownAt()).isNull();
+        sessions.reshowIpad(session, OWNER);
+        assertThat(onIpad()).isTrue();
+        String first = reshownAt();
+        assertThat(first).isNotBlank();
+        sessions.reshowIpad(session, OWNER);
+        assertThat(reshownAt()).as("押すたびに変わる").isNotEqualTo(first);
+        String second = reshownAt();
+        sessions.updateDisplay(session, "{\"mode\":\"PURCHASE\",\"detailsRev\":\"r1\",\"detailsTotalYen\":120000,\"ipadReshownAt\":\"x\"}");
+        assertThat(reshownAt()).as("サーバだけが書く").isEqualTo(second);
+    }
+
+    private String reshownAt() {
+        return jdbc.queryForObject("SELECT display_json::jsonb->>'ipadReshownAt' FROM counter_sessions WHERE id=?", String.class, session);
+    }
+
     @Test @DisplayName("🔴 選ばないまま閉じたら、PC の札は「まだ選んでいます」で止まらず「未選択」")
     void cueAfterCloseIsUnchosen() {
         confirm(true);

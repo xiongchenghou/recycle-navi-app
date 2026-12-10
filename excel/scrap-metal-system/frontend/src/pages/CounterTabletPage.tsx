@@ -138,7 +138,7 @@ import {
   splitDrinkMachineAtEntry, splitDrinkTimeoutSendsNotYet, splitSlotPrefetchActive, type SplitDrinkHold,
 } from '../utils/counterSplitDrink';
 import { useCounterPerk } from '../hooks/useCounterPerk';
-import { perkNewAutoCloseDeadline, perkNewIgnoreIdleClosed, type PerkNewIdleClosed } from '../utils/counterPerkNew';
+import { perkNewAutoCloseDeadline, perkNewIgnoreIdleClosed, perkNewShowKey, type PerkNewIdleClosed } from '../utils/counterPerkNew';
 import { CounterPerkNewOverlay } from '../components/counter/CounterPerkNew';
 import { counterDoneView, type CounterDoneView } from '../utils/counterDone';
 import { CounterDoneFace } from '../components/counter/CounterDoneFace';
@@ -722,7 +722,7 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
           // PC の受付端末頁の「いま更新」（2026-10-27）。果たすかどうかは入れ替えの効果が決める
           if (res.reloadRequestId) setForcedReloadId(res.reloadRequestId);
           if (res.session && (ignoreClearedSession(clearedSessionRef.current, res.session.id)
-              || perkNewIgnoreIdleClosed(perkIdleClosedRef.current, res.session.id, displayDetailsRev(res.session.displayJson)))) {
+              || perkNewIgnoreIdleClosed(perkIdleClosedRef.current, res.session.id, perkNewShowKey(res.session.displayJson)))) {
             // ③ 10 分で片付けた受付がまだ後端で生きている —— 拾わずに少し待って聞き直す（詰めて叩かない）
             await new Promise((r) => setTimeout(r, 5_000));
             continue;
@@ -2350,7 +2350,7 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
   const perkIdleDeadline = !splitDrink && awaitingPc ? perkNewCore?.idleDeadline ?? null : null;
   const perkIdleChoice = perkNewCore?.idleChoice ?? null;
   const perkIdleSession = session?.id ?? null;
-  const perkIdleRev = displayDetailsRev(session?.displayJson);
+  const perkIdleRev = perkNewShowKey(session?.displayJson);
   useEffect(() => {
     if (perkIdleDeadline == null || perkIdleSession == null) return;
     const id = window.setTimeout(() => {
@@ -2358,7 +2358,7 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
       if (perkIdleChoice) void sendPerkChoice(perkIdleSession, perkIdleChoice).catch(() => undefined);
       trackCounterUx('TAP', 'perk-new-idle-close');
       /* 後端の常駐（明細の確認）は PC が閉じる・印刷・次の受付まで生きている —— 空きの輪詢が同じ受付を拾い直して
-         特典の画面がすぐ戻らないよう、閉じた受付と明細の版を覚える。PC が明細を直して送り直せば版が変わり、また出る */
+         特典の画面がすぐ戻らないよう、閉じた受付と明細の版を覚える。PC が明細を直して送り直す・「再表示」を押すと印が変わり、また出る */
       perkIdleClosedRef.current = { id: perkIdleSession, rev: perkIdleRev };
       finish();
     }, Math.max(0, perkIdleDeadline - Date.now()));
@@ -2948,9 +2948,9 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
           ...declarationEnvelope(declaredNow()),
         }),
         'DETAILS',
-        choiceVersion || undefined,
-        seenDetailsRev,
-        perkNewPending && splitDrinkSessionId === session.id
+        ...((perkNewPending && splitDrinkSessionId === session.id ? [choiceVersion || undefined, seenDetailsRev, true] as const
+          : seenDetailsRev !== undefined ? [choiceVersion || undefined, seenDetailsRev] as const
+          : choiceVersion ? [choiceVersion] as const : []) as readonly [string?, string?, boolean?])
       );
       sent = true;
     } catch (error) {
