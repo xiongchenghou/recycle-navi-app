@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import urllib.parse
 import urllib.request
 
 
@@ -189,17 +190,33 @@ def green_pr_run(env, fetch=fetch_json):
 
     1.0 の合流は検査済みの提交をそのまま main へ早送りするので、提交号が同じなら中身も同じ（2026-12-10・方案 v3 2-1）。
     見るのは run 全体の success（必検 5 項だけでなく全 job）。fork から来た run は数えない。
+    PR の検査は「その時の目標枝との差分」で回すテストを選び、目標枝を main へ変えても回り直さない。だから
+    目標枝を変えたことのある PR と、同じ提交に PR の run が 1 回でないものは使わない（A 審 2026-12-10）。
     """
     if env.get("GITHUB_EVENT_NAME") != "push" or env.get("GITHUB_REF") != "refs/heads/main":
         return None
     try:
         repo, sha = env["GITHUB_REPOSITORY"], env["GITHUB_SHA"]
         url = (f"{env['GITHUB_API_URL']}/repos/{repo}/actions/workflows/ci.yml/runs"
-               f"?head_sha={sha}&event=pull_request&status=success")
-        for run in fetch(url, env["GH_TOKEN"])["workflow_runs"]:
-            if (run["head_sha"] == sha and run["event"] == "pull_request" and run["conclusion"] == "success"
-                    and (run["head_repository"] or {}).get("full_name") == repo):
-                return run["id"]
+               f"?head_sha={sha}&event=pull_request")
+        runs = fetch(url, env["GH_TOKEN"])["workflow_runs"]
+        if len(runs) != 1:
+            return None
+        run = runs[0]
+        if (run["head_sha"] != sha or run["event"] != "pull_request" or run["conclusion"] != "success"
+                or (run["head_repository"] or {}).get("full_name") != repo):
+            return None
+        # commits/<sha>/pulls は main に入った提交では 1 つしか返さず、別の PR になることがある（実測）。枝の名前から引く。
+        query = urllib.parse.urlencode({"state": "all", "head": f"{repo.split('/')[0]}:{run['head_branch']}"})
+        pulls = [p for p in fetch(f"{env['GITHUB_API_URL']}/repos/{repo}/pulls?{query}", env["GH_TOKEN"])
+                 if p["head"]["sha"] == sha]
+        if len(pulls) != 1 or pulls[0]["base"]["ref"] != "main":
+            return None
+        events = fetch(f"{env['GITHUB_API_URL']}/repos/{repo}/issues/{pulls[0]['number']}/events?per_page=100", env["GH_TOKEN"])
+        # 100 件で埋まっていたら続きがあるかもしれない＝読み切れていない
+        if len(events) >= 100 or any(e["event"].startswith(("base_ref_changed", "automatic_base_change_")) for e in events):
+            return None
+        return run["id"]
     except (KeyError, TypeError, ValueError, OSError) as exc:
         print(f"Cannot read earlier runs; checking normally: {exc!r}", file=sys.stderr)
     return None

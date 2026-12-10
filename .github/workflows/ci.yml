@@ -64,6 +64,12 @@ jobs:
     name: Select required checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # main への push で「同じ提交が PR で全緑か」を読むため（ci_changed_jobs.py の green_pr_run）。
+    # 🔴 ここを増やしたら nightly-full.yml の ci job も同じだけ増やす。呼ぶ側に無い権限を求めると起動ごと失敗する。
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     outputs:
       backend: ${{ steps.select.outputs.backend }}
       backend_tests: ${{ steps.select.outputs.backend_tests }}
@@ -84,6 +90,7 @@ jobs:
         env:
           CI_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           CI_FULL_RUN: ${{ inputs.full && 'true' || '' }}
+          GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/ci_changed_jobs.py
 
   # 🔴 後端は分片で並行に回す（2026-12-07・後端 30 分の解消・総司令「方案 B」）。

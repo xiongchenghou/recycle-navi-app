@@ -329,11 +329,21 @@ class GreenPrRunTest(unittest.TestCase):
     ENV = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/main", "GITHUB_REPOSITORY": "o/r",
            "GITHUB_SHA": "abc", "GITHUB_API_URL": "https://api.example", "GH_TOKEN": "t"}
     RUN = {"id": 7, "head_sha": "abc", "event": "pull_request", "conclusion": "success",
-           "head_repository": {"full_name": "o/r"}}
+           "head_branch": "integ/1", "head_repository": {"full_name": "o/r"}}
 
-    def ask(self, run=None, env=None):
-        runs = [] if run is None else [{**self.RUN, **run}]
-        return green_pr_run({**self.ENV, **(env or {})}, lambda url, token: {"workflow_runs": runs})
+    PULL = {"number": 5, "head": {"sha": "abc"}, "base": {"ref": "main"}}
+
+    def ask(self, run=None, env=None, runs=None, pulls=None, events=("mentioned", "merged")):
+        runs = runs if runs is not None else [] if run is None else [{**self.RUN, **run}]
+
+        def fetch(url, token):
+            if "/runs?" in url:
+                return {"workflow_runs": runs}
+            if url.endswith("/repos/o/r/pulls?state=all&head=o%3Ainteg%2F1"):
+                return [self.PULL] if pulls is None else pulls
+            self.assertIn("/issues/5/events", url)
+            return [{"event": e} for e in events]
+        return green_pr_run({**self.ENV, **(env or {})}, fetch)
 
     def test_same_commit_green_on_pr_is_not_run_again(self):
         self.assertEqual(self.ask({}), 7)
@@ -344,6 +354,29 @@ class GreenPrRunTest(unittest.TestCase):
         for run in ({"conclusion": "failure"}, {"conclusion": None}, {"head_sha": "def"}, {"event": "push"},
                     {"head_repository": {"full_name": "fork/r"}}, {"head_repository": None}):
             self.assertIsNone(self.ask(run), run)
+
+    def test_checks_selected_against_another_branch_do_not_count(self):
+        """別の枝に重ねた PR は、その枝との差分だけでテストが選ばれている。"""
+        for event in ("base_ref_changed", "automatic_base_change_succeeded"):
+            self.assertIsNone(self.ask({}, events=("mentioned", event)), event)
+        self.assertIsNone(self.ask({}, events=("mentioned",) * 100))
+        self.assertIsNone(self.ask(runs=[self.RUN, {**self.RUN, "id": 8}]))
+        self.assertIsNone(self.ask({}, pulls=[]))
+        self.assertIsNone(self.ask({}, pulls=[{**self.PULL, "base": {"ref": "x"}}]))
+        self.assertIsNone(self.ask({}, pulls=[self.PULL, {**self.PULL, "number": 6}]))
+        # 同じ名前の枝で前に出した PR（頭は別の提交）は数えない
+        self.assertEqual(self.ask({}, pulls=[self.PULL, {"number": 6, "head": {"sha": "def"}, "base": {"ref": "x"}}]), 7)
+
+    def test_workflow_hands_over_token_and_permissions(self):
+        """渡し忘れると黙って毎回回し直すだけになり、上の試験では気付けない。"""
+        ci = (REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        changes = ci.split("\n  changes:\n", 1)[1].split("\n  backend-test:\n", 1)[0]
+        self.assertIn("GH_TOKEN: ${{ github.token }}", changes)
+        nightly = (REPO / ".github/workflows/nightly-full.yml").read_text(encoding="utf-8")
+        caller = nightly.split("\n  ci:\n", 1)[1].split("\n  report:\n", 1)[0]
+        for scope in ("contents: read", "actions: read", "pull-requests: read"):
+            self.assertIn(f"      {scope}\n", changes)
+            self.assertIn(f"      {scope}\n", caller)
 
     def test_only_pushes_to_main_may_skip(self):
         for env in ({"GITHUB_EVENT_NAME": "pull_request"}, {"GITHUB_REF": "refs/heads/x"}):
