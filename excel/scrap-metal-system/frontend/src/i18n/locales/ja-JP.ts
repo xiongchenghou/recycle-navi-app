@@ -1538,6 +1538,7 @@ export const jaJP = {
   'slip.honninKakunin.label': '本人確認書',
   'slip.honninKakunin.failed': '本人確認書を作れませんでした',
   'slip.toast.sendDone': '{label} 送信完了',
+  'slip.toast.testNotSent': 'テスト伝票のため送信しません（メール・LINE・Slack）',
   'slip.toast.channelDisabled': '{label}：サーバー側で無効化されています（設定確認してください）',
   'slip.toast.sendFailed': '{label} 送信失敗：{reason}',
   'slip.toast.unknownError': '不明なエラー',

@@ -182,6 +182,25 @@ class SlipServiceVoidGuardTest {
     }
 
     @Nested
+    @DisplayName("テスト伝票からはどのチャネルでも送らない")
+    class TestSlipBlocked {
+
+        @org.junit.jupiter.params.ParameterizedTest(name = "{0} / {1}")
+        @org.junit.jupiter.params.provider.CsvSource({
+                "SAVED,email", "SAVED,line", "SAVED,slack",
+                "PRINTED,email", "PRINTED,line", "PRINTED,slack",
+                "LEDGER_CONFIRMED,slack"})
+        void testSlipIsReportedAsTest(String status, String channel) {
+            slipWithStatus(status).setIsTest(true);
+
+            Map<String, Object> result = slipService.executeActions(7L, Map.of(channel, true));
+
+            verify(notificationService, never()).notifySlipCreatedChannel(any(), anyString());
+            assertThat(result.get(channel)).isEqualTo("test");
+        }
+    }
+
+    @Nested
     @DisplayName("作廃でなければ従来どおり送る（過剰ブロックの回帰止め）")
     class LiveSlipStillSends {
 

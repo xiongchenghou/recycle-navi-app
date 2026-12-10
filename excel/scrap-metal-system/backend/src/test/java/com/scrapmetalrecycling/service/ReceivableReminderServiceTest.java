@@ -118,6 +118,33 @@ class ReceivableReminderServiceTest {
     class RunOnce {
 
         @Test
+        @DisplayName("テスト伝票の売掛はリマインドに入れない（同じ買主の本物だけを数える）")
+        void testSlipReceivableIsNotReminded() {
+            reminderOn();
+            ReceivableShipmentDTO test = row(1, 10L, "買主A", "9000", TODAY, null);
+            test.setTestSlip(true);
+            ReceivableShipmentDTO real = row(2, 10L, "買主A", "500", TODAY, null);
+            when(paymentService.listReceivableShipments()).thenReturn(List.of(test, real));
+            when(notificationService.notifyReceivableReminder(any(), any())).thenReturn(true);
+
+            Map<String, Object> r = service(true, 3).runOnce();
+
+            assertThat(r.get("targetShipments")).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("テスト伝票の売掛しか無ければ何も送らない")
+        void onlyTestSlipReceivablesSendNothing() {
+            reminderOn();
+            ReceivableShipmentDTO test = row(1, 10L, "買主A", "9000", TODAY, null);
+            test.setTestSlip(true);
+            when(paymentService.listReceivableShipments()).thenReturn(List.of(test));
+
+            assertThat(service(true, 3).runOnce().get("sent")).isEqualTo(false);
+            verify(notificationService, never()).notifyReceivableReminder(any(), any());
+        }
+
+        @Test
         @DisplayName("設定 OFF なら抽出すらしない")
         void disabledInSettings() {
             when(notificationSettingsService.get()).thenReturn(

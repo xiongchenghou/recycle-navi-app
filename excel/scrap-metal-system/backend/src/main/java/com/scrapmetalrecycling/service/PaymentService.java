@@ -586,12 +586,12 @@ public class PaymentService {
                 .filter(java.util.Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
-        Map<Long, Integer> slipNoById = slipIds.isEmpty()
+        Map<Long, com.scrapmetalrecycling.entity.Slip> slipById = slipIds.isEmpty()
                 ? java.util.Collections.emptyMap()
                 : slipMapper.selectBatchIds(slipIds).stream()
                         .collect(Collectors.toMap(
                                 com.scrapmetalrecycling.entity.Slip::getId,
-                                com.scrapmetalrecycling.entity.Slip::getSlipNo));
+                                java.util.function.Function.identity()));
 
         List<ReceivableShipmentDTO> out = new ArrayList<>();
         for (Shipment s : open) {
@@ -599,6 +599,7 @@ public class PaymentService {
             BigDecimal paid = paidByShipment.getOrDefault(s.getId(), BigDecimal.ZERO);
             BigDecimal remaining = due.subtract(paid);
             if (remaining.compareTo(BigDecimal.ZERO) <= 0) continue;
+            com.scrapmetalrecycling.entity.Slip slip = s.getSlipId() != null ? slipById.get(s.getSlipId()) : null;
 
             out.add(ReceivableShipmentDTO.builder()
                     .shipmentId(s.getId())
@@ -612,7 +613,8 @@ public class PaymentService {
                     .paymentDueDate(s.getPaymentDueDate())
                     .status(s.getStatus())
                     .slipId(s.getSlipId())
-                    .slipNo(s.getSlipId() != null ? slipNoById.get(s.getSlipId()) : null)
+                    .slipNo(slip != null ? slip.getSlipNo() : null)
+                    .testSlip(slip != null ? slip.getIsTest() : null)
                     .invoiceId(s.getInvoiceId())
                     .source(s.getSource())
                     .reminderNotifiedSeverity(s.getReminderNotifiedSeverity())

@@ -137,7 +137,9 @@ public class ReceivableReminderService {
             return result(false, 0, 0, "リマインダが設定で OFF になっています");
         }
 
-        List<ReceivableShipmentDTO> rows = paymentService.listReceivableShipments();
+        // テスト伝票の売掛は催収しない（画面の売掛金には従来どおり出る）
+        List<ReceivableShipmentDTO> rows = paymentService.listReceivableShipments().stream()
+                .filter(r -> !NotificationService.isBlockedTestSlip(r.getTestSlip())).toList();
 
         // 発火が要る行 = 段階が付き、かつ「最後に通知した段階」より上がっている行。
         // 期日スナップショットが現期日と食い違う行（再約定済み）は未通知として扱う —

@@ -3927,6 +3927,8 @@ public class SlipService {
      * （既存の {@code "disabled"} と同じ枠。前端の対応を待たずに後端だけで成立させるため）。</p>
      */
     static final String VOID_NOT_SENT = "作廃伝票のため送信しません";
+    /** テスト伝票の通知の結果。画面はこの値を見て「テスト伝票のため送信しません」と言う（成功・失敗のどちらにも見せない）。 */
+    static final String TEST_NOT_SENT = "test";
 
     /** 作廃済みか。通知系3経路の門番 */
     private static boolean isVoided(Slip slip) {
@@ -4113,6 +4115,8 @@ public class SlipService {
             if (isVoided(slip)) {
                 result.put("email", VOID_NOT_SENT);
                 log.warn("作廃伝票からのメール送信を拒否: slipNo={}", slip.getSlipNo());
+            } else if (NotificationService.isBlockedTestSlip(dto.getIsTest())) {
+                result.put("email", TEST_NOT_SENT);
             } else {
                 try {
                     boolean sent = notificationService.notifySlipCreatedChannel(dto, "EMAIL");
@@ -4128,6 +4132,8 @@ public class SlipService {
             if (isVoided(slip)) {
                 result.put("line", VOID_NOT_SENT);
                 log.warn("作廃伝票からの LINE 送信を拒否: slipNo={}", slip.getSlipNo());
+            } else if (NotificationService.isBlockedTestSlip(dto.getIsTest())) {
+                result.put("line", TEST_NOT_SENT);
             } else {
                 try {
                     boolean sent = notificationService.notifySlipCreatedChannel(dto, "LINE");
@@ -4143,14 +4149,14 @@ public class SlipService {
             if (isVoided(slip)) {
                 result.put("slack", VOID_NOT_SENT);
                 log.warn("作廃伝票からの Slack 送信を拒否: slipNo={}", slip.getSlipNo());
+            } else if (NotificationService.isBlockedTestSlip(dto.getIsTest())) {
+                result.put("slack", TEST_NOT_SENT);
             } else {
                 if (printedNow) {
                     // 今回の印刷で印刷済みになった: カードは COMMIT 後に notifyPrintedAfterCommit が送る
                     // （ここで送ると巻き戻った印刷でもカードが残る）。送らないと分かっている
-                    // 場合（テスト伝票・Slack 全体 OFF）は true を返さず、漏れを画面に出す
-                    if (Boolean.TRUE.equals(dto.getIsTest())) {
-                        result.put("slack", "test");
-                    } else if (!notificationService.isSlackEnabled()) {
+                    // 場合（Slack 全体 OFF）は true を返さず、漏れを画面に出す
+                    if (!notificationService.isSlackEnabled()) {
                         result.put("slack", "disabled");
                     } else {
                         result.put("slack", true);
@@ -4276,9 +4282,8 @@ public class SlipService {
      * 失敗しても印刷は止めない。</p>
      */
     private void notifyPrintedAfterCommit(SlipDTO dto) {
-        // テスト伝票（「テスト開始」で打った回）は業務の通知先へ自動では流さない。
-        // 操作員が開単画面で渠道を明示した便（executeActions の各チャネル）は従来どおり。
-        if (Boolean.TRUE.equals(dto.getIsTest())) return;
+        // テスト伝票（「テスト開始」で打った回）は通知しない（操作員が渠道を明示した便も executeActions が止める）。
+        if (NotificationService.isBlockedTestSlip(dto.getIsTest())) return;
         Runnable send = () -> {
             try {
                 notificationService.notifySlipPrinted(dto);

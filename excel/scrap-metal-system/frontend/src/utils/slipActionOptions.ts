@@ -308,3 +308,6 @@ export function canPrintSlip(slipStatus?: string | null): boolean {
 export function canEditSlipPhotos(slipStatus?: string | null): boolean {
   return slipStatus !== 'VOID';
 }
+
+/** 後端が「テスト伝票なので通知しない」と返す値（`SlipService.TEST_NOT_SENT`）。成功・失敗のどちらにも見せない。 */
+export const TEST_SLIP_NOT_SENT = 'test';
