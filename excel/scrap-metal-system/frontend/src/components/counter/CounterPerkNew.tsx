@@ -27,6 +27,8 @@ export interface CounterPerkNewView {
   onBackToPick: () => void;
   onSheet: (open: boolean) => void;
   onReviewShown?: () => void;
+  /** 画面のどこかに触れた（2 分の無操作を数え直す） */
+  onTouch?: () => void;
 }
 
 /** 動画: 届いていない・読めない → 静止画、それも無ければ置き札。札と釦はその間も押せる（⑧） */
@@ -91,7 +93,7 @@ export function CounterPerkNewOverlay(v: CounterPerkNewView) {
   if (state.sheet) {
     /* 明細を重ねて見ている: 下の明細頁がそのまま見える。戻る釦だけ浮かせる（同じ位置） */
     return (
-      <button type="button" data-testid="counter-perk-new-back-to-gift" onClick={() => v.onSheet(false)}
+      <button type="button" data-testid="counter-perk-new-back-to-gift" onClick={() => { v.onTouch?.(); v.onSheet(false); }}
               className="fixed right-[18px] top-[18px] z-[60] h-12 rounded-3xl bg-[#0071e3] px-5 text-[17px] font-semibold text-white">
         {t('counterTablet.perkNew.backToGift')}
       </button>
@@ -100,6 +102,7 @@ export function CounterPerkNewOverlay(v: CounterPerkNewView) {
   const chosen = typeof state.choice === 'number' ? items.find((i) => i.id === state.choice) ?? null : null;
   return (
     <div className="fixed inset-0 z-[60] grid grid-cols-[392px_1fr] bg-[#f5f5f7] text-[#1d1d1f]" role="dialog" aria-modal="true"
+         onPointerDownCapture={v.onTouch}
          data-testid="counter-perk-new" data-perk-new-review={state.review} data-perk-new-choice={state.choice ?? ''}>
       <Presenter muted={v.muted} />
       <div className="relative flex flex-col items-center justify-center gap-5 p-6">
