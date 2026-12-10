@@ -165,10 +165,12 @@ export function useCounterPerk(
   /* 全面を出したら PC へ「まだ選んでいます」（NONE）を 1 回送る（⑦）。後端は選んだ後の NONE を無視する */
   const newShownFor = useRef<string | null>(null);
   const [shownAt, setShownAt] = useState<{ sessionId: string; at: number } | null>(null);
+  /* 2 分の時計は画面が出るたびに起こす（PC が明細を直して確認し直した後に出直したときも・確認し直しの間の触れは特典の外） */
   useEffect(() => {
-    if (!newActive || !sessionId || newShownFor.current === sessionId) return;
-    newShownFor.current = sessionId;
+    if (!newActive || !sessionId) return;
     setShownAt({ sessionId, at: Date.now() });
+    if (newShownFor.current === sessionId) return;
+    newShownFor.current = sessionId;
     sendPerkChoice(sessionId, null).catch(() => undefined);
   }, [newActive, sessionId]);
   const onNewTouch = useCallback(() => updateNew((s) => perkNewTouch(s, Date.now())), [updateNew]);

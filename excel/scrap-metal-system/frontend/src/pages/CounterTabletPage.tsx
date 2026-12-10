@@ -2353,6 +2353,9 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
       if (!awaitingPcRef.current || currentSessionIdRef.current !== perkIdleSession) return;
       if (perkIdleChoice) void sendPerkChoice(perkIdleSession, perkIdleChoice).catch(() => undefined);
       trackCounterUx('TAP', 'perk-new-idle-close');
+      /* 後端の常駐（明細の確認）は PC が閉じる・印刷・次の受付まで生きている —— 空きの輪詢が同じ受付を拾い直して
+         特典の画面がすぐ戻らないよう、片付けた受付として覚える（拆単の 3 分・10 分の片付けと同じ） */
+      clearedSessionRef.current = perkIdleSession;
       finish();
     }, Math.max(0, perkIdleDeadline - Date.now()));
     return () => window.clearTimeout(id);

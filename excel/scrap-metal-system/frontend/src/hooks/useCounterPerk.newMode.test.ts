@@ -61,4 +61,16 @@ describe('🔴 新版は 2 分だれも触らなければ閉じる（N2・大王
     act(() => { hook.result.current.newView?.onChoose('DECLINED'); });
     expect(hook.result.current.newView?.idleChoice).toBeNull();
   });
+
+  it('🔴 確認し直して同じ受付の画面が出直したら、2 分はその時から（「まだ」は 1 回だけ）', async () => {
+    api.fetchPerkTray.mockResolvedValue({ ...TRAY, displayMode: 'NEW' });
+    const hook = renderHook(({ awaiting }) => useCounterPerk('s1', purchase('¥120,000'), false, awaiting), { initialProps: { awaiting: true } });
+    await act(async () => { await Promise.resolve(); });
+    expect(hook.result.current.newView?.idleDeadline).toBe(1_000_000 + 120_000);
+    hook.rerender({ awaiting: false });
+    vi.setSystemTime(1_300_000);
+    hook.rerender({ awaiting: true });
+    expect(hook.result.current.newView?.idleDeadline).toBe(1_300_000 + 120_000);
+    expect(api.sendPerkChoice.mock.calls.filter((c) => c[1] === null)).toHaveLength(1);
+  });
 });
