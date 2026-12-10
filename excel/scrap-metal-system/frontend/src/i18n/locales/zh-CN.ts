@@ -11286,7 +11286,6 @@ export const zhCN: Messages = {
   'counterTablet.perkNew.gotDeclined': '谢谢您',
   'counterTablet.perkNew.review': '方便的话，请在 Google 上给我们留个评价',
   'counterTablet.perkNew.change': '重新选择',
-  'counterTablet.perkNew.paused': '自动关闭：选好之前暂停',
   'counterTablet.perkNew.left': '{n} 秒后自动关闭',
   // 正中の大枠（D 草稿 U8wR34・大王 2026-10-26）: 帯と同じ言葉を 2 行に分けただけ
   'counterTablet.details.drinkBigLine1': '请拿身后的饮料。',

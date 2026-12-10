@@ -11272,7 +11272,7 @@ export const enUS: Messages = {
   'counterTablet.perk.bandTimeoutSub': 'Tap here to choose again',
   'counterTablet.perk.change': 'Change',
   'counterTablet.perk.backToDetails': 'Back to details',
-  'counterTablet.perkNew.sub': 'A thank-you gift. Please choose a drink you like.',
+  'counterTablet.perkNew.sub': 'A thank-you gift.\nPlease choose a drink you like.',
   'counterTablet.perkNew.title': 'A thank-you gift',
   'counterTablet.perkNew.tap': 'Tap to choose',
   'counterTablet.perkNew.decline': 'No thanks today',
@@ -11282,7 +11282,6 @@ export const enUS: Messages = {
   'counterTablet.perkNew.gotDeclined': 'Thank you',
   'counterTablet.perkNew.review': 'If you like, please leave us a Google review',
   'counterTablet.perkNew.change': 'Choose again',
-  'counterTablet.perkNew.paused': 'Auto close: paused until you choose',
   'counterTablet.perkNew.left': 'Closes in {n}s',
   // 正中の大枠（D 草稿 U8wR34・大王 2026-10-26）: 帯と同じ言葉を 2 行に分けただけ（声と一字も違えない）
   'counterTablet.details.drinkBigLine1': 'Please grab a drink from behind you.',

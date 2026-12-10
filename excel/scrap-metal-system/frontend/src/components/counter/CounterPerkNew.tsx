@@ -74,8 +74,8 @@ function Presenter({ muted }: { muted: boolean }) {
                onPlaying={onProgress} onTimeUpdate={onProgress} onEnded={() => setSubOn(false)}
                className={`absolute inset-0 h-full w-full object-cover ${video === 'playing' ? 'opacity-100' : 'opacity-0'}`} />
       )}
-      <p className={`absolute inset-x-4 bottom-4 rounded-[10px] bg-black/55 px-3 py-2 text-center text-[15px] text-white transition-opacity duration-500 ${subOn ? 'opacity-100' : 'opacity-0'}`}
-         style={{ textWrap: 'balance' }} data-testid="counter-perk-new-sub">
+      <p className={`absolute inset-x-4 bottom-4 whitespace-pre-line rounded-[10px] bg-black/55 px-3 py-2 text-center text-[15px] text-white transition-opacity duration-500 ${subOn ? 'opacity-100' : 'opacity-0'}`}
+         data-testid="counter-perk-new-sub">
         {t('counterTablet.perkNew.sub')}
       </p>
     </div>
@@ -161,8 +161,7 @@ export function CounterPerkNewOverlay(v: CounterPerkNewView) {
           </div>
         )}
         <p className="absolute bottom-[18px] left-6 m-0 text-[13px] text-[#86868b]" data-testid="counter-perk-new-close">
-          {v.closeSeconds != null ? t('counterTablet.perkNew.left', { n: v.closeSeconds })
-            : state.choice == null ? t('counterTablet.perkNew.paused') : ''}
+          {v.closeSeconds != null ? t('counterTablet.perkNew.left', { n: v.closeSeconds }) : ''}
         </p>
       </div>
     </div>

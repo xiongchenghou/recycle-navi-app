@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CounterPerkNewOverlay } from './CounterPerkNew';
 import type { PerkTray } from '../../api/counterPerks';
+import { useLayoutStore } from '../../stores/useLayoutStore';
 import {
   PERK_NEW_START, PERK_NEW_SUB_IDLE_MS, PERK_NEW_TO_REVIEW_MS, perkNewBackToPick, perkNewChoose, perkNewSheet, perkNewShowReview, type PerkNewChoice,
 } from '../../utils/counterPerkNew';
@@ -17,10 +18,10 @@ const tray = (n: number): PerkTray => ({
   displayMode: 'NEW',
 } as unknown as PerkTray);
 
-function Harness({ n = 2, reviewUrl = 'https://g.page/r/x' as string | null, onChoose = (_c: PerkNewChoice) => {}, onShown = () => {}, onTouch = () => {} }) {
+function Harness({ n = 2, reviewUrl = 'https://g.page/r/x' as string | null, onChoose = (_c: PerkNewChoice) => {}, onShown = () => {}, onTouch = () => {}, closeSeconds = null as number | null }) {
   const [s, setS] = useState(PERK_NEW_START);
   return (
-    <CounterPerkNewOverlay state={s} tray={tray(n)} reviewUrl={reviewUrl} muted closeSeconds={null}
+    <CounterPerkNewOverlay state={s} tray={tray(n)} reviewUrl={reviewUrl} muted closeSeconds={closeSeconds}
       onChoose={(c) => {
         onChoose(c);
         setS((p) => perkNewChoose(p, c, Date.now()));
@@ -43,7 +44,7 @@ describe('特典の新版（描画）', () => {
     render(<Harness onChoose={chose} onShown={shown} />);
     expect(screen.getAllByTestId('counter-perk-new-item')).toHaveLength(2);
     expect(screen.getByTestId('counter-perk-new-decline')).toBeTruthy();
-    expect(screen.getByTestId('counter-perk-new-close').textContent, '選ぶ前は「止まっています」').not.toBe('');
+    expect(screen.getByTestId('counter-perk-new-close').textContent, '選ぶ前は何も書かない（2 分の無操作で閉じる＝裁定 353）・場所は残す').toBe('');
 
     fireEvent.click(screen.getAllByTestId('counter-perk-new-item')[1]);
     expect(chose).toHaveBeenCalledWith(2);
@@ -163,5 +164,27 @@ describe('🔴 字幕は動画に付いて行く（話し終わる前に消さ�
     fireEvent.ended(video());
     fireEvent.timeUpdate(video());
     expect(subOn()).toBe(false);
+  });
+});
+
+describe('🔴 字幕の改行と左下の一行', () => {
+  const before = useLayoutStore.getState().locale;
+  afterEach(() => { useLayoutStore.setState({ locale: before }); });
+
+  it.each([
+    ['ja-JP', '感謝のプレゼントです。\nお好きなお飲み物をどうぞ。'],
+    ['en-US', 'A thank-you gift.\nPlease choose a drink you like.'],
+    ['zh-CN', '这是感谢您的礼物，请选您喜欢的饮料。'],
+  ] as const)('%s: 字幕は文の切れ目だけで改行する（語の途中で折らない）', (locale, text) => {
+    useLayoutStore.setState({ locale });
+    render(<Harness />);
+    const sub = screen.getByTestId('counter-perk-new-sub');
+    expect(sub.textContent).toBe(text);
+    expect(sub.className).toContain('whitespace-pre-line');
+  });
+
+  it('選んだ後の秒読みは今まで通り出る', () => {
+    render(<Harness closeSeconds={12} />);
+    expect(screen.getByTestId('counter-perk-new-close').textContent).toContain('12');
   });
 });
