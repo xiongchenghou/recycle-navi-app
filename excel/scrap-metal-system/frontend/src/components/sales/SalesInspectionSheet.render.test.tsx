@@ -66,7 +66,12 @@ const type = (input: HTMLElement, text: string) => {
   fireEvent.blur(input);
 };
 
+// 「今日」を固定する（期日超過の判断は jstToday() と比べる）。実時計のままだと、組の既定の期日（recv の 2026-12-10）を
+// 本物の今日が越えた日から ㊺ が赤くなった（2026-12-11 Nightly full）。Date だけ偽にし、待ち合わせ（setTimeout）は実時計のまま
+const TODAY = new Date('2026-11-20T12:00:00+09:00');
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: TODAY });
   vi.resetAllMocks();
   useLayoutStore.setState({ locale: 'ja-JP' });
   useAuthStore.setState({ operatorName: '架空担当' });
