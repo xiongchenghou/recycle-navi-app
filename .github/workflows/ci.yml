@@ -240,17 +240,22 @@ jobs:
   # 🔴 前端は 3 段に分けた（2026-11-12・CI 待ち 52 分の解消）。
   #    1 本の job で lint → typecheck → test → build を順に回すと、vitest だけで 46 分
   #    （run 43041358020: 1371 ファイル・Duration 2783s）かかり、全窓口の PR と発布が待たされていた。
-  #    - frontend-checks: lint / typecheck / build（従来と同じ手順・同じ順）
-  #    - frontend-test:   vitest を --shard で 6 つに割って並行に回す（2026-12-10 に 4 → 6）
+  #    - frontend-checks: lint と typecheck／build の 2 台
+  #    - frontend-test:   vitest を 6 つに割って並行に回す（2026-12-10 に 4 → 6・重いファイルは用例の単位で割る）
   #    - frontend:        <b>分支保護の必須検査そのもの</b>。名前は一字も変えないこと
   #                       （"Frontend (lint + typecheck + test + build)" が main の required check）。
   #                       上の 2 つの結果を集め、どれかが失敗・取消・誤って飛ばされたら赤にする。
   frontend-checks:
-    name: Frontend lint + typecheck + build
+    name: Frontend ${{ matrix.task }}
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # 2 台で並行（2026-12-10）。門は matrix 全体の結果を見るので、どちらが落ちても赤
+        task: [lint + typecheck, build]
     defaults:
       run:
         working-directory: excel/scrap-metal-system/frontend
@@ -269,13 +274,16 @@ jobs:
           cache-dependency-path: excel/scrap-metal-system/frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+        if: matrix.task != 'build'
       # tsc の堆の上限。既定は機の記憶の 1/4（8GB の runner で約 2GB）で、型検査がそこへ届いた
       # （2026-11-25 #1883: Mark-Compact 2042MB → heap out of memory・exit 134。型 67 万 → 79 万 / 2 週間）。
       # Vercel の構築機も 8GB で同じ壁なので vercel.json の buildCommand と揃えて動かすこと。
       - run: npm run typecheck
+        if: matrix.task != 'build'
         env:
           NODE_OPTIONS: --max-old-space-size=4096
       - run: npm run build
+        if: matrix.task == 'build'
         env:
           NODE_OPTIONS: --max-old-space-size=4096
 
@@ -314,7 +322,8 @@ jobs:
       #   （shoumeishoWording.guard「証件」が無い）が 2 本並走の揺れで 5.1 秒になり赤くなった
       #   （PR #1585・run 43116592589 分片 1）。固まった試験は 15 秒で従来どおり赤くなる。
       #   ⚠️ waitFor の待ちは触っていない（あちらは競合を隠すので伸ばさない規則のまま）。
-      # --reporter=json: この分片が<b>実際に</b>回したファイルの一覧を門へ渡す（取りこぼし検知）。
+      # --reporter=json: この分片が<b>実際に</b>回した用例を門へ渡す（取りこぼし検知）。
+      # どの片が何を回すかは frontend_test_shards.py が耗時表から決める（重いファイルは用例の単位で割る）。
       - name: Run vitest shard
         env:
           SHARD: ${{ matrix.shard }}
@@ -322,22 +331,15 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/frontend-shard"
-          mkdir -p "$out"
-          echo "$SHARD" > "$out/index.txt"
-          echo "$SHARD_TOTAL" > "$out/total.txt"
+          scripts="$GITHUB_WORKSPACE/.github/scripts"
           # 全量の一覧（--filesOnly は import しないので 1 秒未満）。⚠️ `vitest list` は --shard を無視する
-          npx vitest list --filesOnly | sort > "$out/all-files.txt"
-          (while sleep 5; do free -m | awk '/Mem/{print $7}' >> "$RUNNER_TEMP/memfree"; done) &
-          trap 'echo "MEM 最低可用 $(sort -n "$RUNNER_TEMP/memfree" | head -1) MB / $(nproc) 核"' EXIT
-          npm run test -- --shard="$SHARD/$SHARD_TOTAL" --maxWorkers=4 --testTimeout=15000 \
-            --reporter=default --reporter=json --outputFile.json="$out/report.json"
-          node -e '
-            const path = require("node:path");
-            const report = require(process.argv[1]);
-            for (const t of report.testResults) console.log(path.relative(process.cwd(), t.name));
-          ' "$out/report.json" | sort > "$out/ran-files.txt"
-          rm "$out/report.json"
-          echo "shard $SHARD/$SHARD_TOTAL ran $(wc -l < "$out/ran-files.txt") of $(wc -l < "$out/all-files.txt") test files"
+          npx vitest list --filesOnly > "$RUNNER_TEMP/files.txt"
+          python3 "$scripts/frontend_test_shards.py" plan --shard "$SHARD" --total "$SHARD_TOTAL" \
+            --files "$RUNNER_TEMP/files.txt" --weights "$GITHUB_WORKSPACE/.github/frontend-test-weights.tsv" --out "$out"
+          FRONTEND_SHARD_PLAN="$out/plan.json" npm run test -- --config vitest.ci.config.ts \
+            --shard="$SHARD/$SHARD_TOTAL" --maxWorkers=4 --testTimeout=15000 \
+            --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/report.json"
+          python3 "$scripts/frontend_test_shards.py" collect --report "$RUNNER_TEMP/report.json" --out "$out"
       - uses: actions/upload-artifact@v4
         with:
           name: frontend-shard-${{ matrix.shard }}
@@ -371,32 +373,27 @@ jobs:
           echo "lint+typecheck+build: $CHECKS_RESULT / test shards: $TEST_RESULT"
           test "$CHECKS_RESULT" = success
           test "$TEST_RESULT" = success
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.frontend == 'true'
       - uses: actions/download-artifact@v4
         if: needs.changes.outputs.frontend == 'true'
         with:
           pattern: frontend-shard-*
           path: shards
-      # 🔴 分片で 1 ファイルも漏れていないこと・二重に回っていないことを機械で確かめる。
-      #    各分片が実際に回したファイル（JSON 報告）を足し合わせ、全量の一覧と完全一致させる。
-      - name: Verify shards covered every test file exactly once
+      # 🔴 分片で 1 用例も漏れていないこと・二重に回っていないことを機械で確かめる。
+      #    各分片が実際に回したもの（JSON 報告）を足し合わせ、全量の一覧と完全一致させる。
+      - name: Verify shards ran every test exactly once
         if: needs.changes.outputs.frontend == 'true'
-        working-directory: shards
         run: |
-          set -euo pipefail
-          total=$(cat */total.txt | sort -u)
-          [[ "$total" =~ ^[1-9][0-9]*$ ]]   # 全分片が同じ分母を書いていること（空・食い違いは不可）
-          test "$(cat */index.txt | sort -n | paste -sd' ' -)" = "$(seq 1 "$total" | paste -sd' ' -)"
-          test "$(cat */all-files.txt | sort | uniq -c | awk '{print $1}' | sort -u)" = "$total"
-          all=$(ls -d */ | head -1)all-files.txt
-          for d in */; do echo "${d%/}: $(wc -l < "$d/ran-files.txt") files"; done
-          dup=$(cat */ran-files.txt | sort | uniq -d)
-          if [ -n "$dup" ]; then echo "::error::ran in more than one shard:"; echo "$dup"; exit 1; fi
-          if ! diff <(sort "$all") <(cat */ran-files.txt | sort); then
-            echo "::error::shards did not run exactly the full test file list ('<' = never ran, '>' = not in the list)"
-            exit 1
-          fi
-          test "$(wc -l < "$all")" -gt 0
-          echo "OK: $total shards ran all $(wc -l < "$all") test files exactly once"
+          python3 .github/scripts/frontend_test_shards.py gate --shards shards --weights-out merged.tsv
+          { head -2 .github/frontend-test-weights.tsv; cat merged.tsv; } > frontend-test-weights.tsv
+      # 片の釣り合いを取り直す材料（次に .github/frontend-test-weights.tsv を更新するとき使う）。
+      - uses: actions/upload-artifact@v4
+        if: needs.changes.outputs.frontend == 'true'
+        with:
+          name: frontend-test-weights
+          path: frontend-test-weights.tsv
+          retention-days: 14
 
   kaisha-web:
     name: Kaisha Web (lint + typecheck + test + build)
