@@ -12256,6 +12256,7 @@ export const jaJP = {
   'counterPerkPc.timeout': 'お客様はまだお選びではありません',
   'counterPerkPc.timeoutSub': 'お声がけください',
   'counterPerkPc.choosing': 'まだ選んでいます',
+  'counterPerkPc.unchosen': '未選択',
   'counterPerkPc.failed': '閉じられませんでした。もう一度押してください',
   'counterCompanyPc.failed': '送れませんでした。もう一度押してください',
   'counterCompanyPc.corrected': 'お客様が訂正',

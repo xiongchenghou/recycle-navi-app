@@ -191,18 +191,96 @@ class CounterPerkIntegrationTest {
     @DisplayName("新版（V238）: PC の札は表示だけ（statusOnly）・NONE は「まだ選んでいます」・選び直しで中身が替わる・旧版は今まで通り")
     void statusOnlyCueInNewMode() throws Exception {
         long tea = perk("お茶", drinks, true);
+        resident(visit);
         choices.customerChoice(visit, device, null);
         assertThat(choices.cuesOn(device)).singleElement().satisfies(cue -> assertThat(cue.statusOnly()).isFalse());
+        // N3②: 出ている札の見た目は営業中に切り替えても変わらない（選び直しても）
         perks.setDisplayMode("NEW", "admin1");
+        assertThat(choices.cuesOn(device)).singleElement().satisfies(cue -> assertThat(cue.statusOnly()).isFalse());
+        choices.customerChoice(visit, device, String.valueOf(tea));
         assertThat(choices.cuesOn(device)).singleElement().satisfies(cue -> {
+            assertThat(cue.statusOnly()).isFalse();
+            assertThat(cue.perkId()).isEqualTo(tea);
+        });
+        // 新版になってから出た札は新版の見た目。旧版へ戻しても変わらない
+        UUID second = visitOn(device, "PURCHASE", LocalDateTime.now());
+        resident(second);
+        choices.customerChoice(second, device, null);
+        perks.setDisplayMode("CLASSIC", "admin1");
+        assertThat(choices.cuesOn(device)).filteredOn(c -> c.sessionId().equals(second)).singleElement().satisfies(cue -> {
             assertThat(cue.statusOnly()).isTrue();
             assertThat(cue.choice()).isEqualTo("NONE");
         });
-        choices.customerChoice(visit, device, String.valueOf(tea));
-        assertThat(choices.cuesOn(device)).singleElement().satisfies(cue -> {
-            assertThat(cue.statusOnly()).isTrue();
-            assertThat(cue.perkId()).isEqualTo(tea);
-        });
+    }
+
+    private void resident(UUID session) {
+        jdbc.update("INSERT INTO counter_detail_confirmations (id, session_id, device_id, kind, confirmed_at, confirmed_rev, confirmed_total) "
+                + "VALUES (?, ?, ?, 'PURCHASE', ?, ?, 1000)", UUID.randomUUID(), session, device, LocalDateTime.now(), "f".repeat(64));
+    }
+
+    @Test
+    @DisplayName("🔴 新版の札（× なし）は iPad が閉じても残り、次の受付・出納帳への記入・出て 30 分の早い方で下りる（N3①・12-10 改め）。旧版は従来どおり")
+    void newModeCueEndsOnNextVisitOrAfterThirtyMinutes() {
+        perks.setDisplayMode("NEW", "admin1");
+        resident(visit);
+        choices.customerChoice(visit, device, "DECLINED");
+        // iPad が待機へ戻った（常駐の確認が閉じた）だけでは下ろさない —— 店員がまだ見ていないかもしれない
+        jdbc.update("UPDATE counter_detail_confirmations SET closed_at = ?, closed_reason = 'PC_CLOSED' WHERE session_id = ?", LocalDateTime.now(), visit);
+        assertThat(choices.cuesOn(device)).hasSize(1);
+        // 選び直しても 30 分は最初に出た時から（選び直しで延びない）
+        jdbc.update("UPDATE counter_sessions SET display_json = replace(display_json, '\"since\":\"', '\"since\":\"2000-01-01T00:00:00\",\"x\":\"') WHERE id = ?", visit);
+        assertThat(choices.cuesOn(device)).isEmpty();
+
+        UUID b = visitOn(device, "PURCHASE", LocalDateTime.now());
+        resident(b);
+        choices.customerChoice(b, device, null);
+        choices.customerChoice(b, device, "OMAKASE");
+        assertThat(choices.cuesOn(device)).extracting(CounterPerkChoiceService.PerkChoiceCue::sessionId).containsExactly(b);
+        // 次の受付が派単された → 下りる
+        visitOn(device, "PURCHASE", null);
+        jdbc.update("UPDATE counter_sessions SET created_at = created_at + interval '1 minute', status = 'IN_PROGRESS' "
+                + "WHERE device_id = ? AND id NOT IN (?, ?)", device, visit, b);
+        assertThat(choices.cuesOn(device)).isEmpty();
+
+        // 旧版で出た札は 30 分を過ぎても × か記入まで残る（従来どおり）
+        perks.setDisplayMode("CLASSIC", "admin1");
+        UUID c = visitOn(device, "PURCHASE", LocalDateTime.now());
+        jdbc.update("UPDATE counter_sessions SET created_at = created_at + interval '2 minute' WHERE id = ?", c);
+        choices.customerChoice(c, device, "OMAKASE");
+        jdbc.update("UPDATE counter_sessions SET display_json = replace(display_json, '\"since\":\"', '\"since\":\"2000-01-01T00:00:00\",\"x\":\"') WHERE id = ?", c);
+        assertThat(choices.cuesOn(device)).extracting(CounterPerkChoiceService.PerkChoiceCue::sessionId).containsExactly(c);
+    }
+
+    @Test
+    @DisplayName("新版の札の 30 分は最初に出た時から数える（選び直しで since が変わらない）")
+    void sinceIsKeptAcrossRechoice() throws Exception {
+        perks.setDisplayMode("NEW", "admin1");
+        choices.customerChoice(visit, device, null);
+        String first = shown().path("perkChoice").path("since").asText();
+        Thread.sleep(5);
+        choices.customerChoice(visit, device, "DECLINED");
+        assertThat(first).isNotBlank();
+        assertThat(shown().path("perkChoice").path("since").asText()).isEqualTo(first);
+    }
+
+    @Test
+    @DisplayName("🔴 2 分の無操作（UNCHOSEN）は選ぶ前だけ書ける・選んだ物を消さない・PC には UNCHOSEN（N2）")
+    void unchosenOnlyBeforeAChoice() {
+        perks.setDisplayMode("NEW", "admin1");
+        resident(visit);
+        choices.customerChoice(visit, device, null);
+        choices.customerChoice(visit, device, "UNCHOSEN");
+        assertThat(choices.cuesOn(device)).singleElement().satisfies(cue -> assertThat(cue.choice()).isEqualTo("UNCHOSEN"));
+        // 後から届いた「まだ」（NONE）で戻らない
+        choices.customerChoice(visit, device, null);
+        assertThat(choices.cuesOn(device)).singleElement().satisfies(cue -> assertThat(cue.choice()).isEqualTo("UNCHOSEN"));
+
+        UUID b = visitOn(device, "PURCHASE", LocalDateTime.now());
+        resident(b);
+        choices.customerChoice(b, device, "DECLINED");
+        choices.customerChoice(b, device, "UNCHOSEN");
+        assertThat(choices.cuesOn(device)).filteredOn(c -> c.sessionId().equals(b)).singleElement()
+                .satisfies(cue -> assertThat(cue.choice()).isEqualTo("DECLINED"));
     }
 
     @Test

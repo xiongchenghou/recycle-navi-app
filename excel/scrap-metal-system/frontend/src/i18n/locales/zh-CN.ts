@@ -12230,6 +12230,7 @@ export const zhCN: Messages = {
   'counterPerkPc.timeout': '客人还没有选',
   'counterPerkPc.timeoutSub': '请上前问一下',
   'counterPerkPc.choosing': '还在选',
+  'counterPerkPc.unchosen': '未选择',
   'counterPerkPc.failed': '没能关闭，请再按一次',
   'counterCompanyPc.failed': '发送失败，请再试一次',
   'counterCompanyPc.corrected': '客人已更正',

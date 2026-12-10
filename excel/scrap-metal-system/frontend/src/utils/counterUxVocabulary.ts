@@ -283,6 +283,7 @@ export const UX_CONTROLS = [
   'perk-new-close',
   'perk-new-decline',
   'perk-new-got',
+  'perk-new-idle-close',
   'perk-new-item',
   'perk-new-presenter',
   'perk-new-qr',

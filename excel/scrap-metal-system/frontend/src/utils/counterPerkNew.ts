@@ -73,9 +73,33 @@ export interface PerkNewState {
   review: boolean;
   /** 右上の「明細を見る」で明細を重ねている */
   sheet: boolean;
+  /** 客が最後に画面に触れた時刻（選ぶ・明細・どこでも）。2 分の無操作はここから数える（N2） */
+  touchedAt: number | null;
 }
 
-export const PERK_NEW_START: PerkNewState = { choice: null, chosenAt: null, review: false, sheet: false };
+export const PERK_NEW_START: PerkNewState = { choice: null, chosenAt: null, review: false, sheet: false, touchedAt: null };
+
+/**
+ * 新版の画面が出てから、または客が最後に触れてから<b>2 分</b>だれも触らなければ閉じて待機へ戻る（大王 2026-12-10 卡答「2 分钟没人碰就自动关」）。
+ * 秒読みも催促も出さない（客には見えない）。選ぶ前なら「結構です」と同じ扱い・PC は「未選択」。
+ */
+export const PERK_NEW_IDLE_CLOSE_MS = 120_000;
+
+/** 客が触れた（同じ時刻なら同じ物を返す） */
+export function perkNewTouch(s: PerkNewState, now: number): PerkNewState {
+  return s.touchedAt === now ? s : { ...s, touchedAt: now };
+}
+
+/** 無操作で閉じる時刻。画面が出ていない（出た時刻が無い）なら null */
+export function perkNewIdleDeadline(shownAt: number | null, s: PerkNewState): number | null {
+  if (shownAt == null) return null;
+  return Math.max(shownAt, s.touchedAt ?? shownAt, s.chosenAt ?? shownAt) + PERK_NEW_IDLE_CLOSE_MS;
+}
+
+/** 無操作で閉じるとき後端へ送る物。選ぶ前だけ「未選択」（選んだ物は消さない） */
+export function perkNewIdleChoice(s: PerkNewState): 'UNCHOSEN' | null {
+  return s.choice == null ? 'UNCHOSEN' : null;
+}
 
 /** 選ぶ・選び直す。同じ物をもう一度押しても時計は数え直す（押した＝まだ画面の前に居る） */
 export function perkNewChoose(s: PerkNewState, choice: PerkNewChoice, now: number): PerkNewState {
@@ -115,4 +139,16 @@ export function perkNewVideoMuted(familiarSilent: boolean): boolean {
 export function perkNewCardLook(s: PerkNewState, key: PerkNewChoice): 'idle' | 'selected' | 'dim' {
   if (s.choice == null) return 'idle';
   return s.choice === key ? 'selected' : 'dim';
+}
+
+/** 2 分の無操作で閉じた受付（id と、その時の明細の版） */
+export interface PerkNewIdleClosed { id: string; rev: string | undefined }
+
+/**
+ * 2 分の無操作で閉じた受付を、空きの輪詢がもう一度持って来たときに拾わないか（Codex #60・OCR改善 12-10）。
+ * 後端の常駐（明細の確認）はまだ生きているので同じ受付が返る —— 明細の版が同じなら拾わない（特典の画面がすぐ戻らない）。
+ * PC が明細を直して送り直した（版が変わった）・別の受付なら拾う（客にもう一度確認してもらう）。
+ */
+export function perkNewIgnoreIdleClosed(closed: PerkNewIdleClosed | null, incomingId: string, incomingRev: string | undefined): boolean {
+  return closed != null && closed.id === incomingId && closed.rev === incomingRev;
 }

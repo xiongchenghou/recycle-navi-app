@@ -17,7 +17,7 @@ const tray = (n: number): PerkTray => ({
   displayMode: 'NEW',
 } as unknown as PerkTray);
 
-function Harness({ n = 2, reviewUrl = 'https://g.page/r/x' as string | null, onChoose = (_c: PerkNewChoice) => {}, onShown = () => {} }) {
+function Harness({ n = 2, reviewUrl = 'https://g.page/r/x' as string | null, onChoose = (_c: PerkNewChoice) => {}, onShown = () => {}, onTouch = () => {} }) {
   const [s, setS] = useState(PERK_NEW_START);
   return (
     <CounterPerkNewOverlay state={s} tray={tray(n)} reviewUrl={reviewUrl} muted closeSeconds={null}
@@ -26,7 +26,7 @@ function Harness({ n = 2, reviewUrl = 'https://g.page/r/x' as string | null, onC
         setS((p) => perkNewChoose(p, c, Date.now()));
         setTimeout(() => setS((p) => perkNewShowReview(p, c)), PERK_NEW_TO_REVIEW_MS);
       }}
-      onBackToPick={() => setS(perkNewBackToPick)} onSheet={(o) => setS((p) => perkNewSheet(p, o))} onReviewShown={onShown} />
+      onBackToPick={() => setS(perkNewBackToPick)} onSheet={(o) => setS((p) => perkNewSheet(p, o))} onReviewShown={onShown} onTouch={onTouch} />
   );
 }
 
@@ -94,5 +94,13 @@ describe('特典の新版（描画）', () => {
     expect(screen.getByTestId('counter-perk-new-cards').getAttribute('data-count')).toBe('1');
     fireEvent.click(screen.getAllByTestId('counter-perk-new-item')[0]);
     expect(screen.getAllByTestId('counter-perk-new-item')[0].getAttribute('data-look')).toBe('selected');
+  });
+
+  it('🔴 画面のどこに触れても 2 分の時計を数え直す（N2）—— 札・明細・何も無い所', () => {
+    const touch = vi.fn();
+    render(<Harness onTouch={touch} />);
+    fireEvent.pointerDown(screen.getByTestId('counter-perk-new'));
+    fireEvent.pointerDown(screen.getAllByTestId('counter-perk-new-item')[0]);
+    expect(touch).toHaveBeenCalledTimes(2);
   });
 });
