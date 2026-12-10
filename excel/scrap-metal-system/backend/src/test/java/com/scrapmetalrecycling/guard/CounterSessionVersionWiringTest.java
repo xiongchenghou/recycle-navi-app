@@ -142,6 +142,8 @@ class CounterSessionVersionWiringTest {
         String[][] entries = {
                 {" confirm(UUID sessionId, UUID deviceId, String submittedJson, String completedStep)",
                         "confirm(sessionId,deviceId,submittedJson,completedStep,null);"},
+                {" confirm(UUID sessionId,UUID deviceId,String submittedJson,String completedStep,String operatorDocumentChoiceVersion,String seenDetailsRev)",
+                        "confirm(sessionId,deviceId,submittedJson,completedStep,operatorDocumentChoiceVersion,seenDetailsRev,false);"},
                 {" markStep(UUID sessionId, UUID deviceId, String enteringStep, String declaredJson)",
                         "markStep(sessionId,deviceId,enteringStep,declaredJson,null);"},
                 {" updateDisplay(UUID sessionId,String displayJson)",
@@ -173,7 +175,7 @@ class CounterSessionVersionWiringTest {
         for (String method : new String[] { "updateDisplay", "confirm", "saveDeclared", "markStep" }) {
             // 旧入口の転送だけでは通知したことにならない。更新する実装側を検査する。
             String signature = switch (method) {
-                case "confirm" -> " confirm(UUID sessionId,UUID deviceId,String submittedJson,String completedStep,String operatorDocumentChoiceVersion,String seenDetailsRev)";
+                case "confirm" -> " confirm(UUID sessionId,UUID deviceId,String submittedJson,String completedStep,String operatorDocumentChoiceVersion,String seenDetailsRev,boolean perkPending)";
                 case "markStep" -> " markStep(UUID sessionId,UUID deviceId,String enteringStep,String declaredJson,String operatorDocumentChoiceVersion)";
                 case "updateDisplay" -> " updateDisplay(UUID sessionId,String displayJson,List<CounterQuickVisitService.AssessmentLine> verificationItems)";
                 default -> " " + method + "(UUID sessionId";
