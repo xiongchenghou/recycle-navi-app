@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/useI18n';
 import type { PerkTray, PerkTrayItem } from '../../api/counterPerks';
 import {
-  PERK_NEW_POSTER_SRC, PERK_NEW_SUB_IDLE_MS, PERK_NEW_VIDEO_SRC, PERK_NEW_VOICE_POLL_MS, PERK_NEW_VOICE_WAIT_MS, perkNewCardLook, perkNewCards, type PerkNewChoice, type PerkNewState,
+  PERK_NEW_POSTER_SRC, PERK_NEW_SUB_IDLE_MS, PERK_NEW_VOICE_POLL_MS, PERK_NEW_VOICE_WAIT_MS, perkNewCardLook, perkNewCards, type PerkNewChoice, type PerkNewState,
 } from '../../utils/counterPerkNew';
 import { perkItemName } from '../../utils/counterPerkFlow';
 import { counterVoiceSpeaking } from '../../utils/counterVoiceBus';
+import { perkNewVideo, releasePerkNewVideo, startPerkNewVideo } from '../../utils/counterPerkNewVideo';
 import { ReviewQr } from './CounterReviewAsk';
 import { REVIEW_SHOWN_AFTER_MS } from '../../utils/counterReviewAsk';
 
@@ -52,7 +53,8 @@ function usePresenterStart(chosen: boolean): boolean {
 /** 動画: 届いていない・読めない → 静止画、それも無ければ置き札。札と釦はその間も押せる（⑧） */
 function Presenter({ muted, chosen }: { muted: boolean; chosen: boolean }) {
   const { t } = useI18n();
-  const ref = useRef<HTMLVideoElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLVideoElement | null>(null);
   const started = usePresenterStart(chosen);
   const [video, setVideo] = useState<'try' | 'playing' | 'failed'>('try');
   const [poster, setPoster] = useState(true);
@@ -60,26 +62,45 @@ function Presenter({ muted, chosen }: { muted: boolean; chosen: boolean }) {
      始まらない・止まったきりなら保険で消え、遅れて始まればまた出る（場所は取ったまま＝裁定 111） */
   const [subOn, setSubOn] = useState(true);
   const [progress, setProgress] = useState(0);
+  /* 動画の要素は「確定する」を押した時に声の許しを取った 1 個（utils/counterPerkNewVideo.ts）。ここで作らず、載せるだけ */
+  useEffect(() => {
+    const el = perkNewVideo();
+    ref.current = el;
+    el.dataset.testid = 'counter-perk-new-video';
+    el.className = 'h-full w-full object-cover';
+    const onProgress = () => {
+      if (el.ended) return;
+      setSubOn(true);
+      setProgress((n) => n + 1);
+    };
+    const onEnded = () => setSubOn(false);
+    const onError = () => setVideo('failed');
+    el.addEventListener('playing', onProgress);
+    el.addEventListener('timeupdate', onProgress);
+    el.addEventListener('ended', onEnded);
+    el.addEventListener('error', onError);
+    host.current?.appendChild(el);
+    return () => {
+      el.removeEventListener('playing', onProgress);
+      el.removeEventListener('timeupdate', onProgress);
+      el.removeEventListener('ended', onEnded);
+      el.removeEventListener('error', onError);
+      releasePerkNewVideo(el);
+    };
+  }, []);
   useEffect(() => {
     const el = ref.current;
     if (!el || !started) return;
-    el.muted = muted;
+    let live = true;
     /* 音つきが拒まれたら（iOS の自動再生）無音で流す。それも拒まれたら静止画のまま */
-    void el.play()?.then(() => setVideo('playing'))?.catch?.(() => {
-      el.muted = true;
-      void el.play()?.then(() => setVideo('playing'))?.catch?.(() => setVideo('failed'));
-    });
+    void startPerkNewVideo(el, muted).then((ok) => { if (live) setVideo(ok ? 'playing' : 'failed'); });
+    return () => { live = false; };
   }, [muted, started]);
   useEffect(() => {
     if (!started) return;
     const id = window.setTimeout(() => setSubOn(false), PERK_NEW_SUB_IDLE_MS);
     return () => window.clearTimeout(id);
   }, [progress, started]);
-  const onProgress = () => {
-    if (ref.current?.ended) return;
-    setSubOn(true);
-    setProgress((n) => n + 1);
-  };
   return (
     <div className="relative overflow-hidden bg-[linear-gradient(180deg,#e8ecef_0%,#d3dadf_60%,#c3a77d_60%,#d9bf95_100%)]" data-testid="counter-perk-new-presenter">
       {poster ? (
@@ -87,13 +108,8 @@ function Presenter({ muted, chosen }: { muted: boolean; chosen: boolean }) {
         <img src={PERK_NEW_POSTER_SRC} alt="" draggable={false} onError={() => setPoster(false)}
              className="absolute inset-0 h-full w-full object-cover" />
       ) : null}
-      {video !== 'failed' && (
-        // eslint-disable-next-line jsx-a11y/media-has-caption -- 一言の字幕は下の <p>（画面の言葉）で出す・声は日本語のまま（⑨）
-        <video ref={ref} src={PERK_NEW_VIDEO_SRC} playsInline preload="auto" data-testid="counter-perk-new-video"
-               onError={() => setVideo('failed')}
-               onPlaying={onProgress} onTimeUpdate={onProgress} onEnded={() => setSubOn(false)}
-               className={`absolute inset-0 h-full w-full object-cover ${video === 'playing' ? 'opacity-100' : 'opacity-0'}`} />
-      )}
+      {/* 一言の字幕は下の <p>（画面の言葉）で出す・声は日本語のまま（⑨） */}
+      <div ref={host} className={`absolute inset-0 ${video === 'playing' ? 'opacity-100' : 'opacity-0'}`} />
       <p className={`absolute inset-x-4 bottom-4 whitespace-pre-line rounded-[10px] bg-black/55 px-3 py-2 text-center text-[15px] text-white transition-opacity duration-500 ${started && subOn ? 'opacity-100' : 'opacity-0'}`}
          data-testid="counter-perk-new-sub">
         {t('counterTablet.perkNew.sub')}

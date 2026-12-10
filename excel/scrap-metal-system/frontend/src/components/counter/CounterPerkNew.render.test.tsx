@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CounterPerkNewOverlay } from './CounterPerkNew';
 import type { PerkTray } from '../../api/counterPerks';
 import * as voiceBus from '../../utils/counterVoiceBus';
+import { perkNewVideo, resetPerkNewVideoForTest, unlockPerkNewVideo } from '../../utils/counterPerkNewVideo';
 import { useLayoutStore } from '../../stores/useLayoutStore';
 import {
   PERK_NEW_START, PERK_NEW_SUB_IDLE_MS, PERK_NEW_TO_REVIEW_MS, PERK_NEW_VOICE_POLL_MS, PERK_NEW_VOICE_WAIT_MS, perkNewBackToPick, perkNewChoose, perkNewSheet, perkNewShowReview, type PerkNewChoice,
@@ -19,10 +20,10 @@ const tray = (n: number): PerkTray => ({
   displayMode: 'NEW',
 } as unknown as PerkTray);
 
-function Harness({ n = 2, reviewUrl = 'https://g.page/r/x' as string | null, onChoose = (_c: PerkNewChoice) => {}, onShown = () => {}, onTouch = () => {}, closeSeconds = null as number | null }) {
+function Harness({ n = 2, reviewUrl = 'https://g.page/r/x' as string | null, muted = true, onChoose = (_c: PerkNewChoice) => {}, onShown = () => {}, onTouch = () => {}, closeSeconds = null as number | null }) {
   const [s, setS] = useState(PERK_NEW_START);
   return (
-    <CounterPerkNewOverlay state={s} tray={tray(n)} reviewUrl={reviewUrl} muted closeSeconds={closeSeconds}
+    <CounterPerkNewOverlay state={s} tray={tray(n)} reviewUrl={reviewUrl} muted={muted} closeSeconds={closeSeconds}
       onChoose={(c) => {
         onChoose(c);
         setS((p) => perkNewChoose(p, c, Date.now()));
@@ -34,6 +35,8 @@ function Harness({ n = 2, reviewUrl = 'https://g.page/r/x' as string | null, onC
 
 beforeEach(() => {
   vi.useFakeTimers();
+  resetPerkNewVideoForTest();
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.reject(new Error('jsdom')));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
@@ -241,5 +244,62 @@ describe('🔴 先に鳴っている声（「お忘れ物」）が終わるま�
     wait(500);
     expect(pause).not.toHaveBeenCalled();
     expect(play).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('🔴 声の許し（iOS）: 押した時に許しを取った同じ要素を載せて鳴らす', () => {
+  const flush = () => act(async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); });
+  /** iOS の真似: 手勢の中で play() した要素だけ、後で声つきで鳴らせる */
+  let gesture = false;
+  const allowed = new WeakSet<HTMLMediaElement>();
+  const heard: { el: HTMLMediaElement; muted: boolean; ok: boolean }[] = [];
+  beforeEach(() => {
+    gesture = false;
+    heard.length = 0;
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+      if (gesture) allowed.add(this);
+      const ok = this.muted || allowed.has(this);
+      heard.push({ el: this, muted: this.muted, ok });
+      return ok ? Promise.resolve() : Promise.reject(new DOMException('', 'NotAllowedError'));
+    });
+  });
+  const press = async () => { gesture = true; unlockPerkNewVideo(); gesture = false; await flush(); };
+
+  it('許しを取ってあれば、手勢の外でも声つきで始まる・取る時は無音', async () => {
+    await press();
+    expect(heard).toEqual([{ el: perkNewVideo(), muted: true, ok: true }]);
+    render(<Harness muted={false} />);
+    await flush();
+    expect(screen.getByTestId('counter-perk-new-video')).toBe(perkNewVideo());
+    expect(heard.slice(1).map((h) => [h.muted, h.ok])).toEqual([[false, true]]);
+    expect(perkNewVideo().muted).toBe(false);
+  });
+
+  it('対照: 許しが無ければ声つきは拒まれ、無音＋字幕で流れる', async () => {
+    render(<Harness muted={false} />);
+    await flush();
+    expect(heard.map((h) => [h.muted, h.ok])).toEqual([[false, false], [true, true]]);
+    expect(screen.getByTestId('counter-perk-new-video').parentElement!.className).toContain('opacity-100');
+    expect(screen.getByTestId('counter-perk-new-sub').className).toContain('opacity-100');
+  });
+
+  it('客が全静なら、許しがあっても無音', async () => {
+    await press();
+    render(<Harness muted />);
+    await flush();
+    expect(heard.every((h) => h.muted)).toBe(true);
+  });
+
+  it('「明細を見る」で外したら止めて黙らせ頭へ戻す・戻ると声つきで頭から', async () => {
+    await press();
+    render(<Harness muted={false} />);
+    await flush();
+    const el = perkNewVideo();
+    el.currentTime = 3;
+    fireEvent.click(screen.getByTestId('counter-perk-new-see-details'));
+    expect([el.isConnected, el.muted, el.currentTime]).toEqual([false, true, 0]);
+    fireEvent.click(screen.getByTestId('counter-perk-new-back-to-gift'));
+    await flush();
+    expect([el.isConnected, el.muted]).toEqual([true, false]);
   });
 });
