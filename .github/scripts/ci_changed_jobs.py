@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Select CI jobs from changed paths; uncertainty always selects every job."""
 
+import json
 import os
 import subprocess
 import sys
+import urllib.request
 
 
 JOBS = ("backend", "frontend", "kaisha-web", "scanner-agent", "field-frontend", "scale-agent", "camera-agent",
@@ -175,9 +177,40 @@ def full_run_requested(env):
     return env.get("GITHUB_EVENT_NAME") in ("workflow_dispatch", "schedule") or env.get("CI_FULL_RUN") == "true"
 
 
+def fetch_json(url, token):
+    request = urllib.request.Request(url, headers={
+        "Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return json.load(response)
+
+
+def green_pr_run(env, fetch=fetch_json):
+    """main への push で、同じ提交号の CI が PR ですでに全緑ならその run の番号を返す。無い・読めないときは None＝普通に回す。
+
+    1.0 の合流は検査済みの提交をそのまま main へ早送りするので、提交号が同じなら中身も同じ（2026-12-10・方案 v3 2-1）。
+    見るのは run 全体の success（必検 5 項だけでなく全 job）。fork から来た run は数えない。
+    """
+    if env.get("GITHUB_EVENT_NAME") != "push" or env.get("GITHUB_REF") != "refs/heads/main":
+        return None
+    try:
+        repo, sha = env["GITHUB_REPOSITORY"], env["GITHUB_SHA"]
+        url = (f"{env['GITHUB_API_URL']}/repos/{repo}/actions/workflows/ci.yml/runs"
+               f"?head_sha={sha}&event=pull_request&status=success")
+        for run in fetch(url, env["GH_TOKEN"])["workflow_runs"]:
+            if (run["head_sha"] == sha and run["event"] == "pull_request" and run["conclusion"] == "success"
+                    and (run["head_repository"] or {}).get("full_name") == repo):
+                return run["id"]
+    except (KeyError, TypeError, ValueError, OSError) as exc:
+        print(f"Cannot read earlier runs; checking normally: {exc!r}", file=sys.stderr)
+    return None
+
+
 def main():
     if full_run_requested(os.environ):
         selected = set(JOBS)
+    elif run_id := green_pr_run(os.environ):
+        print(f"::notice::この提交は PR の CI（run {run_id}）で全部通っているので、main では回し直さない")
+        selected = set()
     else:
         try:
             paths = changed_paths(os.environ.get("CI_BASE_SHA"), os.environ["GITHUB_SHA"])

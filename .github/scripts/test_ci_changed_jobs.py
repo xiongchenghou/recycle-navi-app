@@ -5,7 +5,7 @@ from pathlib import Path
 import os
 
 from ci_changed_jobs import (ADDIN_READS_PC, BACKEND_GUARDS_READING, DOC_GUARDS, DOCS_RUN_FULL_BACKEND, FIELD_READS_PC, JOBS, ROOT,
-                             UI_TESTS_READ_BACKEND, full_run_requested, outputs, select_jobs)
+                             UI_TESTS_READ_BACKEND, full_run_requested, green_pr_run, outputs, select_jobs)
 
 REPO = Path(__file__).resolve().parents[2]
 BACKEND_TESTS = REPO / ROOT / "backend" / "src" / "test" / "java"
@@ -321,6 +321,40 @@ class UiTestsReadBackendTest(unittest.TestCase):
                          "Update UI_TESTS_READ_BACKEND in ci_changed_jobs.py")
         for path in found:
             self.assertTrue((REPO / path).is_file(), f"被读的文件不存在：{path}")
+
+
+class GreenPrRunTest(unittest.TestCase):
+    """main への push：同じ提交が PR で全緑のときだけ回し直しを省く。少しでも怪しければ普通に回す。"""
+
+    ENV = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/main", "GITHUB_REPOSITORY": "o/r",
+           "GITHUB_SHA": "abc", "GITHUB_API_URL": "https://api.example", "GH_TOKEN": "t"}
+    RUN = {"id": 7, "head_sha": "abc", "event": "pull_request", "conclusion": "success",
+           "head_repository": {"full_name": "o/r"}}
+
+    def ask(self, run=None, env=None):
+        runs = [] if run is None else [{**self.RUN, **run}]
+        return green_pr_run({**self.ENV, **(env or {})}, lambda url, token: {"workflow_runs": runs})
+
+    def test_same_commit_green_on_pr_is_not_run_again(self):
+        self.assertEqual(self.ask({}), 7)
+        self.assertNotIn("true", parse(outputs(set())).values())
+
+    def test_anything_else_runs_normally(self):
+        self.assertIsNone(self.ask())
+        for run in ({"conclusion": "failure"}, {"conclusion": None}, {"head_sha": "def"}, {"event": "push"},
+                    {"head_repository": {"full_name": "fork/r"}}, {"head_repository": None}):
+            self.assertIsNone(self.ask(run), run)
+
+    def test_only_pushes_to_main_may_skip(self):
+        for env in ({"GITHUB_EVENT_NAME": "pull_request"}, {"GITHUB_REF": "refs/heads/x"}):
+            self.assertIsNone(self.ask({}, env), env)
+
+    def test_unreadable_github_runs_normally(self):
+        def broken(url, token):
+            raise OSError("down")
+        self.assertIsNone(green_pr_run(self.ENV, broken))
+        self.assertIsNone(green_pr_run(self.ENV, lambda url, token: {}))
+        self.assertIsNone(green_pr_run({k: v for k, v in self.ENV.items() if k != "GH_TOKEN"}, None))
 
 
 class FullRunTest(unittest.TestCase):
