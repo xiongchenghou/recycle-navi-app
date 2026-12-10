@@ -349,9 +349,10 @@ public class CounterAgentController {
         return new PollResponse(session, device.deviceName(), devices.reloadRequestFor(device.id(), java.time.Instant.now()));
     }
 
-    public record ConfirmRequest(UUID sessionId,String submittedJson,String step,String operatorDocumentChoiceVersion,String seenDetailsRev) {
-        public ConfirmRequest(UUID sessionId,String submittedJson,String step) {this(sessionId,submittedJson,step,null,null);}
-        public ConfirmRequest(UUID sessionId,String submittedJson,String step,String operatorDocumentChoiceVersion) {this(sessionId,submittedJson,step,operatorDocumentChoiceVersion,null);}
+    public record ConfirmRequest(UUID sessionId,String submittedJson,String step,String operatorDocumentChoiceVersion,String seenDetailsRev,
+                                 /* 特典の新版がこの後すぐ出て、まだ選んでいない（古い iPad は送らない＝null） */ Boolean perkPending) {
+        public ConfirmRequest(UUID sessionId,String submittedJson,String step) {this(sessionId,submittedJson,step,null,null,null);}
+        public ConfirmRequest(UUID sessionId,String submittedJson,String step,String operatorDocumentChoiceVersion) {this(sessionId,submittedJson,step,operatorDocumentChoiceVersion,null,null);}
     }
     /**
      * {@code knownVersion} は「私がいま画面に出している版」。便3 後半の長ポーリング用。
@@ -500,7 +501,7 @@ public class CounterAgentController {
     public ResponseEntity<Void> confirm(HttpServletRequest http, @RequestBody ConfirmRequest body) {
         CounterDeviceService.VerifiedDevice device = requireDevice(http);
         // body.step() は「たった今終わった段」（下の /step とは意味が反対・§7.2d-2）
-        sessions.confirm(body.sessionId(),device.id(),body.submittedJson(),body.step(),body.operatorDocumentChoiceVersion(),body.seenDetailsRev());
+        sessions.confirm(body.sessionId(),device.id(),body.submittedJson(),body.step(),body.operatorDocumentChoiceVersion(),body.seenDetailsRev(),Boolean.TRUE.equals(body.perkPending()));
         return ResponseEntity.noContent().build();
     }
 

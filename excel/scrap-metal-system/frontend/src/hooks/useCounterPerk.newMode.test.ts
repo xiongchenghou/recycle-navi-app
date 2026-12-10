@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
 vi.mock('../api/counterPerks', () => api);
 
 import { useCounterPerk } from './useCounterPerk';
+import { resetPerkNewVideoForTest } from '../utils/counterPerkNewVideo';
 
 /** 新版の配線（A 審査 #57 N1・N2）: 後台の表示が新版・関のとき、旧版の盆と帯が動かないこと */
 const purchase = (total: string) =>
@@ -84,5 +85,34 @@ describe('🔴 新版は 2 分だれも触らなければ閉じる（N2・大王
     hook.rerender({ awaiting: true });
     expect(hook.result.current.newView?.idleDeadline).toBe(1_300_000 + 120_000);
     expect(api.sendPerkChoice.mock.calls.filter((c) => c[1] === null)).toHaveLength(1);
+  });
+});
+
+describe('🔴 案内の声の許し（iOS）は「確定する」を押したその場で取る', () => {
+  async function pressBeforeConfirm(displayMode: 'NEW' | 'CLASSIC' | 'OFF', total = '¥120,000') {
+    resetPerkNewVideoForTest();
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    api.fetchPerkTray.mockResolvedValue({ ...TRAY, displayMode });
+    const hook = renderHook(() => useCounterPerk('s1', purchase(total), false, false));
+    await act(async () => { await Promise.resolve(); });
+    expect(play, '押す前は動かさない').not.toHaveBeenCalled();
+    const button = document.body.appendChild(document.createElement('button'));
+    button.addEventListener('click', (e) => e.stopPropagation());
+    button.click();
+    const inGesture = play.mock.calls.length;   // click() は同期: ここまでに呼ばれていれば手勢の中
+    await act(async () => { await Promise.resolve(); });
+    button.click();
+    const total2 = play.mock.calls.length;
+    button.remove();
+    hook.unmount();
+    vi.restoreAllMocks();
+    return [inGesture, total2];
+  }
+  it('新版が出る客: 最初の一押しで 1 回だけ', async () => {
+    expect(await pressBeforeConfirm('NEW')).toEqual([1, 1]);
+  });
+  it.each([['CLASSIC', '¥120,000'], ['OFF', '¥120,000'], ['NEW', '¥20,000']] as const)('%s・%s（新版が出ない客）: 動画に触らない', async (mode, total) => {
+    expect(await pressBeforeConfirm(mode, total)).toEqual([0, 0]);
   });
 });

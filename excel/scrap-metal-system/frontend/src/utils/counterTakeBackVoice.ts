@@ -51,7 +51,7 @@ export const TAKE_BACK_CUES: Record<CounterTakeBackCue, Record<CounterVoiceLang,
 import { isCounterVoiceCueOn } from './counterVoiceSwitches';
 import { isCurrentFamiliarSilent } from './counterVoiceFamiliar';
 import { noteCounterVoiceBlocked, reportCounterVoiceAfterEffects, reportCounterVoiceSynth, watchCounterVoicePlay } from './counterVoiceTelemetry';
-import { abandonCounterVoiceRoute, counterVoiceAudio, counterVoiceLeadMs, isCounterVoiceCurrent, prepareAudibleCounterVoice, takeCounterVoice, unlockCounterVoiceElement } from './counterVoiceBus';
+import { abandonCounterVoiceRoute, counterVoiceAudio, counterVoiceLeadMs, isCounterVoiceCurrent, noteCounterVoiceLead, prepareAudibleCounterVoice, takeCounterVoice, unlockCounterVoiceElement } from './counterVoiceBus';
 
 /** OCR の録音の要素（頁の声と<b>同じ 1 個</b>）。鳴らすときに {@code src} を差し替える */
 function cueAudio(cue: CounterTakeBackCue, lang: CounterVoiceLang, makeAudio?: ((url: string) => HTMLAudioElement) | null): HTMLAudioElement | null {
@@ -161,6 +161,8 @@ export function playCounterTakeBackCue(
         }
       };
       if (lead > 0) {
+        // 間の終わりと言い始めの間に隙間を作らない（時計の遅れの分だけ長めに）
+        noteCounterVoiceLead(mine, lead + 200);
         setTimeout(() => {
           // 間のあいだに次の声・静音が来れば番が進んでいる —— 言わない
           if (!isCounterVoiceCurrent(mine) || !isCounterVoiceCueOn(cue) || isCurrentFamiliarSilent()) return;

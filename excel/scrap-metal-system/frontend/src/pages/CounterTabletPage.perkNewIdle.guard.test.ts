@@ -13,7 +13,14 @@ describe('CounterTabletPage: 特典の新版を 2 分の無操作で閉じる', 
     expect(body).not.toContain('clearedSessionRef');
   });
 
-  it('輪詢は版まで見て拾うか決める（PC が直して送り直した同じ受付はまた出る）', () => {
-    expect(src).toContain('perkNewIgnoreIdleClosed(perkIdleClosedRef.current, res.session.id, displayDetailsRev(res.session.displayJson))');
+  it('輪詢は版と再表示の印まで見て拾うか決める（PC が直して送り直した・「再表示」を押した同じ受付はまた出る）', () => {
+    expect(src).toContain('perkNewIgnoreIdleClosed(perkIdleClosedRef.current, res.session.id, perkNewShowKey(res.session.displayJson))');
+    expect(src).toContain('const perkIdleRev = perkNewShowKey(session?.displayJson);');
+  });
+
+  it('「確定する」の知らせに「この後すぐ新版が出て、まだ選んでいない」を添える（紙が先の店で、隙間に 30 秒が走らない）', () => {
+    const at = src.indexOf('await confirmCounterSession(');
+    expect(at).toBeGreaterThan(0);
+    expect(src.slice(at, src.indexOf('sent = true;', at))).toContain('perkNewPending && splitDrinkSessionId === session.id');
   });
 });

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.scrapmetalrecycling.config.ResourceNotFoundException;
+import com.scrapmetalrecycling.util.CounterPerkHold;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -55,6 +56,10 @@ public class CounterPerkChoiceService {
     static final String LEDGERED = "EXISTS (SELECT 1 FROM slips sl WHERE sl.ledger_confirmed_at IS NOT NULL AND (sl.id = s.slip_id "
             + "OR sl.id IN (SELECT cs.slip_id FROM counter_session_slips cs WHERE cs.session_id = s.id)))";
 
+    /** 上と同じ伝票のうち、いちばん早く記入した時刻（記入していなければ null） */
+    static final String LEDGERED_AT = "(SELECT MIN(sl.ledger_confirmed_at) FROM slips sl WHERE sl.id = s.slip_id "
+            + "OR sl.id IN (SELECT cs.slip_id FROM counter_session_slips cs WHERE cs.session_id = s.id))";
+
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final ZoneId JST = ZoneId.of("Asia/Tokyo");
 
@@ -89,20 +94,55 @@ public class CounterPerkChoiceService {
             throw new IllegalArgumentException("選んだ内容が読めません");
         }
         JsonNode prev = display.path(KEY);
+        boolean newMode = prev.isObject() && prev.has(NEW_MODE) ? prev.path(NEW_MODE).asBoolean() : "NEW".equals(perks.displayMode());
+        /* 🔴 新版は「印刷成功 → 記入」の後でも客が選んでいる途中のことがある（選ぶまで閉じない）。記入済みを理由に断るのは旧版だけ */
+        if (!newMode && Boolean.TRUE.equals(row.get("ledgered"))) throw new IllegalStateException("出納帳へ記入済みです");
+        LocalDateTime now = LocalDateTime.now(JST);
+        boolean answered = !List.of(NONE, UNCHOSEN).contains(next.path("choice").asText());
+        if (newMode && answered) next.put(CounterPerkHold.CHOSEN_AT, now.toString());
         if (prev.isObject() && prev.path("choice").asText().equals(next.path("choice").asText())
-                && prev.path("perkId").asLong(-1) == next.path("perkId").asLong(-1)) return;
+                && prev.path("perkId").asLong(-1) == next.path("perkId").asLong(-1)) {
+            // 同じ物の押し直し: 札はそのまま、閉じる 30 秒だけ数え直す（iPad の perkNewChoose と同じ）
+            if (newMode && answered) {
+                ((ObjectNode) prev).put(CounterPerkHold.CHOSEN_AT, now.toString());
+                jdbc.update("UPDATE counter_sessions SET display_json = ?, updated_at = ? WHERE id = ?", display.toString(), now, sessionId);
+                sessions.rescheduleForPerk(sessionId, prev, now);
+                sessions.wakeWaitersAfterCommit();
+            }
+            return;
+        }
         // 選んだ後に時間切れが来ても（平板の時計のずれ・再送）選んだ物を消さない
         if (NONE.equals(next.path("choice").asText()) && prev.isObject() && !NONE.equals(prev.path("choice").asText(NONE))) return;
         // 2 分の無操作（UNCHOSEN）は選ぶ前だけ。選んだ後に届いても選んだ物を消さない
         if (UNCHOSEN.equals(next.path("choice").asText()) && prev.isObject() && !NONE.equals(prev.path("choice").asText(NONE))) return;
-        String nowText = LocalDateTime.now(JST).toString();
+        String nowText = now.toString();
         next.put("at", nowText);
         next.put(SINCE, prev.isObject() && prev.hasNonNull(SINCE) ? prev.path(SINCE).asText() : nowText);
-        next.put(NEW_MODE, prev.isObject() && prev.has(NEW_MODE) ? prev.path(NEW_MODE).asBoolean() : "NEW".equals(perks.displayMode()));
+        next.put(NEW_MODE, newMode);
         display.set(KEY, next);
         jdbc.update("UPDATE counter_sessions SET display_json = ?, updated_at = ? WHERE id = ?",
-                display.toString(), LocalDateTime.now(JST), sessionId);
+                display.toString(), now, sessionId);
+        if (newMode) sessions.rescheduleForPerk(sessionId, next, now);
         sessions.wakeWaitersAfterCommit();
+    }
+
+    /**
+     * 明細の確定と同じ事務で「まだ選んでいます」を控える（iPad が「この後すぐ新版の全面を出す」と言ったとき）。
+     * 選んだ物が既に在れば残す（改単して確定し直した客にもう一度選ばせない）。
+     */
+    static void markPending(ObjectNode display, LocalDateTime now) {
+        JsonNode prev = display.path(KEY);
+        if (prev.isObject() && !List.of(NONE, UNCHOSEN).contains(prev.path("choice").asText(NONE))) return;
+        display.set(KEY, JSON.createObjectNode().put("choice", NONE).put("at", now.toString())
+                .put(SINCE, now.toString()).put(NEW_MODE, true));
+    }
+
+    /** 改単の送り直しで、新版の「まだ」「未選択」を下ろす（旧版と、選んだ物は触らない）。下ろしたら true */
+    static boolean dropUnanswered(ObjectNode display) {
+        JsonNode c = display.path(KEY);
+        if (!c.path(NEW_MODE).asBoolean() || !List.of(NONE, UNCHOSEN).contains(c.path("choice").asText())) return false;
+        display.remove(KEY);
+        return true;
     }
 
     /** PC（JWT）から: 札の ×。その時刻の選択だけを閉じる（後で「変更」されたら新しい札が出る） */
@@ -128,10 +168,11 @@ public class CounterPerkChoiceService {
         var rows = jdbc.queryForList(
                 "SELECT s.id, s.pc_tab_key, s.plate_no, s.display_json, "
                         + "EXISTS (SELECT 1 FROM counter_sessions n WHERE n.device_id = s.device_id AND n.id <> s.id "
-                        + "        AND n.created_at > s.created_at AND n.status IN ('PENDING','IN_PROGRESS','COMPLETED')) AS superseded "
+                        + "        AND n.created_at > s.created_at AND n.status IN ('PENDING','IN_PROGRESS','COMPLETED')) AS superseded, "
+                        + CounterDetailConfirmations.activeExists("s.id") + " AS on_ipad, " + LEDGERED_AT + " AS ledgered_at "
                         + "FROM counter_sessions s "
                         + "WHERE s.device_id = ? AND s.status IN ('IN_PROGRESS', 'COMPLETED') AND s.updated_at > ? "
-                        + "AND s.display_json LIKE ? AND NOT " + LEDGERED,
+                        + "AND s.display_json LIKE ?",
                 deviceId, LocalDateTime.now(JST).minusHours(CUE_WINDOW_HOURS), "%\"" + KEY + "\"%");
         List<PerkChoiceCue> out = new ArrayList<>();
         /* 特典の新版（大王 2026-12-09 ⑦）: PC は「選択：○○／今日は結構です／まだ選んでいます」を出すだけ（× も渡したも無い）。
@@ -145,11 +186,23 @@ public class CounterPerkChoiceService {
             /* N3①（12-10 改め）: 新版の札（× が無い）は iPad が閉じても下ろさない（店員がどれを持って行くか見る札）。
                同じ iPad へ次の受付が来た・出納帳へ記入した（上の SQL）・札が出て 30 分、のいちばん早い時に下りる。振込・後払いでも 12 時間居座らない */
             if (statusOnly && Boolean.TRUE.equals(row.get("superseded"))) continue;
+            String choice = c.path("choice").asText(NONE);
+            // 選ばないまま iPad が閉じた（店員が閉じた・上限）: もう選べないので「まだ選んでいます」で止めない
+            if (statusOnly && NONE.equals(choice) && !Boolean.TRUE.equals(row.get("on_ipad"))) choice = UNCHOSEN;
+            /* 記入したら下ろす（裁定 66）。ただし新版は「印刷成功 → 記入」の後に客が選ぶことがある ——
+               まだ選んでいる間と、記入より後に選んだ物は残す（下ろすと店員がどれを持って行くか分からない） */
+            LocalDateTime ledgeredAt = row.get("ledgered_at") instanceof java.sql.Timestamp t ? t.toLocalDateTime() : null;
+            if (ledgeredAt != null) {
+                LocalDateTime chosenAt = time(c.path("at").asText(null));
+                boolean stillNeeded = statusOnly && (NONE.equals(choice)
+                        || (!UNCHOSEN.equals(choice) && chosenAt != null && chosenAt.isAfter(ledgeredAt)));
+                if (!stillNeeded) continue;
+            }
             LocalDateTime since = time(c.path(SINCE).asText(c.path("at").asText(null)));
             if (statusOnly && since != null && since.isBefore(LocalDateTime.now(JST).minusMinutes(NEW_CUE_MINUTES))) continue;
             Long perkId = c.hasNonNull("perkId") ? c.path("perkId").asLong() : null;
             out.add(new PerkChoiceCue((UUID) row.get("id"), (String) row.get("pc_tab_key"), (String) row.get("plate_no"),
-                    c.path("choice").asText(NONE), perkId, c.path("nameJa").asText(null), c.path("nameEn").asText(null),
+                    choice, perkId, c.path("nameJa").asText(null), c.path("nameEn").asText(null),
                     c.path("drink").asBoolean(), perkId != null && perks.nameVoiceReady(perkId),
                     time(c.path("at").asText(null)), statusOnly));
         }
@@ -165,8 +218,6 @@ public class CounterPerkChoiceService {
             throw new ResourceNotFoundException("この受付はすでに終了しています");
         if (rows.getFirst().get("details_confirmed_at") == null)
             throw new IllegalStateException("明細の確認がまだです");
-        if (Boolean.TRUE.equals(rows.getFirst().get("ledgered")))
-            throw new IllegalStateException("出納帳へ記入済みです");
         return rows.getFirst();
     }
 

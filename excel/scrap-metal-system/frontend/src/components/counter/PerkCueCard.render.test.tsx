@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../api/counterPerks', () => ({ perkAdminApi: { photo: vi.fn().mockResolvedValue(null) } }));
 
+import { perkAdminApi } from '../../api/counterPerks';
 import PerkCueCard from './PerkCueCard';
 
 afterEach(cleanup);
@@ -26,4 +27,15 @@ describe('🔴 PC の特典札の ×（A 審査 #57 N1）', () => {
     render(<PerkCueCard cue={{ ...cue, choice: 'UNCHOSEN', statusOnly: true }} onClose={async () => 'ok'} />);
     expect(screen.getByTestId('perk-cue-card').getAttribute('data-perk-kind')).toBe('unchosen');
   });
+});
+
+describe('🔴 品の写真（PC の小卡で飲み物の上下が切れていた）', () => {
+  const photo = async (statusOnly: boolean) => {
+    vi.mocked(perkAdminApi.photo).mockResolvedValueOnce(new Blob(['x']));
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }));
+    render(<PerkCueCard cue={{ ...cue, choice: 'PERK', perkId: 1, nameJa: '見本', statusOnly }} onClose={async () => 'ok'} />);
+    return (await waitFor(() => screen.getByTestId('perk-cue-photo').querySelector('img') ?? Promise.reject(new Error('写真がまだ')))).className;
+  };
+  it('新版は全体を見せる', async () => { expect(await photo(true)).toContain('object-contain'); });
+  it('旧版の見え方は変えない', async () => { expect(await photo(false)).toContain('object-cover'); });
 });

@@ -37,6 +37,8 @@ export const COUNTER_VOICE_FADE_MS = 200;
 
 /** この端末で録音の声が一度でも聞こえたか（錠外しの空鳴らしは数えない） */
 let heardAny = false;
+/** 開口前の間に居る声 */
+let lead: { token: number; until: number } | null = null;
 
 /** 声の要素を登録する（作った時点で 1 回）。登録した要素は他の声が鳴るときに止められる */
 export function registerCounterVoiceElement(el: HTMLAudioElement): HTMLAudioElement {
@@ -321,6 +323,25 @@ export function currentCounterVoiceToken(): number {
   return current;
 }
 
+/**
+ * いま客に声が聞こえている（または言い始める直前）か。録音・開口前の間・合成音声の 3 つを見る。
+ * 終わりの知らせ（ended）に頼らない —— 止められた・切られた声でも、その時に false になる。
+ * ⚠️ 読み込みで固まった録音は true のままなので、待つ側は必ず上限を持つ。
+ */
+export function counterVoiceSpeaking(synth?: SpeechSynthesis | null): boolean {
+  if (lead && isCounterVoiceCurrent(lead.token) && Date.now() < lead.until) return true;
+  for (const el of elements) {
+    if (el.paused === false && !el.ended && !el.muted) return true;
+  }
+  const s = synth ?? (typeof window === 'undefined' ? null : window.speechSynthesis);
+  try { return s?.speaking === true || s?.pending === true; } catch { return false; }
+}
+
+/** 開口前の間に入った（この間も「言っている」に数える）。番が進めば自然に無効になる */
+export function noteCounterVoiceLead(token: number, ms: number): void {
+  lead = { token, until: Date.now() + ms };
+}
+
 /** 試験だけが使う */
 export function resetCounterVoiceBusForTest(): void {
   for (const t of fading.values()) clearTimeout(t);
@@ -331,5 +352,6 @@ export function resetCounterVoiceBusForTest(): void {
   routed = null;
   routeTried = false;
   heardAny = false;
+  lead = null;
   current = 0;
 }

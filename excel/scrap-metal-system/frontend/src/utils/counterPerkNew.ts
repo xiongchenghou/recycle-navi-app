@@ -28,6 +28,10 @@ export const PERK_NEW_TO_REVIEW_MS = 700;
 
 /** 動画が進まないまま字幕を出しておく上限（始まらない・止まったきり・読めない）。動画（約 5 秒）より長い */
 export const PERK_NEW_SUB_IDLE_MS = 8_000;
+/** 案内の動画が、先に鳴っている声（「お忘れ物」）の終わりを待つ上限。録音は 7.3 秒（間を含む）。固まった声でいつまでも待たない */
+export const PERK_NEW_VOICE_WAIT_MS = 9_000;
+/** 声が終わったかを見る間隔 */
+export const PERK_NEW_VOICE_POLL_MS = 100;
 
 /** 案内の動画（約 5 秒・frontend/public/perk/）。音は動画の音轨。読めなければ静止画・それも無ければ置き札 */
 export const PERK_NEW_VIDEO_SRC = '/perk/perk-new-1.mp4';
@@ -144,13 +148,21 @@ export function perkNewCardLook(s: PerkNewState, key: PerkNewChoice): 'idle' | '
   return s.choice === key ? 'selected' : 'dim';
 }
 
-/** 2 分の無操作で閉じた受付（id と、その時の明細の版） */
+/** iPad に出す 1 回ぶんの印: 明細の版＋PC の「再表示」の時刻（後端 `CounterSessionService.IPAD_RESHOWN_AT`）。どちらかが変われば、もう一度出す */
+export function perkNewShowKey(displayJson?: string | null): string {
+  try {
+    const d = JSON.parse(displayJson ?? '{}') as { detailsRev?: unknown; ipadReshownAt?: unknown } | null;
+    return JSON.stringify([d?.detailsRev ?? null, d?.ipadReshownAt ?? null]);
+  } catch { return JSON.stringify([null, null]); }
+}
+
+/** 2 分の無操作で閉じた受付（id と、その時の印 `perkNewShowKey`） */
 export interface PerkNewIdleClosed { id: string; rev: string | undefined }
 
 /**
  * 2 分の無操作で閉じた受付を、空きの輪詢がもう一度持って来たときに拾わないか（Codex #60・OCR改善 12-10）。
  * 後端の常駐（明細の確認）はまだ生きているので同じ受付が返る —— 明細の版が同じなら拾わない（特典の画面がすぐ戻らない）。
- * PC が明細を直して送り直した（版が変わった）・別の受付なら拾う（客にもう一度確認してもらう）。
+ * PC が明細を直して送り直した（版が変わった）・「再表示」を押した・別の受付なら拾う（客にもう一度確認してもらう）。
  */
 export function perkNewIgnoreIdleClosed(closed: PerkNewIdleClosed | null, incomingId: string, incomingRev: string | undefined): boolean {
   return closed != null && closed.id === incomingId && closed.rev === incomingRev;

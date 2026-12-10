@@ -67,7 +67,7 @@ export default function PerkCueCard({ cue, onClose }: { cue: CounterPerkChoiceCu
         <div className="relative mt-1 flex items-center gap-3">
           <span className="flex h-[72px] w-14 flex-none items-center justify-center overflow-hidden rounded-lg bg-black/40 ring-1 ring-[#f1d592]/60"
             data-testid="perk-cue-photo">
-            {photo ? <img src={photo} alt="" draggable={false} className="h-full w-full object-cover" />
+            {photo ? <img src={photo} alt="" draggable={false} className={`h-full w-full ${cue.statusOnly ? 'object-contain' : 'object-cover'}`} />
               : <span aria-hidden className="text-2xl">🥤</span>}
           </span>
           <span className="min-w-0 flex-1">

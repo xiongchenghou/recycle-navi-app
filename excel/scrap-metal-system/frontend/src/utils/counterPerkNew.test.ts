@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PERK_NEW_IDLE_CLOSE_MS, PERK_NEW_START, perkDisplayMode, perkNewIdleChoice, perkNewIdleDeadline, perkNewIgnoreIdleClosed, perkNewTouch, perkNewAutoCloseDeadline, perkNewBackToPick, perkNewCardLook, perkNewCards, perkNewChoose,
+  PERK_NEW_IDLE_CLOSE_MS, PERK_NEW_START, perkDisplayMode, perkNewIdleChoice, perkNewIdleDeadline, perkNewIgnoreIdleClosed, perkNewShowKey, perkNewTouch, perkNewAutoCloseDeadline, perkNewBackToPick, perkNewCardLook, perkNewCards, perkNewChoose,
   perkNewEligible, perkNewSheet, perkNewShowReview, perkNewVideoMuted,
 } from './counterPerkNew';
 import { splitVisitTotalYen } from './slipSplitTurn';
@@ -155,5 +155,13 @@ describe('🔴 2 分の無操作で閉じた受付を拾い直さない・PC が
   it('別の受付・閉じた受付が無いなら拾う', () => {
     expect(perkNewIgnoreIdleClosed({ id: 's1', rev: 'r1' }, 's2', 'r1')).toBe(false);
     expect(perkNewIgnoreIdleClosed(null, 's1', 'r1')).toBe(false);
+  });
+  it('PC の「再表示」は版が同じでも拾う（再表示の印が変わる）。印も版も同じなら拾わない', () => {
+    const before = JSON.stringify({ detailsRev: 'r1', perkChoice: { choice: 'NONE' } });
+    const closed = { id: 's1', rev: perkNewShowKey(before) };
+    expect(perkNewIgnoreIdleClosed(closed, 's1', perkNewShowKey(JSON.stringify({ detailsRev: 'r1', perkChoice: { choice: 'UNCHOSEN' } })))).toBe(true);
+    expect(perkNewIgnoreIdleClosed(closed, 's1', perkNewShowKey(JSON.stringify({ detailsRev: 'r1', ipadReshownAt: '2026-12-10T18:18:19' })))).toBe(false);
+    expect(perkNewIgnoreIdleClosed(closed, 's1', perkNewShowKey(JSON.stringify({ detailsRev: 'r2' })))).toBe(false);
+    expect(perkNewShowKey('壊れた字')).toBe(perkNewShowKey(null));
   });
 });

@@ -11,6 +11,7 @@ import {
   PERK_NEW_START, PERK_NEW_TO_REVIEW_MS, perkDisplayMode, perkNewIdleChoice, perkNewIdleDeadline, perkNewTouch, perkNewBackToPick, perkNewChoose, perkNewEligible, perkNewSheet, perkNewShowReview,
   type PerkNewChoice, type PerkNewState,
 } from '../utils/counterPerkNew';
+import { perkNewVideo, unlockPerkNewVideo } from '../utils/counterPerkNewVideo';
 
 /** 新版の特典（大王 2026-12-09）の、頁が足す物（口コミ・無音・秒）を除いた核 */
 export interface CounterPerkNewCore {
@@ -56,6 +57,8 @@ export function useCounterPerk(
   tier: CounterPerkTier; allDrink: boolean;
   /** 後台が新版（V238）で、この客に出すとき。旧版の view とは同時に出ない */
   newView: CounterPerkNewCore | null;
+  /** 「確定する」を押せば新版の全面が出て、まだ選んでいない（確定の知らせに添える。盆を取り終える前は false＝後から NONE が届く） */
+  newPending: boolean;
 } {
   const eligible = counterPerkTier(displayJson, corporateQuick) !== 'none';
   const [trayFor, setTrayFor] = useState<{ sessionId: string; tray: PerkTray | null } | null>(null);
@@ -177,6 +180,16 @@ export function useCounterPerk(
   const newShownAt = shownAt && shownAt.sessionId === sessionId ? shownAt.at : null;
   const onNewSheet = useCallback((open: boolean) => updateNew((s) => perkNewSheet(s, open)), [updateNew]);
 
+  /* 案内の声の許し（iOS）: 新版が出る客だけ、出る前に動画を用意し、押したその場（「確定する」・拆単の署名）で取る。
+     拆単は署名の後に自動で確定するので、釦 1 つに結ばず窓で拾う */
+  const newPending = newEligible && newState.choice == null;
+  useEffect(() => {
+    if (!newPending) return;
+    perkNewVideo();
+    window.addEventListener('click', unlockPerkNewVideo, true);
+    return () => window.removeEventListener('click', unlockPerkNewVideo, true);
+  }, [newPending]);
+
   const pay = counterDrinkPay(displayJson);
   const shown = active && tray && current;
   const cue = shown ? perkFlowCue(current, tray, pay) : null;
@@ -193,5 +206,6 @@ export function useCounterPerk(
     allDrink: tray?.allDrink ?? true,
     newView: newActive && tray ? { state: newState, tray, onChoose: onNewChoose, onBackToPick: onNewBack, onSheet: onNewSheet,
       onTouch: onNewTouch, idleDeadline: perkNewIdleDeadline(newShownAt, newState), idleChoice: perkNewIdleChoice(newState) } : null,
+    newPending,
   };
 }
