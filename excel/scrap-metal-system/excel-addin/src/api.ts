@@ -7,6 +7,7 @@ import { GATEWAY_DOWN } from './reach';
 import type { Change, LastChanged } from './pull';
 import type { WebSlip } from './webPull';
 import type { CandHit } from './candRow';
+import type { SyncRequest, SyncResult } from './saleLedger';
 
 /** 拉回の通信の待ちの上限（5 秒ごとの拉回が溜まらないように） */
 function pullLimit(ms = 8_000): AbortSignal {
@@ -158,6 +159,9 @@ export function createApi(base: string, getToken: () => string | undefined, fetc
     updateSlip: (slipNo: number, baseVersion: number, slip: unknown, force = false) =>
       // 応答は 1 枚目の伝票そのもの（id・slipNo・version・items…）＋ slips（束の全枚）＋ voided
       call<any>(`/excel/slips/${slipNo}`, { method: 'PUT', body: JSON.stringify({ baseVersion, force, slip }) }),
+    /** 売鉄記録を送る（裁定 307）。同じ snapshotId の送り直しは後端が一度だけ反映する */
+    saleLedgerSync: (body: SyncRequest) =>
+      call<SyncResult>('/excel/sale-ledger/sync', { method: 'POST', body: JSON.stringify(body) }),
   };
 }
 
