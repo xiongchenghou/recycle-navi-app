@@ -103,6 +103,27 @@ class NotificationServiceSlipCorrectionTest {
         return html;
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(Kind.class)
+    @DisplayName("🔴 テスト伝票は訂正カードも送らない（原カードが届いていても）・本物の伝票は同じ条件で送る")
+    void testSlipNeverSendsCorrectionCard(Kind kind) {
+        cardSent("SLIP_CREATED:42");
+        cardSent("SLIP_CREATED:42:P0");
+        SlipDTO test = slip("129530");
+        test.setIsTest(true);
+
+        service.notifySlipCorrectionAfterCommit(kind, test, "佐藤", "テスト");
+
+        verify(service, never()).deliverSlipCorrection(any(), any(), any(), any(), any());
+        verify(deliveryLedger, never()).claim(anyString(), anyString(), anyString(), any(), anyString(), any());
+
+        // 対照: 同じ中身で本物の伝票なら、送る処理まで進む（上の never が「そもそも届かない」で緑になっていない証拠）
+        SlipDTO real = slip("129530");
+        real.setIsTest(false);
+        service.notifySlipCorrectionAfterCommit(kind, real, "佐藤", "テスト");
+        verify(service).deliverSlipCorrection(eq(kind), eq(real), eq("佐藤"), any(), eq("テスト"));
+    }
+
     @Test
     @DisplayName("作廃: 原カードが SENT なら SLIP_CORRECTION:VOID:id:版 で赤いカード（理由・操作人つき）")
     void voidAfterSentCard() {
