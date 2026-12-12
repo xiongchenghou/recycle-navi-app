@@ -1398,6 +1398,33 @@ describe('actual SlipForm agent print wiring', () => {
     expect(screen.getByRole('dialog', { name: '印刷結果の確認' })).toBeTruthy();
   });
 
+  it('🔴 未保存で「印刷・記入」: 通知は受付の結び付け（テスト伝票の印もここで付く）が終わってから送る・紙はそれを待たない', async () => {
+    useSlipActionStore.getState().setAll({ doPrint: true, doEmail: true, doLine: true,
+      doSlack: false, doLedger: false, doSaleRecord: false });
+    await confirmedNewReceipt(false);
+    let finishAttach!: () => void;
+    liveCounter.attach.mockImplementation((_session, slipId) => new Promise(resolve => { finishAttach = () => {
+      liveCounter.session = { ...liveCounter.session!, slipId }; resolve({ attempted: true, handedOver: true }); }; }));
+    fireEvent.click(document.querySelector('[data-tour="btn-execute"]')!);
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    expect(slipCreate).toHaveBeenCalledTimes(1);
+    expect(liveCounter.attach).toHaveBeenCalled();
+    expect(executeActions, '結び付けの前に通知を送った').not.toHaveBeenCalled();
+    await act(async () => { finishAttach(); await vi.advanceTimersByTimeAsync(300); });
+    expect(executeActions).toHaveBeenCalledExactlyOnceWith(77, { print: false, email: true, line: true, slack: false, ledger: false });
+    expect(printPdf).toHaveBeenCalledExactlyOnceWith(77, { reprint: false });
+  });
+  it('🔴 結び付けが返らなくても、通知は上限まで待ってから送る（営業を止めない）', async () => {
+    useSlipActionStore.getState().setAll({ doPrint: true, doEmail: true, doLine: false,
+      doSlack: false, doLedger: false, doSaleRecord: false });
+    await confirmedNewReceipt(false);
+    liveCounter.attach.mockImplementation(() => new Promise(() => {}));
+    fireEvent.click(document.querySelector('[data-tour="btn-execute"]')!);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(executeActions).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+    expect(executeActions).toHaveBeenCalledTimes(1);
+  });
   it('新客の電話補完が終わる前に伝票保存・印刷を並行送信しない', async () => {
     api.create.mockResolvedValue({ data: { ...A, name: '入力客' } });
     let finishFill!: (result: object) => void;

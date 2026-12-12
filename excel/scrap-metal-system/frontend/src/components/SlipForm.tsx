@@ -490,6 +490,12 @@ function CellClearButton({ onClear }: { onClear: () => void }) {
 
 /** 印刷前に署名の結び付け（attach-slip）の完了を待つ上限（ms）。超えたら待たずに印刷し、画面で言う */
 const PRINT_WAIT_FOR_SIGNATURE_MS = 5000;
+/**
+ * 通知（メール・LINE・Slack）を送る前に、受付の結び付け（attach-slip）を待つ上限。
+ * テスト伝票の印（slips.is_test）は結び付けで付くので、待たずに送ると後端はまだ本物の伝票と見て送ってしまう。
+ * 上限を過ぎたら送る（営業を止めない）。紙はこの待ちと関係なく出る。
+ */
+const NOTIFY_WAIT_FOR_COUNTER_LINK_MS = PRINT_WAIT_FOR_SIGNATURE_MS;
 
 /** tab が無い間の明細（参照を固定して、選択の統計を無駄に作り直さない） */
 const NO_ITEMS: SlipFormItem[] = [];
@@ -6439,6 +6445,9 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
       const nonPrintParts: string[] = [];
       const sendNotifications = async (): Promise<boolean> => {
         if (!(flags.doEmail || flags.doLine || flags.doSlack)) return true;
+        // 🔴 保存直後は受付の結び付けがまだ走っている。終わる前に送るとテスト伝票でもメール・LINE が出る
+        //    （テストの印は結び付けで付く）。上限つきで待ってから送る。紙はこの待ちを待たない（印刷は別に進む）
+        await awaitBounded(counterLinkPendingRef.current, NOTIFY_WAIT_FOR_COUNTER_LINK_MS);
         try {
           const r = await slipApi.executeActions(slipId, {
             print: false,
