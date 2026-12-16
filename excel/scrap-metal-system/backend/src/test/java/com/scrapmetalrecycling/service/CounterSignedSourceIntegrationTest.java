@@ -126,10 +126,10 @@ class CounterSignedSourceIntegrationTest {
         jdbc.update("UPDATE slip_legal_ledger SET customer_id=? WHERE slip_id=?",target,slip);
         var printed=new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者");
         assertThat(printed.intakeId()).isEqualTo(intake);
-        assertThat(text(printed.pdf())).contains("合成人物","運転免許証");
+        assertThat(flat(printed.pdf())).contains("合成人物","運転免許証").doesNotContain("現在の伝票のお客様");
     }
 
-    @Test @DisplayName("署名後に別の顧客へ付け替えた伝票は、署名した人の資料だけで刷り、付け替えを書き添える")
+    @Test @DisplayName("署名後に別の顧客へ付け替えた伝票は、署名時の資料だけで刷り、今の顧客と一致しないことを書き添える")
     void reassignedIndividualPrintsOnlySigner() throws Exception {
         sign(display); linkAndLedger();
         signedSource("{\"partyKind\":\"INDIVIDUAL\",\"confirmedPerson\":{\"name\":\"合成人物\",\"address\":\"合成住所\",\"phone\":\"070-1111-1111\"},"
@@ -137,16 +137,17 @@ class CounterSignedSourceIntegrationTest {
         reassignLedger("INDIVIDUAL","別の登録");
         var printed=new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者");
         assertThat(printed.intakeId()).isEqualTo(intake);
-        assertThat(text(printed.pdf())).contains("合成人物","合成住所","070-1111-1111","運転免許証","お客様が変更されています","内容は台帳に記録")
-                .doesNotContain("別の登録","別住所","080-9999-9999","別職業","03-9999-9999");
+        assertThat(flat(printed.pdf())).contains("合成人物","合成住所","070-1111-1111","運転免許証","内容は台帳に記録",
+                        "署名時に受付の画面に出ていた","「別の登録」で、一致しません。要確認")
+                .doesNotContain("署名した方","別住所","080-9999-9999","別職業","03-9999-9999");
     }
 
     @Test @DisplayName("付け替え先が法人でも、個人として署名した人を会社の来店者にしない")
     void reassignedToCompanyStaysIndividual() throws Exception {
         sign(display); linkAndLedger();
         reassignLedger("CORPORATE","株式会社別会社");
-        assertThat(text(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf())).contains("合成人物","合成住所")
-                .doesNotContain("株式会社別会社","別住所","来店者の氏名","080-9999-9999","別職業","03-9999-9999");
+        assertThat(flat(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf())).contains("合成人物","合成住所","「株式会社別会社」で、一致しません")
+                .doesNotContain("別住所","来店者の氏名","080-9999-9999","別職業","03-9999-9999");
     }
 
     @Test @DisplayName("法人で署名した伝票は、署名時の会社と来店者で刷る（付け替え先の個人を混ぜない）")
@@ -155,17 +156,35 @@ class CounterSignedSourceIntegrationTest {
         signedSource("{\"partyKind\":\"CORPORATE\",\"declared\":{\"party\":\"CORPORATE\",\"company\":{\"name\":\"株式会社合成\",\"address\":\"合成本店\",\"phone\":\"03-1111-1111\"},"
                 + "\"contact\":{\"name\":\"合成人物\",\"phone\":\"070-1111-1111\"}}}");
         reassignLedger("INDIVIDUAL","別の登録");
-        assertThat(text(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf()))
-                .contains("株式会社合成","合成本店","03-1111-1111","来店者の氏名","合成人物","070-1111-1111")
-                .doesNotContain("別の登録","別住所","080-9999-9999","別職業","03-9999-9999");
+        assertThat(flat(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf()))
+                .contains("株式会社合成","合成本店","03-1111-1111","来店者の氏名","合成人物","070-1111-1111","「別の登録」で、一致しません")
+                .doesNotContain("別住所","080-9999-9999","別職業","03-9999-9999");
     }
 
     @Test @DisplayName("署名時に無い電話・職業は、付け替え先の値で埋めない")
     void reassignedLeavesUnsignedFieldsEmpty() throws Exception {
         sign(display); linkAndLedger();
         reassignLedger("INDIVIDUAL","別の登録");
-        assertThat(text(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf())).contains("合成人物","未取得")
+        assertThat(flat(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf())).contains("合成人物","未取得")
                 .doesNotContain("080-9999-9999","別職業");
+    }
+
+    @Test @DisplayName("付け替え先が同じ氏名の別登録なら「一致しません」と書かない（空白の違いは同じ氏名）")
+    void reassignedToSameNameIsNotCalledMismatch() throws Exception {
+        sign(display); linkAndLedger();
+        reassignLedger("INDIVIDUAL","合成　人物");
+        assertThat(flat(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf()))
+                .contains("顧客登録が変更されています","現在の伝票のお客様も").doesNotContain("一致しません","別住所");
+    }
+
+    @Test @DisplayName("区分を控えていない会社の署名も、付け替え先が個人なら会社と来店者で刷る")
+    void reassignedFromCompanyWithoutKindStaysCompany() throws Exception {
+        jdbc.update("UPDATE customers SET customer_kind='CORPORATE' WHERE id=?",customer);
+        sign(display); linkAndLedger();
+        signedSource("{\"partyKind\":\"\",\"declared\":{\"company\":{\"name\":\"株式会社合成\",\"address\":\"合成本店\"}}}");
+        reassignLedger("INDIVIDUAL","別の登録");
+        assertThat(flat(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf()))
+                .contains("株式会社合成","合成本店","来店者の氏名","「別の登録」で、一致しません").doesNotContain("別住所");
     }
 
     /** 署名行の凍結資料へ欄を足す（受付の形ごとの違いを作る） */
@@ -189,7 +208,8 @@ class CounterSignedSourceIntegrationTest {
         jdbc.update("INSERT INTO customer_merges(source_customer_id,target_customer_id,reason) VALUES (?,?,'合成'),(?,?,'合成')",
                 customer,middle,middle,last);
         jdbc.update("UPDATE slip_legal_ledger SET customer_id=? WHERE slip_id=?",last,slip);
-        assertThat(text(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf())).contains("合成人物","運転免許証");
+        assertThat(flat(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf())).contains("合成人物","運転免許証")
+                .doesNotContain("現在の伝票のお客様");
     }
 
     private static long otherCustomer(String name) {
@@ -395,6 +415,9 @@ class CounterSignedSourceIntegrationTest {
         ImageIO.write(new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB), "png", out);
         return out.toByteArray();
     }
+    /** 紙の幅で折り返した文を 1 続きにして読む（注記は欄の幅で必ず折れる） */
+    private static String flat(byte[] bytes) throws Exception { return text(bytes).replaceAll("\\s+",""); }
+
     private static String text(byte[] bytes) throws Exception {
         try (PdfDocument doc = new PdfDocument(new PdfReader(new ByteArrayInputStream(bytes)))) {
             StringBuilder out = new StringBuilder();

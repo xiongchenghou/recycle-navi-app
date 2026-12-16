@@ -24,6 +24,7 @@ import com.itextpdf.layout.properties.VerticalAlignment;
 import com.scrapmetalrecycling.config.ResourceNotFoundException;
 import com.scrapmetalrecycling.util.IdImageThumbnailer;
 import com.scrapmetalrecycling.util.PdfFontStreamPacker;
+import com.scrapmetalrecycling.util.CounterDocumentMatch;
 import com.scrapmetalrecycling.util.LedgerCheckNote;
 import com.scrapmetalrecycling.util.LedgerRowState;
 import com.scrapmetalrecycling.util.JstBusinessDate;
@@ -267,6 +268,7 @@ public class HonninKakuninPdfService {
                         + " WHERE ledger_id = ? ORDER BY changed_at, id", r.get("id"));
 
         boolean reassigned = evidence != null && evidence.reassigned();
+        String currentName = str(r.get("counterparty_name"));
         if (reassigned) signedCounterparty(r, frozen);
         Party party = frozen == null ? party(slipId, r, idRead) : frozenParty(r, frozen, idRead);
         if(frozen!=null && !party.corporate()) {
@@ -291,7 +293,9 @@ public class HonninKakuninPdfService {
                 imageNote = "証明書の画像を読み込めません";
             }
         }
-        return new Sheet(r, company, image, imageNote, evidence == null ? null : evidence.recordNote(), idRead, party,
+        String recordNote = reassigned ? reassignedNote(str(r.get("counterparty_name")), currentName)
+                : evidence == null ? null : evidence.recordNote();
+        return new Sheet(r, company, image, imageNote, recordNote, idRead, party,
                 sig.isEmpty() ? null : sig.get(0), changes, printedBy, intakeId, reassigned);
     }
 
@@ -313,6 +317,19 @@ public class HonninKakuninPdfService {
         r.put("counterparty_occupation", corporate ? null : firstText(person.path("occupation"), declared.path("occupation")));
         r.put("counterparty_age", null);
         r.put("frozen_birth_date", null);
+    }
+
+    /**
+     * 付け替えた伝票の注記。「選び間違いを正した」のか「署名後に人が替わった」のかはシステムでは分からないので、
+     * 証明書の人を「署名した方」と断定しない。
+     */
+    private static String reassignedNote(String signedName, String currentName) {
+        String current = blankToNull(currentName) == null ? "（記録なし）" : "「" + currentName + "」";
+        if (CounterDocumentMatch.sameFullName(signedName, currentName)) {
+            return "署名後に伝票の顧客登録が変更されています。現在の伝票のお客様も" + current + "です";
+        }
+        return "証明書と相手方の欄は、署名時に受付の画面に出ていたお客様の資料です。現在の伝票のお客様は" + current
+                + "で、一致しません。要確認";
     }
 
     /** 区分を控えていない受付だけ、署名した側の顧客で法人かを見る（法人の来店者を「個人」と刷らない） */
