@@ -19,8 +19,16 @@ import com.scrapmetalrecycling.service.HonninKakuninSearchService.Reason;
 import com.scrapmetalrecycling.service.HonninKakuninSearchService.Result;
 import com.scrapmetalrecycling.service.HonninKakuninSearchService.Row;
 import com.scrapmetalrecycling.service.HonninSearchAuditService;
+import com.scrapmetalrecycling.service.HonninTotalsService;
+import com.scrapmetalrecycling.service.HonninTotalsService.Totals;
+import com.scrapmetalrecycling.service.HonninTotalsXlsx;
 import com.scrapmetalrecycling.service.SlipLegalLedgerService;
 import com.scrapmetalrecycling.support.SharedPostgresContainer;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.Row.MissingCellPolicy;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -608,6 +616,106 @@ class HonninKakuninSearchIntegrationTest {
         assertThat(r.rows()).extracting(Row::slipNo).containsExactly(10086, 10087);
         assertThat(r.rows()).extracting(Row::visitor).containsOnly("見本川 十一郎");
         assertThat(search.search(criteria().name("見本川").build()).rows()).hasSize(3);
+    }
+
+    // ───────── 合計 ─────────
+
+    @Test
+    @DisplayName("🔴 合計: 出せる伝票だけ・kg と本は混ぜない・品目別も月別も全体の合計と必ず合う")
+    void totalsCountOnlyPrintableSlipsAndNeverMixUnits() {
+        item(t1, "架空銅", null, 12.5, 600);
+        item(t1, "架空鉄", "kg", 100, 400);
+        item(t2, "架空銅", "kg", 7.5, 700);
+        item(t2, "古タイヤ", null, 4, 300);
+        item(tVoid, "架空銅", "kg", 999, 1000);
+        item(tTest, "架空銅", "kg", 999, 1000);
+        item(tSale, "架空銅", "kg", 999, 1000);
+        item(tUnprinted, "架空銅", "kg", 999, 1000);
+        item(jiro, "架空銅", "kg", 999, 1000);
+        jdbc.update("UPDATE slip_legal_ledger SET transacted_on = DATE '2026-11-05', transacted_at = TIMESTAMP '2026-11-05 09:00' WHERE slip_id = ?", t2);
+
+        // 頼む側が出せない伝票を混ぜても、同じ id を 2 回入れても増えない
+        Totals t = totals(t1, t1, t2, tVoid, tTest, tSale, tUnprinted);
+
+        assertThat(t.count()).isEqualTo(2);
+        assertThat(t.amount()).isEqualTo(2000);
+        assertThat(qty(t.qty())).isEqualTo("120kg 4本");
+        assertThat(t.from()).isEqualTo(D1);
+        assertThat(t.to()).isEqualTo(LocalDate.of(2026, 11, 5));
+        assertThat(t.products()).extracting(g -> g.label() + "/" + g.slips() + "/" + qty(g.qty()) + "/" + g.amount())
+                .containsExactly("架空銅/2/20kg/1300", "架空鉄/1/100kg/400", "古タイヤ/1/4本/300");
+        assertThat(t.months()).extracting(g -> g.label() + "/" + g.slips() + "/" + qty(g.qty()) + "/" + g.amount())
+                .containsExactly("2026-11/1/7.5kg 4本/1000", "2026-10/1/112.5kg/1000");
+        assertThat(t.restSlips()).isZero();
+        assertThat(t.slips()).extracting(x -> x.slipNo() + "/" + qty(x.qty()) + "/" + x.amount())
+                .containsExactly("10002/112.5kg/1000", "10001/7.5kg 4本/1000");
+    }
+
+    @Test
+    @DisplayName("🔴 合計: 明細の無い伝票・明細の金額が合わない伝票は、落とさずに件数と差額を返す")
+    void totalsSayWhatTheItemsCannotExplain() {
+        item(t1, "架空銅", "kg", 10, 900);
+
+        Totals t = totals(t1, tNoDoc);
+
+        assertThat(t.count()).isEqualTo(2);
+        assertThat(t.amount()).isEqualTo(2000);
+        assertThat(t.restSlips()).isEqualTo(2);
+        assertThat(t.restAmount()).isEqualTo(1100);
+        assertThat(t.products().stream().mapToLong(HonninTotalsService.Group::amount).sum() + t.restAmount()).isEqualTo(t.amount());
+    }
+
+    @Test
+    @DisplayName("合計: 何も選んでいない・多すぎるときは断る")
+    void totalsRejectNothingAndTooMany() {
+        assertThatThrownBy(() -> new HonninTotalsService(jdbc).of(List.of())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new HonninTotalsService(jdbc).of(LongStream.rangeClosed(1, 5001).boxed().toList()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("5000");
+    }
+
+    @Test
+    @DisplayName("🔴 合計の Excel: 画面と同じ数字・単位ごとに列を分ける・名前はファイル名に使える形にする")
+    void totalsWorkbookShowsTheSameNumbers() throws Exception {
+        item(t1, "架空銅", "kg", 12.5, 1000);
+        item(t2, "古タイヤ", null, 4, 900);
+
+        Totals t = totals(t1, t2);
+        byte[] bytes = HonninTotalsXlsx.of(t, "架空 太郎", D1.atTime(8, 0));
+
+        assertThat(HonninTotalsXlsx.fileName(t, " 架空/太郎:\n ")).isEqualTo("取引の合計_架空太郎_2件.xlsx");
+        assertThat(HonninTotalsXlsx.fileName(t, null)).isEqualTo("取引の合計_全部の伝票_2件.xlsx");
+        try (Workbook wb = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+            assertThat(LongStream.range(0, wb.getNumberOfSheets()).mapToObj(i -> wb.getSheetName((int) i)))
+                    .containsExactly("合計", "品目別", "月別", "伝票一覧");
+            assertThat(lines(wb.getSheet("合計"))).contains("お名前|架空 太郎", "期間|2026/10/01 〜 2026/10/02", "取引の回数|2",
+                    "重量（kg）|12.5", "数量（本）|4.0", "お支払いした金額（円・税込）|2,000");
+            assertThat(lines(wb.getSheet("品目別"))).containsExactly("品目|取引の回数|重量（kg）|数量（本）|金額（円）",
+                    "架空銅|1|12.5||1,000", "古タイヤ|1||4.0|900", "品目の明細に無い分|1|||100", "合計|2|12.5|4.0|2,000");
+            assertThat(lines(wb.getSheet("月別"))).containsExactly("月|取引の回数|重量（kg）|数量（本）|金額（円）",
+                    "2026-10|2|12.5|4.0|2,000", "合計|2|12.5|4.0|2,000");
+            assertThat(lines(wb.getSheet("伝票一覧"))).hasSize(3).element(1).asString().startsWith("10002|2026/10/01 09:00|架空 太郎|");
+        }
+    }
+
+    private static Totals totals(long... ids) {
+        return new HonninTotalsService(jdbc).of(LongStream.of(ids).boxed().toList());
+    }
+
+    private static String qty(List<HonninTotalsService.UnitQty> qtys) {
+        return String.join(" ", qtys.stream().map(q -> q.qty().stripTrailingZeros().toPlainString() + q.unit()).toList());
+    }
+
+    private static void item(long slipId, String product, String unit, double qty, long amount) {
+        jdbc.update("INSERT INTO slip_items (slip_id, product_name, unit, gross_weight, net_weight, amount) VALUES (?, ?, ?, 0, ?, ?)",
+                slipId, product, unit, qty, amount);
+    }
+
+    private static List<String> lines(Sheet sheet) {
+        DataFormatter f = new DataFormatter();
+        List<String> out = new ArrayList<>();
+        sheet.forEach(r -> out.add(String.join("|", LongStream.range(0, r.getLastCellNum())
+                .mapToObj(i -> f.formatCellValue(r.getCell((int) i, MissingCellPolicy.CREATE_NULL_AS_BLANK))).toList())));
+        return out;
     }
 
     private static CriteriaBuilder criteria() {

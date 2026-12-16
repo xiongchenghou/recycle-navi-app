@@ -118,7 +118,8 @@ public class HonninKakuninSearchService {
     public record Result(List<Row> rows, int total, int eligible, Excluded excluded, boolean truncated,
                          List<Person> people, boolean peopleOmitted, List<String> fields) {}
 
-    private static final String REASON_SQL = "CASE WHEN NOT (" + SlipTestScope.NOT_TEST_S + ") THEN 'TEST'"
+    /** 出せない理由（出せるなら NULL）。合計（{@link HonninTotalsService}）も同じ判定で数える */
+    static final String REASON_SQL = "CASE WHEN NOT (" + SlipTestScope.NOT_TEST_S + ") THEN 'TEST'"
             + " WHEN s.id IS NULL THEN 'DELETED'"
             + " WHEN s.status = 'VOID' THEN 'VOID'"
             + " WHEN COALESCE(s.slip_type, 'PURCHASE') <> 'PURCHASE' THEN 'SALE'"
