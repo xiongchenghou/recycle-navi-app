@@ -230,7 +230,7 @@ export default function LegalLedgerPage() {
             {LEDGER_TABS.map(k => (
               <button key={k} type="button" role="tab" id={`legal-ledger-tab-${k}`} aria-selected={tab === k}
                 aria-controls={`legal-ledger-panel-${k}`} data-testid={`legal-ledger-tab-${k}`} onClick={() => setTab(k)}
-                className={`system-action min-h-10 max-md:min-h-touch max-md:flex-1 rounded-[9px] px-4 max-md:px-1 text-sm font-semibold ${
+                className={`system-action min-h-10 max-md:min-h-touch max-md:flex-auto whitespace-nowrap rounded-[9px] px-4 max-md:px-1 text-sm font-semibold ${
                   tab === k ? 'bg-surface-card text-content shadow-sm' : 'text-content-secondary hover:text-content'}`}>
                 {t(`legalLedger.tabs.${k}`)}
               </button>

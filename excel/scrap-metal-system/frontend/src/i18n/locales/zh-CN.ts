@@ -2133,7 +2133,7 @@ export const zhCN: Messages = {
   'honninSearch.status.printing': "正在准备打印…",
   'honninSearch.status.printReceiving': "正在下载要打印的文件… {progress}",
   'honninSearch.status.printed': "已送 {made} 张到打印画面",
-  'honninSearch.note.snapshot': "按记入台账当时的内容查找（客人后来改了住址或电话，旧单仍是当时的样子）。查找的条件种类和件数会留记录（不记具体值）。",
+  'honninSearch.note.snapshot': "按记入台账当时的内容查找。查找的条件种类和件数会留记录。",
   'honninBulk.row.noFile': "无文件",
   'honninBulk.row.failed': "没能下载",
   'honninBulk.row.skipped': "No.{nos} 没能生成，未包含在内",

@@ -2133,7 +2133,7 @@ export const enUS: Messages = {
   'honninSearch.status.printing': "Preparing to print…",
   'honninSearch.status.printReceiving': "Downloading the file to print… {progress}",
   'honninSearch.status.printed': "Sent {made} to the print dialog",
-  'honninSearch.note.snapshot': "Searches use the details as recorded in the ledger at the time. The kinds of filters used and the number of hits are logged (not the values).",
+  'honninSearch.note.snapshot': "Searches details as recorded at the time. Filter types and hit counts are logged.",
   'honninBulk.row.noFile': "No file",
   'honninBulk.row.failed': "Could not download",
   'honninBulk.row.skipped': "No.{nos} could not be built and is not included",

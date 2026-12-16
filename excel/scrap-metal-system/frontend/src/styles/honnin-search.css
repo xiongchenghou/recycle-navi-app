@@ -14,7 +14,7 @@
 
 .hs-form { display: flex; gap: 10px; }
 .hs-q { position: relative; flex: 1; min-width: 0; }
-.hs-q svg { position: absolute; left: 18px; top: 17px; width: 22px; height: 22px; pointer-events: none; }
+.hs-q > svg { position: absolute; left: 18px; top: 17px; width: 22px; height: 22px; pointer-events: none; }
 .hs-q input { width: 100%; height: 56px; padding: 0 54px; border-radius: 14px; font-size: 19px; }
 .hs-q input::-webkit-search-cancel-button { display: none; }
 .hs-q button { position: absolute; right: 4px; top: 4px; width: 48px; height: 48px; border-radius: 10px; }
@@ -39,8 +39,9 @@
 
 .hs-foot { padding: 12px 20px 8px; border-radius: 0 0 16px 16px; }
 .hs-bar { display: flex; align-items: center; gap: 10px; }
-.hs-bar button { min-height: 48px; white-space: nowrap; }
+.hs-bar button { min-height: 48px; border-radius: 12px; white-space: nowrap; }
 .hs-seg { display: flex; margin-left: auto; overflow: hidden; border-radius: 12px; }
+.hs-seg button { border-radius: 0; }
 
 /* ── 広い: 一画面に収めて、人と伝票は中だけ送る ── */
 @container honnin (min-width: 900px) {
@@ -51,21 +52,40 @@
   .hs-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 }
 
+/* ── 伝票の 1 行: 6 列を横に並べると品目が 290px を切る幅では、3 段に積む ── */
+@container honnin (max-width: 1199.98px) {
+  .hs-row { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 2px 8px; padding: 12px 12px 12px 2px; }
+  .hs-row > label { grid-row: 1 / 4; align-self: start; }
+  .hs-row > .hs-dl br { display: none; }
+  .hs-row > .hs-yen { grid-column: 3; grid-row: 1; }
+  .hs-row > .hs-it { grid-column: 2 / 4; grid-row: 2; }
+  .hs-row > .hs-dl { grid-column: 2; grid-row: 3; }
+  .hs-row > button { grid-column: 3; grid-row: 3; min-width: 92px; }
+}
+
+@container honnin (min-width: 600px) and (max-width: 1199.98px) {
+  .hs-row .hs-no { display: inline; margin-right: 10px; }
+  .hs-row > .hs-it { grid-column: 2; }
+  .hs-row > button { grid-row: 2 / 4; }
+}
+
 /* ── 狭い: 1 列 ── */
 @container honnin (max-width: 899.98px) {
   .hs-two { grid-template-columns: minmax(0, 1fr); }
   .hs-people { max-height: 250px; border-radius: 16px 16px 0 0; border-right-width: 0; border-bottom-width: 1px; }
   .hs-who { padding: 12px 14px; }
   .hs-rows { min-height: 240px; }
-  .hs-row { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 2px 8px; padding: 12px 12px 12px 2px; }
-  .hs-row > label { grid-row: 1 / 4; align-self: start; }
-  .hs-row > .hs-yen { grid-column: 3; grid-row: 1; }
-  .hs-row > .hs-it { grid-column: 2 / 4; grid-row: 2; }
-  .hs-row > .hs-dl { grid-column: 2; grid-row: 3; }
-  .hs-row > button { grid-column: 3; grid-row: 3; min-width: 92px; }
   .hs-foot { position: sticky; bottom: 0; z-index: 1; padding: 10px 12px 6px; }
   .hs-bar { flex-wrap: wrap; gap: 8px; }
-  .hs-bar strong { flex: 1 1 auto; }
+  .hs-bar strong { flex: 1 1 0; }
+  .hs-bar > button:not(.hs-go) { padding-inline: 10px; }
+  .hs-seg { flex: 1 0 100%; margin-left: 0; }
+  .hs-seg button, .hs-bar .hs-go { flex: 1 1 40%; }
+}
+@container honnin (min-width: 600px) and (max-width: 899.98px) {
+  .hs-bar .hs-seg { flex: 2 1 45%; }
+  .hs-bar .hs-go { flex: 1 1 20%; }
+  .hs-bar strong { flex: 1 0 60%; }
 }
 @container honnin (max-width: 599.98px) {
   .hs-form { flex-wrap: wrap; }
@@ -75,8 +95,6 @@
   .hs-idle { padding: 20px 12px; }
   .hs-idle ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .hs-idle li button { padding: 12px; }
-  .hs-seg { flex: 1 0 100%; margin-left: 0; }
-  .hs-seg button, .hs-bar .hs-go { flex: 1 1 50%; width: auto; }
 }
 
 /* 頁の高さを画面に合わせるのは鼠標の PC だけ。触る端末は下の導航の留白が流れの中の高さにしか効かないので、普通に伸ばす */
@@ -89,11 +107,11 @@
 
 /* ── 紙を見る弾窗 ── */
 .hs-see { display: grid; grid-template-columns: minmax(0, 1fr) 300px; height: calc(min(90dvh, 100dvh - 32px) - 78px); }
-.hs-side { display: flex; flex-direction: column; gap: 10px; padding: 20px; overflow-y: auto; }
+.hs-side { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
 .hs-side .hs-pn { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.hs-side :is(button, a) { min-height: 48px; }
+.hs-side :is(button, a) { min-height: 48px; border-radius: 12px; }
 @media (max-width: 767px) {
   .hs-see { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: calc(100dvh - 74px); }
-  .hs-side { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; }
+  .hs-side { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .hs-side > .hs-full { grid-column: 1 / -1; }
 }

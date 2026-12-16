@@ -63,6 +63,7 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
   const aliveRef = useRef(true);
   const entryDone = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const rightRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     aliveRef.current = true;
@@ -149,7 +150,11 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
   };
 
   const pick = (p: SearchPerson | null) => {
-    if (!base || person?.key === p?.key) return;
+    if (!base) return;
+    // 1 列の幅では伝票が人の一覧の下に在る。押した人の伝票が見える所まで送る（2 列なら動かさない）
+    const right = rightRef.current, left = right?.previousElementSibling;
+    if (right && left && right.getBoundingClientRect().top >= left.getBoundingClientRect().bottom - 1) right.scrollIntoView?.({ block: 'start' });
+    if (person?.key === p?.key) return;
     if (!running) setStatus(null);
     if (p) { open(base, p, p.slipIds, fetched.has(p.key), { person, selected }); return; }
     guard.next();
@@ -307,11 +312,12 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
 
           {/* ── 理由／ほかの読み方（高さを取ってある 1 行）── */}
           <div data-testid="honnin-search-kinds" aria-live="polite"
-            className="my-1 flex h-10 items-center gap-2 overflow-hidden text-sm text-content-secondary max-md:h-12 max-md:gap-1.5">
-            {error ? <span data-no-jump="reserved" data-testid="honnin-search-error" className="line-clamp-2 font-semibold leading-5 text-red-600">{error}</span>
+            className="my-1 flex h-9 items-center gap-2 overflow-hidden text-sm text-content-secondary max-md:h-12 max-md:gap-1.5">
+            {error ? <span data-no-jump="reserved" data-testid="honnin-search-error" className="line-clamp-2 font-semibold leading-5 text-red-600 dark:text-red-400">{error}</span>
+              : kinds.length === 1 ? <span className="px-1">{`${t('honninSearch.kind.as')}: ${t(`honninSearch.kind.${kinds[0]}`)}`}</span>
               : kinds.length > 1 && (
                 <>
-                  <span className="shrink-0 max-md:hidden">{t('honninSearch.kind.as')}</span>
+                  <span className="shrink-0 px-1 max-md:hidden">{t('honninSearch.kind.as')}</span>
                   {kinds.map(k => (
                     <button key={k} type="button" aria-pressed={k === kind} disabled={searching}
                       onClick={() => { setKindPick(k); setError(submit(k)); }}
@@ -366,7 +372,7 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
                   </div>
 
                   {/* ── 右: 伝票 ── */}
-                  <div className="hs-right">
+                  <div ref={rightRef} className="hs-right">
                     <div className="hs-who border-b border-line" data-testid="honnin-search-summary">
                       {person ? (
                         <>
@@ -377,10 +383,10 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
                           <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-0.5 text-sm text-content-secondary">
                             {([['birth', warekiShort(person.birth)], ['phone', person.phone], ['plate', person.plate], ['doc', personDocs]] as const)
                               .map(([k, v]) => v && (
-                                <div key={k} className="flex gap-1.5"><dt>{t(`honninSearch.col.${k}`)}</dt><dd className="font-semibold text-content">{v}</dd></div>
+                                <div key={k} className="flex gap-1.5"><dt>{t(`honninSearch.col.${k}`)}</dt><dd className="font-semibold text-content">{v}</dd>
+                                  {k === 'plate' && person.otherPlates > 0 && <dd>{othersText(person)}</dd>}</div>
                               ))}
-                            {person.otherPlates > 0 && <div>{othersText(person)}</div>}
-                            {isVague && <div data-no-jump="initial" className="text-red-600">{t('honninSearch.person.vague')}</div>}
+                            {isVague && <div data-no-jump="initial" className="text-red-600 dark:text-red-400">{t('honninSearch.person.vague')}</div>}
                           </dl>
                         </>
                       ) : result && (
@@ -390,7 +396,7 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
                             {t('honninSearch.summary.count', { eligible: num(result.eligible) })}
                             {excludedText !== '' && t('honninSearch.summary.excluded', { parts: excludedText })}
                             {result.people.length > 1 && <span className="ml-3">{t('honninSearch.summary.mixed', { n: num(result.people.length) })}</span>}
-                            {result.truncated && <span data-no-jump="reserved" className="font-semibold text-red-600">{t('honninSearch.summary.truncated', { n: num(result.rows.length) })}</span>}
+                            {result.truncated && <span data-no-jump="reserved" className="font-semibold text-red-600 dark:text-red-400">{t('honninSearch.summary.truncated', { n: num(result.rows.length) })}</span>}
                           </p>
                         </>
                       )}
@@ -449,7 +455,7 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
                   </div>
                   {/* 進み具合・理由（高さを取ってある） */}
                   <p data-testid="honnin-search-status" aria-live="polite"
-                    className={`mt-1 h-5 overflow-hidden text-[13px] leading-5 max-md:h-10 ${status?.tone === 'ng' ? 'font-semibold text-red-600' : status?.tone === 'ok' ? 'text-emerald-600' : 'text-content-secondary'}`}>
+                    className={`mt-1 h-5 overflow-hidden text-[13px] leading-5 max-md:h-10 ${status?.tone === 'ng' ? 'font-semibold text-red-600 dark:text-red-400' : status?.tone === 'ok' ? 'text-emerald-600 dark:text-emerald-400' : 'text-content-secondary'}`}>
                     {status ? status.text
                       : hint?.kind === 'split' ? t('honninSearch.why.split', { parts: String(hint.parts) })
                         : hint?.kind === 'tooManyParts' ? t('honninSearch.why.tooManyParts')
@@ -522,7 +528,7 @@ function ResultRow({ row, person, checked, num, onToggle, onView }: {
           aria-label={t('honninSearch.selectRow', { no: String(row.slipNo) })} className="accent-blue-600" />
       </label>
       <span className="tabular-nums">
-        <b className="block text-[17px] leading-snug">{row.slipNo}</b>
+        <b className="hs-no block text-[17px] leading-snug">{row.slipNo}</b>
         <span className="text-[13px] text-content-secondary">{rowTime(row)}</span>
       </span>
       <span className="hs-it min-w-0 break-words text-sm leading-[1.55]">
@@ -537,8 +543,8 @@ function ResultRow({ row, person, checked, num, onToggle, onView }: {
         <span className="block">{row.items ?? ''}</span>
         <span className="block text-[13px] text-content-secondary" data-testid={`honnin-search-plate-${row.slipNo}`}>
           {facts}
-          {!off && !row.phone && <em className="ml-2 font-semibold not-italic text-red-600">{t('honninSearch.cell.noPhone')}</em>}
-          {!off && !row.hasImage && <em className="ml-2 font-semibold not-italic text-red-600">{t('honninSearch.cell.noImage')}</em>}
+          {!off && !row.phone && <em className="ml-2 font-semibold not-italic text-red-600 dark:text-red-400">{t('honninSearch.cell.noPhone')}</em>}
+          {!off && !row.hasImage && <em className="ml-2 font-semibold not-italic text-red-600 dark:text-red-400">{t('honninSearch.cell.noImage')}</em>}
         </span>
       </span>
       <b className="hs-yen text-right text-base tabular-nums">¥{num(row.amount)}</b>
@@ -546,7 +552,7 @@ function ResultRow({ row, person, checked, num, onToggle, onView }: {
         {row.reason ? t(`honninSearch.reason.${row.reason}`)
           : row.lastPrintedAt ? (
             <>
-              {t('honninSearch.cell.done')}<br />{rowTime({ transactedAt: row.lastPrintedAt }).slice(5)}<br />
+              {t('honninSearch.cell.done')} <br />{rowTime({ transactedAt: row.lastPrintedAt }).slice(5)} <br />
               <span className="break-words">{row.lastPrintedBy ?? ''}</span>
             </>
           ) : t('honninSearch.cell.never')}
@@ -554,7 +560,7 @@ function ResultRow({ row, person, checked, num, onToggle, onView }: {
       {!off && (
         <button type="button" onClick={onView}
           aria-label={t('honninSearch.viewRow', { no: String(row.slipNo) })}
-          className="system-action whitespace-nowrap border border-blue-600 bg-surface-card text-[15px] font-semibold text-blue-600 hover:bg-blue-600/10">
+          className="system-action whitespace-nowrap border border-blue-600 dark:border-blue-400 bg-surface-card text-[15px] font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-600/10">
           {t('honninSearch.view')}
         </button>
       )}

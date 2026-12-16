@@ -108,7 +108,7 @@ export default function HonninMoreConditions({ detail, onChange, query, onRun, o
 
         {/* 理由・検索箱の字も使うことを言う 1 行（高さは最初から取ってある） */}
         <p data-testid="honnin-search-detail-note" aria-live="polite" className="mt-3 h-11 overflow-hidden text-sm leading-[22px]">
-          {problem ? <span data-no-jump="reserved" className="font-semibold text-red-600">{problem}</span>
+          {problem ? <span data-no-jump="reserved" className="font-semibold text-red-600 dark:text-red-400">{problem}</span>
             : query.trim() !== '' && <span data-no-jump="reserved" className="text-content-secondary">{t('honninSearch.detail.withQuery', { query: query.trim() })}</span>}
         </p>
         <div className="flex flex-wrap gap-2">
