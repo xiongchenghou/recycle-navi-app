@@ -22,6 +22,8 @@ import com.itextpdf.layout.properties.TextAlignment;
 import com.itextpdf.layout.properties.UnitValue;
 import com.itextpdf.layout.properties.VerticalAlignment;
 import com.scrapmetalrecycling.config.ResourceNotFoundException;
+import com.scrapmetalrecycling.util.IdImageThumbnailer;
+import com.scrapmetalrecycling.util.PdfFontStreamPacker;
 import com.scrapmetalrecycling.util.LedgerCheckNote;
 import com.scrapmetalrecycling.util.LedgerRowState;
 import com.scrapmetalrecycling.util.JstBusinessDate;
@@ -190,7 +192,7 @@ public class HonninKakuninPdfService {
         try (PdfDocument pdf = new PdfDocument(new PdfWriter(out))) {
             drawInto(pdf, sheet, Fonts.load());
         }
-        return new Printed(out.toByteArray(), sheet.intakeId(), sheet.slipNo());
+        return new Printed(PdfFontStreamPacker.pack(out.toByteArray()), sheet.intakeId(), sheet.slipNo());
     }
 
     /**
@@ -278,7 +280,7 @@ public class HonninKakuninPdfService {
         String imageNote = evidence == null ? null : evidence.imageNote();
         if (idImage != null) {
             try {
-                image = ImageDataFactory.create(idImage);
+                image = ImageDataFactory.create(IdImageThumbnailer.forPrint(idImage));
             } catch (RuntimeException e) {
                 log.warn("本人確認書: 伝票 No.{} の証明書画像を読めないので画像なしで出す", r.get("slip_no"), e);
                 imageNote = "証明書の画像を読み込めません";

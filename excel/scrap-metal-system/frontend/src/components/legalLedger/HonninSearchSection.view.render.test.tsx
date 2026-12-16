@@ -79,6 +79,18 @@ describe('本人確認書「見る」', () => {
     expect(list.querySelectorAll('button')).toHaveLength(4);
   });
 
+  it('🔴 届くまで、開いた窓に何 % まで来たかを出し続ける', async () => {
+    const w = openedWindow();
+    vi.spyOn(window, 'open').mockReturnValue(w as unknown as Window);
+    vi.mocked(honninKakuninApi.pdf).mockReturnValue(new Promise(() => {}) as never);
+
+    await pressView();
+    const progress = vi.mocked(honninKakuninApi.pdf).mock.lastCall?.[1] as (e: { loaded: number; total: number }) => void;
+    progress({ loaded: 300_000, total: 1_000_000 });
+    expect(w.document.body.textContent).toContain('90001');
+    expect(w.document.body.textContent).toContain('30%');
+  });
+
   it('作れたら、その窓に PDF を出す', async () => {
     const w = openedWindow();
     vi.spyOn(window, 'open').mockReturnValue(w as unknown as Window);

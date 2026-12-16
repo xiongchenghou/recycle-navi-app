@@ -370,6 +370,42 @@ class HonninKakuninPdfIntegrationTest {
         assertThat(HonninKakuninPdfService.SIGNATURE_SECTION_TITLE).isEqualTo("5. 署名（iPad）");
     }
 
+    @Test
+    @DisplayName("🔴 回線が遅くても開けるよう軽い: 大きい証明書の写真は紙の大きさへ縮め・書体は詰め直す・保存した原図は変えない")
+    void paperIsLightAndTheStoredPhotoIsUntouched() throws Exception {
+        long intake = intake("運転免許証", "123456789012", "1980-04-01");
+        BufferedImage photo = new BufferedImage(1568, 989, BufferedImage.TYPE_INT_RGB);
+        java.util.Random random = new java.util.Random(7);
+        for (int x = 0; x < 1568; x++) for (int y = 0; y < 989; y++) photo.setRGB(x, y, random.nextInt(0x1000000));
+        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+        ImageIO.write(photo, "jpeg", jpeg);
+        byte[] original = jpeg.toByteArray();
+        jdbc.update("UPDATE customer_id_document_intake SET image_bytes = ? WHERE id = ?", original, intake);
+        session(intake);
+        signature();
+        ledger.upsertFor(slipId, SlipLegalLedgerService.Origin.WEB, "架空 操作員");
+
+        byte[] out = pdf.render(slipId, "架空 印刷者").pdf();
+
+        int photoBytes = 0;
+        boolean shrunk = false;
+        try (var doc = new com.itextpdf.kernel.pdf.PdfDocument(
+                new com.itextpdf.kernel.pdf.PdfReader(new java.io.ByteArrayInputStream(out)))) {
+            for (int i = 1; i < doc.getNumberOfPdfObjects(); i++) {
+                if (doc.getPdfObject(i) instanceof com.itextpdf.kernel.pdf.PdfStream st
+                        && com.itextpdf.kernel.pdf.PdfName.DCTDecode.equals(st.get(com.itextpdf.kernel.pdf.PdfName.Filter))) {
+                    photoBytes = st.getBytes(false).length;
+                    shrunk = st.getAsNumber(com.itextpdf.kernel.pdf.PdfName.Width).intValue() == 1200;
+                }
+            }
+        }
+        assertThat(shrunk).as("証明書の写真は長辺 1200px").isTrue();
+        assertThat(photoBytes).isBetween(1, original.length - 1);
+        assertThat(out.length - photoBytes).as("写真を除いた紙（詰め直す前は書体だけで約 460KB）").isLessThan(200_000);
+        assertThat(jdbc.queryForObject("SELECT image_bytes FROM customer_id_document_intake WHERE id = ?", byte[].class, intake))
+                .isEqualTo(original);
+    }
+
     /* ───────── 下ごしらえ ───────── */
 
     private static byte[] png(int w, int h) throws Exception {

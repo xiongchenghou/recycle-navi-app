@@ -1,3 +1,4 @@
+import type { AxiosProgressEvent } from 'axios';
 import client from './client';
 import { LONG_API_TIMEOUT_MS } from './apiTimeouts';
 import { HONNIN_BULK_DAY_TIMEOUT_MS } from './honninBulk';
@@ -25,8 +26,8 @@ export const honninSearchApi = {
     client.post<SearchResult>('/legal-ledger/honnin-search', criteria, { timeout: LONG_API_TIMEOUT_MS }),
 
   /** 作るたびに 1 枚ごとの監査が残る */
-  file: (req: SearchFileRequest) =>
+  file: (req: SearchFileRequest, onDownloadProgress?: (e: AxiosProgressEvent) => void) =>
     client.post<Blob>('/legal-ledger/honnin-search/file', req, {
-      responseType: 'blob', timeout: HONNIN_BULK_DAY_TIMEOUT_MS,
+      responseType: 'blob', timeout: HONNIN_BULK_DAY_TIMEOUT_MS, onDownloadProgress,
     }),
 };
