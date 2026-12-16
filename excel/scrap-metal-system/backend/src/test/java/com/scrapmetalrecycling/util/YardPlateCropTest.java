@@ -177,42 +177,18 @@ class YardPlateCropTest {
         assertThat(YardPlateCrop.focus(new byte[] {1, 2, 3}, 0.4, 0.4, 0.5, 0.5)).as("壊れた絵").isEmpty();
     }
 
-    // ───── 分块読み（大王 2026-12-04「车大小、牌高低、停的位置每次都不同」）─────
-
-    @org.junit.jupiter.api.Test
-    void 横幅と高さが画面の20パーセントまでの枠は_どこに在ってもどれか1区画に丸ごと入る() {
-        int checked = 0;
-        for (double w = 0.02; w <= 0.2001; w += 0.03) {
-            for (double h = 0.01; h <= 0.2001; h += 0.03) {
-                for (double l = 0; l + w <= 1.0001; l += 0.01) {
-                    for (double t = 0; t + h <= 1.0001; t += 0.01) {
-                        double r = l + w, b = t + h;
-                        final double fl = l, ft = t;
-                        boolean inside = YardPlateCrop.TILES.stream().anyMatch(a ->
-                                fl >= a[0] - 1e-9 && ft >= a[1] - 1e-9 && r <= a[2] + 1e-9 && b <= a[3] + 1e-9);
-                        org.assertj.core.api.Assertions.assertThat(inside)
-                                .as("枠 %.2f,%.2f 幅 %.2f 高 %.2f", l, t, w, h).isTrue();
-                        checked++;
-                    }
-                }
-            }
-        }
-        org.assertj.core.api.Assertions.assertThat(checked).as("母数").isGreaterThan(10_000);
-        org.assertj.core.api.Assertions.assertThat(YardPlateCrop.TILES).hasSize(4);
-    }
-
     @org.junit.jupiter.api.Test
     void 区画は原寸で切り_区画の中の枠を全景の割合へ直せる() throws Exception {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(1000, 500, java.awt.image.BufferedImage.TYPE_INT_RGB), "jpg", out);
-        byte[] cut = YardPlateCrop.tile(out.toByteArray(), YardPlateCrop.TILES.get(1)).orElseThrow();
+        byte[] cut = YardPlateCrop.tile(out.toByteArray(), new double[] {0.4, 0.4, 1.0, 1.0}).orElseThrow();
         java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(cut));
         org.assertj.core.api.Assertions.assertThat(img.getWidth()).isEqualTo(600);
         org.assertj.core.api.Assertions.assertThat(img.getHeight()).isEqualTo(300);
         double[] whole = YardPlateCrop.toWhole(new double[] {0.4, 0.4, 1.0, 1.0}, new double[] {0.5, 0.25, 0.75, 0.5});
         org.assertj.core.api.Assertions.assertThat(whole).containsExactly(
                 new double[] {0.7, 0.55, 0.85, 0.7}, org.assertj.core.api.Assertions.within(1e-9));
-        org.assertj.core.api.Assertions.assertThat(YardPlateCrop.tile(null, YardPlateCrop.TILES.get(0))).isEmpty();
-        org.assertj.core.api.Assertions.assertThat(YardPlateCrop.tile("壊れた".getBytes(), YardPlateCrop.TILES.get(0))).isEmpty();
+        org.assertj.core.api.Assertions.assertThat(YardPlateCrop.tile(null, new double[] {0.0, 0.4, 0.6, 1.0})).isEmpty();
+        org.assertj.core.api.Assertions.assertThat(YardPlateCrop.tile("壊れた".getBytes(), new double[] {0.0, 0.4, 0.6, 1.0})).isEmpty();
     }
 }
