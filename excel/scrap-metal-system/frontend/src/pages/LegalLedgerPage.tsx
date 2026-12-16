@@ -270,7 +270,7 @@ export default function LegalLedgerPage() {
             </div>
 
             <div className="mt-3 flex flex-wrap items-end gap-3">
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 max-md:w-full">
                 <span className="text-xs text-content-secondary">{t('legalLedger.print.range')}</span>
                 <DateField kind="range" allowOpen from={criteria.from} to={criteria.to} className="h-10 max-md:h-auto"
                   ariaLabelFrom={t('legalLedger.print.from')} ariaLabelTo={t('legalLedger.print.to')}
