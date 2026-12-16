@@ -2086,7 +2086,6 @@ export const enUS: Messages = {
   'honninSearch.cell.noPhone': "None",
   'honninSearch.cell.noImage': "No image",
   'honninSearch.cell.never': "Never",
-  'honninSearch.cell.printed': "{at} {by}",
   'honninSearch.reason.TEST': "Test",
   'honninSearch.reason.DELETED': "Deleted",
   'honninSearch.reason.VOID': "Voided",

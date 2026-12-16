@@ -2094,7 +2094,6 @@ export const jaJP = {
   'honninSearch.cell.noPhone': "未取得",
   'honninSearch.cell.noImage': "画像なし",
   'honninSearch.cell.never': "まだ",
-  'honninSearch.cell.printed': "{at} {by}",
   'honninSearch.reason.TEST': "テスト",
   'honninSearch.reason.DELETED': "削除済み",
   'honninSearch.reason.VOID': "作廃",

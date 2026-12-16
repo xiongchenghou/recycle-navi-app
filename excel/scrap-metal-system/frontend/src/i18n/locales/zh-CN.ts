@@ -2086,7 +2086,6 @@ export const zhCN: Messages = {
   'honninSearch.cell.noPhone': "未取得",
   'honninSearch.cell.noImage': "无图片",
   'honninSearch.cell.never': "未下载",
-  'honninSearch.cell.printed': "{at} {by}",
   'honninSearch.reason.TEST': "测试",
   'honninSearch.reason.DELETED': "已删除",
   'honninSearch.reason.VOID': "作废",

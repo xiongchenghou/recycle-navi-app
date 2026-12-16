@@ -403,10 +403,10 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
       </div>
       <div data-testid="honnin-search-list" className="overflow-auto overscroll-contain">
         {rows.length > 0 ? (
-          <table className="w-full min-w-[1240px] text-left text-xs">
+          <table className="w-full text-left text-xs">
             <thead className="sticky top-0 z-[1] bg-surface-alt text-content-secondary">
               <tr>
-                <th className="h-9 w-12 px-3">
+                <th className="h-9 w-10 px-2">
                   <label className="-m-2 flex h-10 w-10 items-center justify-center">
                     <input type="checkbox" aria-label={t('honninSearch.selectAll')} checked={head === 'all'}
                       ref={el => { if (el) el.indeterminate = head === 'some'; }}
@@ -414,7 +414,7 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
                   </label>
                 </th>
                 {(['no', 'at', 'name', 'plate', 'phone', 'birth', 'doc', 'amount', 'items', 'printed', 'view'] as const).map(c => (
-                  <th key={c} className={`whitespace-nowrap px-2 font-semibold ${c === 'amount' ? 'text-right' : ''}`}>
+                  <th key={c} className={`whitespace-nowrap px-1.5 font-semibold ${c === 'amount' ? 'text-right' : ''} ${c === 'view' ? `${STICKY_VIEW} bg-surface-alt` : ''}`}>
                     {t(`honninSearch.col.${c}`)}
                   </th>
                 ))}
@@ -516,6 +516,9 @@ function PersonButton({ pressed, onClick, title, count, lines, corporate = false
 
 const REASON_TONE = 'text-content-tertiary';
 
+/** 「見る」の列は右端に留める —— 画面が狭くて表が横に送られても、釦だけは必ず見えている（2026-12-17） */
+const STICKY_VIEW = 'sticky right-0 shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.3)]';
+
 /** 1 伝票 1 行。出せない行は灰色で勾が入らず、理由を出す */
 function ResultRow({ row, checked, num, onToggle, onView }: {
   row: SearchRow;
@@ -530,15 +533,17 @@ function ResultRow({ row, checked, num, onToggle, onView }: {
   const visitor = row.visitor ? t('honninSearch.cell.visitor', { name: row.visitor }) : '';
   return (
     <tr data-testid={`honnin-search-row-${row.slipNo}`} className={`border-t border-line ${off ? REASON_TONE : 'text-content'} ${checked ? 'bg-blue-600/5' : ''}`}>
-      <td className="h-10 px-3">
+      <td className="h-10 px-2">
         <label className="-m-2 flex h-10 w-10 items-center justify-center">
           <input type="checkbox" checked={checked} disabled={off} onChange={onToggle}
             aria-label={t('honninSearch.selectRow', { no: String(row.slipNo) })} className="h-4 w-4" />
         </label>
       </td>
-      <td className="whitespace-nowrap px-2 font-semibold tabular-nums">{row.slipNo}</td>
-      <td className="whitespace-nowrap px-2 tabular-nums">{rowTime(row)}</td>
-      <td className="max-w-[200px] px-2" title={visitor ? `${name}\n${visitor}` : name}>
+      <td className="whitespace-nowrap px-1.5 font-semibold tabular-nums">{row.slipNo}</td>
+      <td className="whitespace-nowrap px-1.5 tabular-nums">
+        {rowTime(row).split(' ').map(part => <span key={part} className="block leading-4">{part}</span>)}
+      </td>
+      <td className="max-w-[160px] px-1.5" title={visitor ? `${name}\n${visitor}` : name}>
         <span className="block truncate leading-4">
           {name}
           {row.kind === 'CORPORATE' && <span className="ml-1 text-[11px] text-content-secondary">{t('honninSearch.party.CORPORATE')}</span>}
@@ -546,26 +551,32 @@ function ResultRow({ row, checked, num, onToggle, onView }: {
         {/* 会社名義の伝票でも「誰が来たか」で探せるので、当たった理由が読めるように添える（2 段でも行の高さは h-10 のまま） */}
         {visitor && <span data-testid={`honnin-search-visitor-${row.slipNo}`} className="block truncate text-xs leading-4 text-content-secondary">{visitor}</span>}
       </td>
-      <td className="whitespace-nowrap px-2" data-testid={`honnin-search-plate-${row.slipNo}`}>{row.plate ?? '—'}</td>
-      <td className="whitespace-nowrap px-2 tabular-nums">
+      <td className="whitespace-nowrap px-1.5" data-testid={`honnin-search-plate-${row.slipNo}`}>{row.plate ?? '—'}</td>
+      <td className="whitespace-nowrap px-1.5 tabular-nums">
         {row.phone ? row.phone : <span className={off ? '' : 'text-red-600'}>{t('honninSearch.cell.noPhone')}</span>}
       </td>
-      <td className="whitespace-nowrap px-2 tabular-nums">{warekiShort(row.birth)}</td>
-      <td className="whitespace-nowrap px-2">
+      <td className="whitespace-nowrap px-1.5 tabular-nums">{warekiShort(row.birth)}</td>
+      <td className="whitespace-nowrap px-1.5">
         {row.docType ?? '—'}
-        {!row.hasImage && <span data-no-jump="initial" className={`ml-1 ${off ? '' : 'text-red-600'}`}>{t('honninSearch.cell.noImage')}</span>}
+        {!row.hasImage && <span data-no-jump="initial" className={`block leading-4 ${off ? '' : 'text-red-600'}`}>{t('honninSearch.cell.noImage')}</span>}
       </td>
-      <td className="whitespace-nowrap px-2 text-right tabular-nums">¥{num(row.amount)}</td>
-      <td className="max-w-[180px] truncate px-2" title={row.items ?? ''}>{row.items ?? ''}</td>
-      <td className="whitespace-nowrap px-2">
+      <td className="whitespace-nowrap px-1.5 text-right tabular-nums">¥{num(row.amount)}</td>
+      <td className="w-full px-1.5" title={row.items ?? ''}>
+        <span className="line-clamp-2 min-w-[120px] break-words leading-4">{row.items ?? ''}</span>
+      </td>
+      <td className="whitespace-nowrap px-1.5">
         {off && row.reason ? t(`honninSearch.reason.${row.reason}`)
-          : row.lastPrintedAt ? t('honninSearch.cell.printed', { at: rowTime({ transactedAt: row.lastPrintedAt }).slice(5), by: row.lastPrintedBy ?? '' })
-            : <span className="text-content-secondary">{t('honninSearch.cell.never')}</span>}
+          : row.lastPrintedAt ? (
+            <>
+              <span className="block leading-4 tabular-nums">{rowTime({ transactedAt: row.lastPrintedAt }).slice(5)}</span>
+              <span className="block max-w-[96px] truncate leading-4" title={row.lastPrintedBy ?? ''}>{row.lastPrintedBy ?? ''}</span>
+            </>
+          ) : <span className="text-content-secondary">{t('honninSearch.cell.never')}</span>}
       </td>
-      <td className="px-2">
+      <td className={`${STICKY_VIEW} bg-surface-card px-1.5`}>
         {!off && (
           <button type="button" onClick={onView}
-            className="system-action min-h-8 max-md:min-h-touch rounded-lg border border-line bg-surface-card px-2 text-xs font-semibold text-content hover:bg-surface-hover">
+            className="system-action min-h-8 max-md:min-h-touch whitespace-nowrap rounded-lg border border-line bg-surface-card px-2 text-xs font-semibold text-content hover:bg-surface-hover">
             {t('honninSearch.view')}
           </button>
         )}

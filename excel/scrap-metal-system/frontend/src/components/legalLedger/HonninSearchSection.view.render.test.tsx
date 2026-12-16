@@ -92,6 +92,23 @@ describe('本人確認書「見る」', () => {
     expect(screen.queryByTestId('honnin-search-visitor-90001')).toBeNull();
   });
 
+  it('🔴 「見る」は右端に留まり、表を横に送らなくても見えている（品目は 2 段・全文は title）', async () => {
+    const items = '銅A 63kg・真鍮A 30kg・鉄くず 21.37kg・雑線B 32kg';
+    const row = { ...FOUND.rows[0], items, lastPrintedAt: '2026-12-01T01:09:00', lastPrintedBy: '架空 操作員' };
+    vi.mocked(honninSearchApi.search).mockResolvedValue({ data: { ...FOUND, rows: [row] } } as never);
+    render(<HonninSearchSection />);
+    fireEvent.change(screen.getByTestId('honnin-search-query'), { target: { value: '架空' } });
+    fireEvent.click(screen.getByTestId('honnin-search-run'));
+    const tr = await screen.findByTestId('honnin-search-row-90001');
+    expect(tr.querySelector('button')?.closest('td')?.className).toContain('sticky right-0');
+    const table = tr.closest('table') as HTMLTableElement;
+    expect(table.querySelector('thead th:last-child')?.className).toContain('sticky right-0');
+    expect(table.className).not.toContain('min-w-');
+    expect([...tr.querySelectorAll('td')].find(td => td.title === items)?.textContent).toBe(items);
+    expect(tr.textContent).toContain('12/01 01:09');
+    expect(tr.textContent).toContain('架空 操作員');
+  });
+
   it('🔴 届くまで、開いた窓に何 % まで来たかを出し続ける', async () => {
     const w = openedWindow();
     vi.spyOn(window, 'open').mockReturnValue(w as unknown as Window);
