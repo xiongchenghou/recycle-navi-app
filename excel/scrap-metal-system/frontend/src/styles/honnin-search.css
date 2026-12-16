@@ -32,6 +32,24 @@
 .hs-right { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .hs-who { min-height: 88px; padding: 14px 20px 12px; }
 
+/* 名前の下の合計。どの幅でも段の数は決め打ち（数字が届いても下の伝票を動かさない） */
+.hs-sum { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr); align-items: center; gap: 2px 28px; margin-top: 10px; padding: 8px 14px 10px 16px; border-radius: 14px; }
+.hs-sum > * { min-width: 0; }
+.hs-sum > .hs-sum-d { grid-column: 1 / 4; }
+.hs-sum > button { justify-self: end; min-width: 110px; min-height: 44px; border-radius: 12px; }
+@container honnin (min-width: 1280px) {
+  .hs-sum { grid-template-columns: auto auto auto minmax(0, 1fr) auto; }
+  .hs-sum > .hs-sum-d { grid-column: auto; }
+}
+@container honnin (max-width: 599.98px) {
+  .hs-sum { grid-template-columns: auto minmax(0, 1fr); gap: 2px 18px; padding: 8px 12px 12px; }
+  .hs-sum > .hs-sum-y { grid-column: 1; grid-row: 1; }
+  .hs-sum > .hs-sum-c { grid-column: 2; grid-row: 1; }
+  .hs-sum > .hs-sum-q { grid-column: 1 / 3; }
+  .hs-sum > .hs-sum-d { grid-column: 1 / 3; }
+  .hs-sum > button { grid-column: 1 / 3; justify-self: stretch; margin-top: 4px; }
+}
+
 .hs-row { display: grid; grid-template-columns: 48px 132px minmax(0, 1fr) 112px 118px 92px; align-items: center; gap: 0 12px; padding: 10px 20px 10px 8px; }
 .hs-row > label { display: grid; place-items: center; width: 48px; height: 48px; }
 .hs-row input { width: 20px; height: 20px; }
@@ -40,6 +58,8 @@
 .hs-foot { padding: 12px 20px 8px; border-radius: 0 0 16px 16px; }
 .hs-bar { display: flex; align-items: center; gap: 10px; }
 .hs-bar button { min-height: 48px; border-radius: 12px; white-space: nowrap; }
+.hs-n { flex: none; width: 168px; }
+.hs-n span > span { display: block; min-height: 18px; }
 .hs-seg { display: flex; margin-left: auto; overflow: hidden; border-radius: 12px; }
 .hs-seg button { border-radius: 0; }
 
@@ -77,7 +97,9 @@
   .hs-rows { min-height: 240px; }
   .hs-foot { position: sticky; bottom: 0; z-index: 1; padding: 10px 12px 6px; }
   .hs-bar { flex-wrap: wrap; gap: 8px; }
-  .hs-bar strong { flex: 1 1 0; }
+  .hs-n { flex: 1 0 100%; white-space: nowrap; }
+  .hs-n > span { display: block; min-height: 18px; }
+  .hs-n span > span { display: inline; }
   .hs-bar > button:not(.hs-go) { padding-inline: 10px; }
   .hs-seg { flex: 1 0 100%; margin-left: 0; }
   .hs-seg button, .hs-bar .hs-go { flex: 1 1 40%; }
@@ -85,7 +107,6 @@
 @container honnin (min-width: 600px) and (max-width: 899.98px) {
   .hs-bar .hs-seg { flex: 2 1 45%; }
   .hs-bar .hs-go { flex: 1 1 20%; }
-  .hs-bar strong { flex: 1 0 60%; }
 }
 @container honnin (max-width: 599.98px) {
   .hs-form { flex-wrap: wrap; }
@@ -104,6 +125,10 @@
   .hs-panel > .hs { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; }
   .hs-panel .hs-body { flex: 1; min-height: 0; }
 }
+
+/* ── 合計の明細の弾窗（中の表だけ送る）── */
+.hs-tt { display: flex; flex-direction: column; height: min(640px, calc(100dvh - 130px)); }
+@media (max-width: 767px) { .hs-tt { height: calc(100dvh - 74px); } }
 
 /* ── 紙を見る弾窗 ── */
 .hs-see { display: grid; grid-template-columns: minmax(0, 1fr) 300px; height: calc(min(90dvh, 100dvh - 32px) - 78px); }

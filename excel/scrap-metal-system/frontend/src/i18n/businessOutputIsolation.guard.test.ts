@@ -39,6 +39,7 @@ const MUST_NOT_TRANSLATE: ReadonlyArray<{ file: string; why: string }> = [
   { file: 'utils/taxReportBackfill.ts', why: '税理士報告の補完' },
   { file: 'utils/salesRecords.ts', why: '売鉄記録 CSV' },
   { file: 'utils/saleLedgerReconPrint.ts', why: '売鉄記録の照合リスト（紙）' },
+  { file: 'utils/honninTotalsPrint.ts', why: '取引の合計表（紙）' },
   { file: 'utils/receivables.ts', why: '売掛金 CSV' },
   { file: 'utils/printPdf.ts', why: '伝票印刷。客が受け取る紙' },
   { file: 'utils/batchPrint.ts', why: '連続印刷' },

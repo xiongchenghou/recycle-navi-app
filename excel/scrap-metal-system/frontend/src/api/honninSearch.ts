@@ -4,6 +4,7 @@ import { LONG_API_TIMEOUT_MS } from './apiTimeouts';
 import { HONNIN_BULK_DAY_TIMEOUT_MS } from './honninBulk';
 import type { BulkFormat } from '../utils/honninBulk';
 import type { SearchCriteria, SearchResult } from '../utils/honninSearch';
+import type { HonninTotals } from '../utils/honninTotals';
 
 /**
  * 本人確認書「探して選ぶ」（大王 2026-11-21）。全エンドポイント <b>ADMIN のみ</b>
@@ -30,4 +31,12 @@ export const honninSearchApi = {
     client.post<Blob>('/legal-ledger/honnin-search/file', req, {
       responseType: 'blob', timeout: HONNIN_BULK_DAY_TIMEOUT_MS, onDownloadProgress,
     }),
+
+  /** その伝票の合計（回数・重量・金額・品目別・月別）。出せない伝票は後端が数えない */
+  totals: (slipIds: number[]) =>
+    client.post<HonninTotals>('/legal-ledger/honnin-search/totals', { slipIds }, { timeout: LONG_API_TIMEOUT_MS }),
+
+  /** 同じ合計の Excel。落とすたびに誰が・何件かが残る */
+  totalsFile: (slipIds: number[], name?: string | null) =>
+    client.post<Blob>('/legal-ledger/honnin-search/totals/file', { slipIds, name }, { responseType: 'blob', timeout: LONG_API_TIMEOUT_MS }),
 };

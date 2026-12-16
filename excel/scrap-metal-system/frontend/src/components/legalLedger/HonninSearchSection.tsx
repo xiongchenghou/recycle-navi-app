@@ -3,6 +3,7 @@ import { honninSearchApi } from '../../api/honninSearch';
 import { bulkErrorMessage } from '../../api/honninBulk';
 import { getApiErrorMessage } from '../../api/client';
 import { useBackClosesLayer } from '../../hooks/useBackClosesLayer';
+import { useHonninTotals } from '../../hooks/useHonninTotals';
 import { useI18n } from '../../i18n/useI18n';
 import { downloadProgressLabel } from '../../utils/downloadProgress';
 import { downloadBlob } from '../../utils/downloadBlob';
@@ -14,8 +15,11 @@ import {
   queryKinds, rowTime, searchExcludedParts, selectableIds, selectFileName, selectionHint, splitPeople, toggleOne, warekiShort, withPrinted,
   type DetailFilters, type QueryKind, type SearchCriteria, type SearchPerson, type SearchResult, type SearchRow,
 } from '../../utils/honninSearch';
+import { excludedOf, qtyText, selectedTotal } from '../../utils/honninTotals';
 import HonninMoreConditions from './HonninMoreConditions';
 import HonninPaperViewer from './HonninPaperViewer';
+import HonninTotalsBar from './HonninTotalsBar';
+import HonninTotalsDialog from './HonninTotalsDialog';
 
 /** 最初の画面の 6 つの例。全部架空 —— 押しても探さない（箱に例として出すだけ・探した記録を残さない） */
 const SAMPLES = [
@@ -60,9 +64,11 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState<{ tone: 'ok' | 'ng' | 'run'; text: string } | null>(null);
   const [viewing, setViewing] = useState<(SearchRow & { slipId: number }) | null>(null);
+  const [totalsOpen, setTotalsOpen] = useState(false);
   // 戻るで閉じる。弾窗の中に置かない —— 閉じると部品ごと消え、積んだ履歴を回収できずに次の戻るが空振りする
   useBackClosesLayer({ isOpen: moreOpen, onClose: () => setMoreOpen(false), token: 'legalLedger:honninMore' });
   useBackClosesLayer({ isOpen: viewing !== null, onClose: () => setViewing(null), token: 'legalLedger:honninPaper' });
+  useBackClosesLayer({ isOpen: totalsOpen, onClose: () => setTotalsOpen(false), token: 'legalLedger:honninTotals' });
   const [guard] = useState(() => createEpochGuard());
   const aliveRef = useRef(true);
   const entryDone = useRef(false);
@@ -184,6 +190,9 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
   const rows = !base || opening ? [] : person ? personRows(base.result.rows, person, fetched.get(person.key)) : base.result.rows;
   // 見えている出せる行だけを数える（画面に無い物を「選択済み」に数えない）
   const nSelected = rows.filter(r => isSelectable(r) && selected.has(r.slipId)).length;
+  // 合計は見ている人（または全部）の出せる伝票ぜんぶ。伝票の取り寄せを待たずに同時に頼む
+  const { totals, failed: totalsFailed, retry: retryTotals } = useHonninTotals(!base ? [] : person ? person.slipIds : selectableIds(base.result.rows));
+  const chosen = totals && nSelected > 0 ? selectedTotal(totals, rows, selected) : null;
   const dlBlock = actionBlock({ selected: nSelected, running, print: false });
   const hint = selectionHint({ selected: nSelected, parts: fileParts(rows, selected).length, running });
   const printBlock = actionBlock({ selected: nSelected, running, print: true });
@@ -260,6 +269,9 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
   const othersText = (p: SearchPerson) => (p.otherPlates > 0 ? t('honninSearch.person.otherPlates', { n: num(p.otherPlates) }) : '');
   const dots = (...parts: (string | undefined)[]) => parts.filter(Boolean).join('・');
   const excludedText = searchExcludedParts(result?.excluded).map(x => `${t(`honninSearch.excluded.${x.kind}`)} ${num(x.count)}`).join('・');
+  /** 選んだ人の、下に灰色で出ている＝合計に入れていない伝票 */
+  const leftOut = person && result
+    ? searchExcludedParts(excludedOf(result.rows.filter(r => r.personKey === person.key))).map(x => `${t(`honninSearch.excluded.${x.kind}`)} ${num(x.count)}`).join('・') : '';
   const nDetail = detailCount(detail);
   const started = searching || result !== null || running;
   const isVague = person !== null && people.nameOnly.some(p => p.key === person.key);
@@ -391,6 +403,7 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
                                   {k === 'plate' && person.otherPlates > 0 && <dd>{othersText(person)}</dd>}</div>
                               ))}
                             {isVague && <div data-no-jump="initial" className="text-red-600 dark:text-red-400">{t('honninSearch.person.vague')}</div>}
+                            {leftOut !== '' && <div data-no-jump="initial" data-testid="honnin-search-left-out">{t('honninSearch.totals.leftOut', { parts: leftOut })}</div>}
                           </dl>
                         </>
                       ) : result && (
@@ -403,6 +416,10 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
                             {result.truncated && <span data-no-jump="reserved" className="font-semibold text-red-600 dark:text-red-400">{t('honninSearch.summary.truncated', { n: num(result.rows.length) })}</span>}
                           </p>
                         </>
+                      )}
+                      {result && (person || result.eligible > 0) && (
+                        <HonninTotalsBar totals={totals} failed={totalsFailed} people={person ? null : result.people.length}
+                          onMore={() => setTotalsOpen(true)} onRetry={retryTotals} />
                       )}
                     </div>
                     {rows.length > 0 ? (
@@ -429,8 +446,12 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
                 {/* ── 落とす・刷る ── */}
                 <div className="hs-foot border-t border-line bg-surface-card">
                   <div className="hs-bar">
-                    <strong data-testid="honnin-search-selected" className="min-w-[96px] text-[17px] tabular-nums text-content">
+                    <strong data-testid="honnin-search-selected" className="hs-n text-[17px] leading-6 tabular-nums text-content">
                       {t('honninSearch.selected', { n: num(nSelected) })}
+                      {/* 勾を入れた分の小計（場所は最初から取ってある） */}
+                      <span data-testid="honnin-search-selected-sum" className="text-[13px] font-semibold leading-[18px] text-content-secondary">
+                        <span>{chosen && qtyText(chosen.qty)}</span> <span>{chosen && `¥${num(chosen.amount)}`}</span>
+                      </span>
                     </strong>
                     <button type="button" className={btn} onClick={() => setSelected(new Set(selectableIds(rows)))}
                       disabled={running || selectableIds(rows).length === 0}>
@@ -476,6 +497,7 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
         <HonninMoreConditions detail={detail} onChange={setDetail} query={query} onClose={() => setMoreOpen(false)}
           onRun={() => { const bad = submit(); if (bad === null) setMoreOpen(false); return bad; }} />
       )}
+      {totalsOpen && totals && <HonninTotalsDialog totals={totals} person={person} onClose={() => setTotalsOpen(false)} />}
       {viewing && <HonninPaperViewer row={viewing} rows={rows} onMove={setViewing} onClose={() => setViewing(null)} />}
     </div>
   );

@@ -58,7 +58,12 @@ describe('本人確認書まとめ落とし: 管理者だけ（裁定 288〔仮�
   });
 
   it('🔴 探して選ぶの API を呼ぶのは区画だけ・端点の文字列は api の 1 文件だけ（大王 2026-11-21）', () => {
-    expect(filesContaining('honninSearchApi.')).toEqual(['components/legalLedger/HonninSearchSection.tsx']);
+    // 合計（2026-12-17）の弾窗と hook も呼ぶ。どちらもこの区画からしか使わない
+    expect(filesContaining('honninSearchApi.')).toEqual([
+      'components/legalLedger/HonninSearchSection.tsx', 'components/legalLedger/HonninTotalsDialog.tsx', 'hooks/useHonninTotals.ts',
+    ]);
+    expect(filesContaining('<HonninTotalsDialog')).toEqual(['components/legalLedger/HonninSearchSection.tsx']);
+    expect(filesContaining("hooks/useHonninTotals'")).toEqual(['components/legalLedger/HonninSearchSection.tsx']);
     expect(filesContaining('/legal-ledger/honnin-search')).toEqual(['api/honninSearch.ts']);
   });
 

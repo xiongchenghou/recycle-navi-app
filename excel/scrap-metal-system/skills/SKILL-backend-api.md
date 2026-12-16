@@ -182,7 +182,7 @@ com.scrapmetalrecycling/
 > | CustomerContactController | `/customers/{customerId}/contacts` | ADMIN + OPERATOR（法人の担当者・V85/V108）|
 > | CustomerProfileGapController | `/customer-profile-gaps` | なし（顧客情報の欠けを数える）|
 > | LegalLedgerController | `/legal-ledger` | ADMIN（法定台帳・V101/V105）|
-> | HonninKakuninSearchController | `/legal-ledger/honnin-search` POST・`/legal-ledger/honnin-search/file` POST | **ADMIN のみ**。本人確認書を探して選ぶ（V224〔仮番〕）。探した記録は条件の種類と件数だけ（値・下数桁は持たない・裁定 210）・90 日で自動削除。ファイルは 1 枚ごとの既存監査＋まとめ落としの記録（種類 SELECT） |
+> | HonninKakuninSearchController | `/legal-ledger/honnin-search` POST・`/legal-ledger/honnin-search/file` POST・`/legal-ledger/honnin-search/totals` POST・`/legal-ledger/honnin-search/totals/file` POST | **ADMIN のみ**。本人確認書を探して選ぶ（V224〔仮番〕）。探した記録は条件の種類と件数だけ（値・下数桁は持たない・裁定 210）・90 日で自動削除。ファイルは 1 枚ごとの既存監査＋まとめ落としの記録（種類 SELECT）。`/totals`＝選んだ伝票の合計（回数・単位別の重量・台帳の金額・品目別・月別。出せる伝票だけを数える・`HonninTotalsService`）、`/totals/file`＝同じ数字の Excel（監査 `TOTALS_FILE`） |
 > | HonninKakuninController | `/honnin-kakunin` | ADMIN / OPERATOR（本人確認書 A4・`GET /slips/{slipId}/pdf`・刷るたびに監査 `HONNIN_PRINT`＋写しを載せた便は `INTAKE_VIEW`・大王 2026-09-26）|
 > | HonninKakuninBulkController | `/legal-ledger/honnin-bulk` | **ADMIN のみ**（本人確認書を期間でまとめて落とす・大王 2026-11-18）。`GET /plan?from&to`＝日ごとの枚数と除いた数／`POST /day?date&format=PDF\|ZIP&batchId&from&to&files`＝その日 1 ファイル（合併 PDF は取引時刻順・ZIP は伝票ごと 1 PDF）・応答頭 `X-Honnin-Count`／`X-Honnin-Skipped`／`GET /history`＝いつ誰がどの期間を何枚。対象は印刷済みの仕入だけ（作廃・販売・未印刷・テストは除く）・期間は 366 日まで。版面は `HonninKakuninPdfService` をそのまま使う。移行なし：記録は 1 枚ごとの `slip_audit_log`（`HONNIN_PRINT`）の `new_data.bulk` に載せ、`batchId` で 1 行にまとめる。同時に 1 本だけ（`Semaphore(1)`・重なれば 409）・一時ファイルは流し終えたら消す |
 > | CompanyLookupController | `/company-lookup` | なし（会社しらべ・端末令牌で通す・V98/V100）|

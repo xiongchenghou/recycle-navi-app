@@ -7,10 +7,13 @@ import HonninSearchSection from './HonninSearchSection';
 import { honninSearchApi } from '../../api/honninSearch';
 import { honninKakuninApi } from '../../api/honninKakunin';
 import { downloadBlob } from '../../utils/downloadBlob';
+import { printReconHtml } from '../../utils/saleLedgerReconPrint';
+import type { HonninTotals } from '../../utils/honninTotals';
 import type { SearchCriteria, SearchPerson, SearchResult, SearchRow } from '../../utils/honninSearch';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
-vi.mock('../../api/honninSearch', () => ({ honninSearchApi: { search: vi.fn(), file: vi.fn() } }));
+vi.mock('../../api/honninSearch', () => ({ honninSearchApi: { search: vi.fn(), file: vi.fn(), totals: vi.fn(), totalsFile: vi.fn() } }));
+vi.mock('../../utils/saleLedgerReconPrint', async o => ({ ...(await o<object>()), printReconHtml: vi.fn(async () => undefined) }));
 vi.mock('../../api/honninKakunin', () => ({ honninKakuninApi: { pdf: vi.fn() } }));
 vi.mock('../../utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 
@@ -40,7 +43,19 @@ const shown = () => [...screen.getByTestId('honnin-search-list').querySelectorAl
 const checked = () => [...screen.getByTestId('honnin-search-list').querySelectorAll('li')]
   .filter(li => li.querySelector('input')?.checked).map(li => Number(li.dataset.testid?.slice(-6)) - 900000);
 
+/** 1 枚 = 10.1kg・¥100。2 の倍数の伝票にはタイヤ 1 本も付く */
+const totalsOf = (ids: number[]): HonninTotals => ({
+  count: ids.length, amount: ids.length * 100, from: '2026-10-01', to: '2026-11-05',
+  qty: [{ unit: 'kg', qty: ids.length * 10.1 }, { unit: '本', qty: 3 }],
+  products: [{ label: '架空の銅', slips: ids.length, qty: [{ unit: 'kg', qty: 5 }], amount: 70 }, { slips: 1, qty: [{ unit: '本', qty: 3 }], amount: 30 }],
+  months: [{ label: '2026-11', slips: ids.length, qty: [{ unit: 'kg', qty: 5 }], amount: 100 }],
+  restSlips: 0, restAmount: 0,
+  slips: ids.map(slipId => ({ slipId, amount: 100, qty: [...(slipId % 2 ? [] : [{ unit: '本', qty: 1 }]), { unit: 'kg', qty: 10.1 }] })),
+});
+const bar = () => screen.getByTestId('honnin-search-totals').textContent ?? '';
+
 beforeEach(() => {
+  vi.mocked(honninSearchApi.totals).mockImplementation(async ids => ({ data: totalsOf(ids) }) as never);
   URL.createObjectURL = vi.fn((b: Blob) => `blob:${b.size}`) as never;
   URL.revokeObjectURL = vi.fn();
 });
@@ -224,6 +239,94 @@ describe('紙を画面の中で見る', () => {
   });
 });
 
+describe('選んだ人の合計', () => {
+  const two = async () => {
+    answer(c => (c.slipIds ? result([row(1, 'X'), row(2, 'X'), row(3, 'X')], [A]) : result([...ROWS, row(6, 'P1', { reason: 'VOID' }), row(7, 'P4', { reason: 'VOID' })], [A, B])));
+    show();
+    search('架空');
+    await waitFor(() => expect(people()).toHaveLength(3));
+  };
+
+  it('🔴 人を選ぶとその人の伝票ぜんぶ（探した条件に当たらなかった分も）の合計になり、全部へ戻すと全員分になる', async () => {
+    await two();
+    expect(honninSearchApi.totals).toHaveBeenLastCalledWith([4, 2, 1]);   // 作廃は頼まない
+    await waitFor(() => expect(bar()).toContain('¥300'));
+    expect(screen.queryByTestId('honnin-search-left-out')).toBeNull();    // 全部のときは見出しが言っている
+    fireEvent.click(people()[0]);
+    expect(bar()).not.toContain('¥300');                                  // 前の数字を次の人の下に残さない
+    await waitFor(() => expect(bar()).toContain('30.3'));
+    expect(honninSearchApi.totals).toHaveBeenLastCalledWith([1, 2, 3]);
+    expect(bar()).toContain('2026/10/01 〜 2026/11/05');
+    expect(bar()).toContain('3本');
+    fireEvent.click(people()[1]);
+    await waitFor(() => expect(bar()).toContain('¥100'));
+    expect(screen.getByTestId('honnin-search-left-out').textContent).toContain('1');
+  });
+
+  it('🔴 次の人を選んだ後に前の人の合計が届いても、今の人の下へ出さない', async () => {
+    let late: (v: unknown) => void = () => undefined;
+    vi.mocked(honninSearchApi.totals).mockImplementation(ids => (ids.includes(3) ? new Promise(r => { late = r; }) : Promise.resolve({ data: totalsOf(ids) })) as never);
+    await two();
+    fireEvent.click(people()[0]);
+    fireEvent.click(people()[1]);
+    await waitFor(() => expect(bar()).toContain('¥100'));
+    await act(async () => late({ data: totalsOf([1, 2, 3]) }));
+    expect(bar()).toContain('¥100');
+    expect(bar()).not.toContain('¥300');
+  });
+
+  it('勾を入れた分だけの小計。単位は混ぜない', async () => {
+    await two();
+    fireEvent.click(people()[0]);
+    const sum = () => screen.getByTestId('honnin-search-selected-sum').textContent?.trim();
+    await waitFor(() => expect(sum()).toBe('30.3 kg ＋ 1 本 ¥300'));
+    fireEvent.click(screen.getByTestId('honnin-search-row-900002').querySelector('input')!);
+    expect(sum()).toBe('20.2 kg ¥200');
+    fireEvent.click(screen.getByTestId('honnin-search-row-900001').querySelector('input')!);
+    fireEvent.click(screen.getByTestId('honnin-search-row-900003').querySelector('input')!);
+    expect(sum()).toBe('');
+  });
+
+  it('🔴 出せなければ 0 と見せずに言い、その場でやり直せる', async () => {
+    vi.mocked(honninSearchApi.totals).mockRejectedValueOnce(new Error('x'));
+    await two();
+    await waitFor(() => expect(screen.getByTestId('honnin-search-totals').querySelector('.text-red-600')).toBeTruthy());
+    expect(bar()).not.toMatch(/[0¥]/);
+    fireEvent.click(screen.getByTestId('honnin-search-totals-more'));
+    await waitFor(() => expect(bar()).toContain('¥300'));
+    expect(screen.queryByTestId('honnin-totals')).toBeNull();
+  });
+
+  it('明細は品目別と月別。紙と Excel は選んだ人の分で、落とせなければ理由を言う', async () => {
+    await two();
+    fireEvent.click(people()[0]);
+    await waitFor(() => expect(bar()).toContain('30.3'));
+    fireEvent.click(screen.getByTestId('honnin-search-totals-more'));
+    const table = () => screen.getByTestId('honnin-totals-table').textContent ?? '';
+    expect(table()).toContain('架空の銅');
+    expect(table()).toMatch(/（(記録なし|没有记录)）/);
+    expect(table()).toContain('¥300');
+    expect(screen.queryByTestId('honnin-totals-rest')).toBeNull();
+    fireEvent.click(screen.getByTestId('honnin-totals').querySelectorAll('.hs-seg button')[1]);
+    expect(table()).toContain('2026-11');
+    expect(table()).not.toContain('架空の銅');
+
+    fireEvent.click(screen.getByTestId('honnin-totals-print'));
+    await waitFor(() => expect(printReconHtml).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(printReconHtml).mock.calls[0][1]).toBe('取引の合計_架空');
+    const excel = screen.getByTestId('honnin-totals-excel') as HTMLButtonElement;
+    await waitFor(() => expect(excel.disabled).toBe(false));
+    vi.mocked(honninSearchApi.totalsFile).mockResolvedValueOnce({ data: new Blob(['x']), headers: {} } as never);
+    fireEvent.click(excel);
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1));
+    expect(honninSearchApi.totalsFile).toHaveBeenCalledWith([1, 2, 3], '架空');
+    await waitFor(() => expect(excel.disabled).toBe(false));
+    vi.mocked(honninSearchApi.totalsFile).mockRejectedValueOnce(new Error('x'));
+    fireEvent.click(excel);
+    await waitFor(() => expect(screen.getByTestId('honnin-totals').querySelector('p.text-red-600')).toBeTruthy());
+  });
+});
+
 describe('ブラウザの戻る', () => {
   const Back = () => {
     const navigate = useNavigate();
@@ -234,6 +337,7 @@ describe('ブラウザの戻る', () => {
 
   it.each([
     ['ほかの条件', 'legalLedger:honninMore', () => fireEvent.click(screen.getByTestId('honnin-search-more'))],
+    ['合計の明細', 'legalLedger:honninTotals', () => fireEvent.click(screen.getByTestId('honnin-search-totals-more'))],
     ['紙', 'legalLedger:honninPaper', () => fireEvent.click(screen.getByTestId('honnin-search-row-900004'))],
   ])('🔴 %s の弾窗は、一度閉じて開き直した後も戻るで閉じる（空の一歩も残さない）', async (_n, token, open) => {
     answer(() => result(ROWS, [A, B]));
@@ -241,6 +345,7 @@ describe('ブラウザの戻る', () => {
     render(<MemoryRouter initialEntries={['/before', '/legal-ledger']}><HonninSearchSection /><Back /></MemoryRouter>);
     search('架空');
     await waitFor(() => expect(shown()).toEqual([4, 2, 1]));
+    await waitFor(() => expect(bar()).toContain('¥'));
     open();
     await waitFor(() => expect(layers()).toBe(JSON.stringify([token])));
     fireEvent.keyDown(document, { key: 'Escape' });
