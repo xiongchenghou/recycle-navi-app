@@ -510,7 +510,9 @@ public class HonninKakuninSearchService {
 
     /** 来店者の名前（受付で確かめた氏名 → 証件の氏名）。名義と同じ名前・重なる名前は入れない */
     private static List<String> visitorNames(Map<String, Object> r) {
-        Set<String> seen = new HashSet<>(Set.of("", NameSearchKey.key(ledgerName(r))));
+        Set<String> seen = new HashSet<>();
+        seen.add("");
+        seen.add(NameSearchKey.key(ledgerName(r)));   // 名義が空なら "" と重なる（Set.of は重複で落ちる）
         List<String> out = new ArrayList<>();
         for (String column : List.of("visitor_counter_name", "visitor_id_name")) {
             String n = (String) r.get(column);

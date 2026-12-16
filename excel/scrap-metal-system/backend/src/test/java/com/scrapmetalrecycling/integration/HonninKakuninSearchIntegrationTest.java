@@ -517,6 +517,27 @@ class HonninKakuninSearchIntegrationTest {
     }
 
     @Test
+    @DisplayName("🔴 台帳の名前が空・「株式会社」だけの伝票が混ざっても探せる（1 枚のために検索全体を落とさない）")
+    void aRowWithoutALedgerNameDoesNotBreakTheSearch() {
+        long company = customer("株式会社");
+        long blank = slip(10090, D1.plusDays(19).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(blank, "架空", null, LocalDate.of(1983, 4, 5), "777777777777", null, "INDIVIDUAL");
+        jdbc.update("UPDATE slip_legal_ledger SET counterparty_name = NULL WHERE slip_id = ?", blank);
+        idName(blank, "見本 九郎");
+        long wordOnly = slip(10091, D1.plusDays(19).atTime(10, 0), "PURCHASE", "PRINTED", false);
+        person(wordOnly, "株式会社", null, null, null, company, "CORPORATE");
+        long nameless = slip(10092, D1.plusDays(19).atTime(11, 0), "PURCHASE", "PRINTED", false);
+        person(nameless, "架空", null, null, null, null, "INDIVIDUAL");
+        jdbc.update("UPDATE slip_legal_ledger SET counterparty_name = NULL WHERE slip_id = ?", nameless);
+
+        Result byName = search.search(criteria().name("見本九郎").build());
+        assertThat(byName.rows()).extracting(Row::slipNo).containsExactly(10090);
+        assertThat(byName.rows().get(0).visitor()).isEqualTo("見本 九郎");
+        assertThat(search.search(criteria().noRange(10090, 10092).build()).rows())
+                .extracting(Row::slipNo).containsExactly(10090, 10091, 10092);
+    }
+
+    @Test
     @DisplayName("🔴 生年月日・証明書の番号で探した札は、会社の名義の伝票でも来店者の名前で出す")
     void birthAndDocumentSearchesNameTheVisitor() {
         long company = customer("株式会社ＴＥＳＴ");
