@@ -26,8 +26,11 @@ import java.util.Set;
  * 本人確認書を「探して選ぶ」（大王 2026-11-21 問答卡・D 稿 MgrHVjdQsfAcT9xKsnFztZ）。
  *
  * <p>期間でまとめて落とす口（{@link HonninKakuninBulkService}）とは別に、伝票番号・番号の範囲・電話・生年月日・
- * 証件の番号・氏名で探し、1 件ずつ選んで落とす。<b>探す相手は台帳の写し（{@code slip_legal_ledger}）だけ</b> ——
- * 顧客の主档は後から書き換わるので、「当時その人だった記録」を引くには台帳の凍結した値で探す（画面にもそう書く）。</p>
+ * 証件の番号・氏名で探し、1 件ずつ選んで落とす。<b>探す相手は取引の時に残した記録</b>（台帳の写し {@code slip_legal_ledger}・
+ * その取引で預かった証件の氏名・受付で客が確かめた氏名）—— 顧客の主档は後から書き換わるので使わない（画面にもそう書く）。</p>
+ *
+ * <p>🔴 氏名は<b>来店者でも当たる</b>: 会社の名義で売った伝票は台帳の名前が会社名なので、名義だけで探すと
+ * 「その人が持ち込んだ取引」が抜ける。どの名前で当たったか分かるよう、名義と違う来店者は {@link Row#visitor} に添える。</p>
  *
  * <ul>
  *   <li><b>出せるかの判定は {@link HonninKakuninBulkService#TARGET_S} と同じ式</b>（印刷済の買取）。当たったが出せない行も
@@ -66,7 +69,7 @@ public class HonninKakuninSearchService {
     /**
      * 探す条件。どれも空なら探さない（台帳ぜんぶを返さない）。
      *
-     * @param name     氏名・会社名（空白・全角半角・カナかなを気にしない）
+     * @param name     氏名・会社名（空白・全角半角・カナかなを気にしない）。名義か来店者のどちらかが当たればよい
      * @param phone    電話（10〜11 桁・記号は無視）
      * @param docNo    証明書の番号（免許証は前 11 桁で比べる）
      * @param docKind  証明書の種類（台帳の {@code id_doc_type} と完全一致）
@@ -86,11 +89,12 @@ public class HonninKakuninSearchService {
      * 1 行。{@code reason} が null なら出せる。{@code personKey} は同じ人の行で同じ値（人の札が無いときは null）。
      * {@code rowId} は台帳の行の id（常に在る）。{@code slipId} は伝票を完全に消した行では null（台帳は ON DELETE SET NULL で残る）。
      * {@code lastPrintedAt/By} は本人確認書を最後に落とした（刷った）記録。
+     * {@code visitor} は来店者（預かった証件・受付で確かめた氏名）。名義（{@code name}）と同じ人なら null。
      */
     public record Row(long rowId, Long slipId, int slipNo, LocalDate transactedOn, LocalDateTime transactedAt, String name,
                       String kind, String phone, LocalDate birth, String docType, boolean hasImage,
                       long amount, String items, Reason reason, LocalDateTime lastPrintedAt, String lastPrintedBy,
-                      String personKey, String plate) {}
+                      String personKey, String plate, String visitor) {}
 
     /**
      * 同じ人とみなした束。{@code count}/{@code slipIds} はこの検索に当たらなかった分も含めた、その人の出せる本人確認書ぜんぶ。
@@ -131,12 +135,25 @@ public class HonninKakuninSearchService {
 
     private static final String FROM = " FROM slip_legal_ledger l LEFT JOIN slips s ON s.id = l.slip_id"
             + " LEFT JOIN LATERAL (SELECT a.created_at, a.operator_name FROM slip_audit_log a"
-            + "   WHERE a.slip_id = l.slip_id AND a.action = 'HONNIN_PRINT' ORDER BY a.created_at DESC LIMIT 1) p ON TRUE";
+            + "   WHERE a.slip_id = l.slip_id AND a.action = 'HONNIN_PRINT' ORDER BY a.created_at DESC LIMIT 1) p ON TRUE"
+            // 来店者: その取引で預かった証件と、送信済みの受付（どちらも伝票 1 枚に高々 1 行なので件数は増えない）
+            + " LEFT JOIN customer_id_document_intake vi ON vi.id = l.id_front_intake_id"
+            + " LEFT JOIN counter_session_slips vx ON vx.slip_id = l.slip_id"
+            + " LEFT JOIN counter_sessions vs ON vs.id = vx.session_id AND vs.status = 'COMPLETED'";
+
+    /** 受付で客が確かめた氏名（会社の便は来店者・個人の便は本人）。控えが JSON でない行は無いものとして扱う */
+    private static final String COUNTER_NAME_SQL = "CASE WHEN vs.submitted_json LIKE '{%' THEN COALESCE("
+            + "NULLIF(btrim(vs.submitted_json::jsonb #>> '{declared,contact,name}'), ''),"
+            + " NULLIF(btrim(vs.submitted_json::jsonb #>> '{declared,name}'), '')) END";
+
+    /** 氏名で探す相手: 台帳の名義・預かった証件の氏名・受付で確かめた氏名 */
+    private static final List<String> NAME_SOURCES = List.of("l.counterparty_name", "vi.id_name", COUNTER_NAME_SQL);
 
     private static final String COLUMNS = "SELECT l.id AS ledger_id, l.slip_id, l.slip_no, l.transacted_on, l.transacted_at,"
             + " l.counterparty_name, l.counterparty_kind, l.counterparty_phone, l.frozen_birth_date, l.id_doc_type,"
             + " l.frozen_id_doc_no, l.customer_id, (l.id_front_intake_id IS NOT NULL) AS has_image,"
             + " l.total_amount, l.item_summary, l.plate_region, l.plate_class, l.plate_kana, l.plate_no,"
+            + " vi.id_name AS visitor_id_name, " + COUNTER_NAME_SQL + " AS visitor_counter_name,"
             + " " + REASON_SQL + " AS reason,"
             + " p.created_at AS printed_at, p.operator_name AS printed_by";
 
@@ -197,7 +214,7 @@ public class HonninKakuninSearchService {
 
         boolean peopleOmitted = raw.size() > PEOPLE_ROW_LIMIT;
         Map<Long, String> personOf = new HashMap<>();
-        List<Person> people = peopleOmitted || raw.isEmpty() ? List.of() : people(raw, personOf);
+        List<Person> people = peopleOmitted || raw.isEmpty() ? List.of() : people(raw, personOf, c);
 
         List<Row> rows = raw.stream().map(r -> row(r, personOf.get(rowId(r)))).toList();
         return new Result(rows, total, eligible, excluded, truncated, people, peopleOmitted, fields);
@@ -220,11 +237,14 @@ public class HonninKakuninSearchService {
         if (notBlank(c.name())) {
             List<String> patterns = NameSearchKey.likePatterns(c.name());
             if (patterns.isEmpty()) throw new IllegalArgumentException("氏名・会社名を入れてください");
-            for (String p : patterns) {
-                w.append(" AND ").append(NameSearchKey.SQL_KEY_HEAD).append("COALESCE(l.counterparty_name, '')")
-                        .append(NameSearchKey.SQL_KEY_TAIL).append(" LIKE ?");
-                args.add(p);
+            // どれか 1 つの名前が、打った語を全部含むこと（別々の名前に語が散らばって当たるのは別人なので当てない）
+            List<String> any = new ArrayList<>();
+            for (String source : NAME_SOURCES) {
+                String key = NameSearchKey.SQL_KEY_HEAD + "COALESCE(" + source + ", '')" + NameSearchKey.SQL_KEY_TAIL;
+                any.add("(" + String.join(" AND ", java.util.Collections.nCopies(patterns.size(), key + " LIKE ?")) + ")");
+                args.addAll(patterns);
             }
+            w.append(" AND (").append(String.join(" OR ", any)).append(")");
         }
         if (notBlank(c.phone())) {
             String digits = SlipSearchConditions.normalizePhone(c.phone());
@@ -325,7 +345,7 @@ public class HonninKakuninSearchService {
      * 当たった人の束から新しい生年月日・档案が出なくなるまで（最大 {@value #EXPAND_ROUNDS} 回）広げる。
      * 同じ生年月日で拾っただけの別人の束からは広げない。行の鍵は台帳の行 id（伝票を消した行は slip_id が無い）。
      */
-    private List<Person> people(List<Map<String, Object>> matched, Map<Long, String> personOf) {
+    private List<Person> people(List<Map<String, Object>> matched, Map<Long, String> personOf, Criteria c) {
         Set<Long> matchedIds = new HashSet<>();
         Map<Long, Map<String, Object>> all = new LinkedHashMap<>();
         for (Map<String, Object> r : matched) {
@@ -377,13 +397,13 @@ public class HonninKakuninSearchService {
             g.forEach(r -> personOf.put(rowId(r), key));
             List<Long> eligibleIds = g.stream().filter(r -> r.get("reason") == null && r.get("slip_id") != null)
                     .map(r -> ((Number) r.get("slip_id")).longValue()).toList();
-            // 札の名前は当たった行から取る: 会社の用でも来る人を個人名で探して、札に会社名が出ないように
-            String name = mostFrequentName(hits);
+            // 札の名前は当たった行の、当たった名前から取る: 会社の用で来た人を個人名で探して、札に会社名が出ないように
+            String name = mostFrequent(hits, r -> matchedName(r, c));
             List<String> plates = platesNewestFirst(g);
-            out.add(new Person(key, name != null ? name : mostFrequentName(g), firstBirth(g), latestPhone(g),
+            out.add(new Person(key, name != null ? name : mostFrequent(g, HonninKakuninSearchService::ledgerName), firstBirth(g), latestPhone(g),
                     eligibleIds.size(), hit, eligibleIds, plates.isEmpty() ? null : plates.get(0),
                     Math.max(0, plates.size() - 1), date(g.get(g.size() - 1).get("transacted_on")),
-                    hits.stream().allMatch(HonninKakuninSearchService::corporate)));
+                    hits.stream().allMatch(r -> corporate(r) && java.util.Objects.equals(matchedName(r, c), ledgerName(r)))));
         }
         out.sort(Comparator.comparingInt(Person::matched).reversed().thenComparing(Comparator.comparingInt(Person::count).reversed()));
         return out.size() > PEOPLE_LIMIT ? out.subList(0, PEOPLE_LIMIT) : out;
@@ -400,8 +420,9 @@ public class HonninKakuninSearchService {
             if (b != null) {
                 String doc = docKey((String) r.get("frozen_id_doc_no"));
                 if (doc != null) uf.union(self, "B" + b + "|D" + doc);
-                String nameKey = NameSearchKey.key((String) r.get("counterparty_name"));
+                String nameKey = NameSearchKey.key(ledgerName(r));
                 if (!nameKey.isEmpty()) uf.union(self, "B" + b + "|N" + nameKey);
+                for (String visitor : visitorNames(r)) uf.union(self, "B" + b + "|N" + NameSearchKey.key(visitor));
             }
         }
         // 生年月日の無い行は档案の中で名前ごとにまとめ、同じ名前の証件つきの人が 1 人に決まるときだけその人へ寄せる。
@@ -410,9 +431,17 @@ public class HonninKakuninSearchService {
         Map<String, Set<String>> personsByFileName = new HashMap<>();
         for (Map.Entry<Long, Map<String, Object>> e : all.entrySet()) {
             Map<String, Object> r = e.getValue();
-            if (r.get("customer_id") == null || corporate(r)) continue;
+            if (r.get("customer_id") == null) continue;
             long customer = ((Number) r.get("customer_id")).longValue();
-            String name = NameSearchKey.key((String) r.get("counterparty_name"));
+            if (corporate(r)) {   // 会社の档案の中の来店者（証件つき）
+                if (date(r.get("frozen_birth_date")) == null) continue;
+                for (String visitor : visitorNames(r)) {
+                    personsByFileName.computeIfAbsent(customer + "|V" + NameSearchKey.key(visitor), k -> new HashSet<>())
+                            .add(uf.find("S" + e.getKey()));
+                }
+                continue;
+            }
+            String name = fileNameKey(r);
             namesByCustomer.computeIfAbsent(customer, k -> new HashSet<>()).add(name);
             if (date(r.get("frozen_birth_date")) != null) {
                 personsByFileName.computeIfAbsent(customer + "|" + name, k -> new HashSet<>()).add(uf.find("S" + e.getKey()));
@@ -423,11 +452,20 @@ public class HonninKakuninSearchService {
             if (r.get("customer_id") == null || date(r.get("frozen_birth_date")) != null) continue;
             long customer = ((Number) r.get("customer_id")).longValue();
             String self = "S" + e.getKey();
-            if (corporate(r)) {   // 証件の無い会社の伝票は会社の档案でまとめ、来店者には寄せない
-                uf.union(self, "C" + customer + "|CORPORATE");
+            if (corporate(r)) {
+                // 証件の無い会社の伝票は会社の档案でまとめる。来店者が分かる行だけ、同じ会社の同じ来店者へ寄せる
+                List<String> visitors = visitorNames(r);
+                if (visitors.isEmpty()) {
+                    uf.union(self, "C" + customer + "|CORPORATE");
+                    continue;
+                }
+                String visitor = "V" + NameSearchKey.key(visitors.get(0));
+                uf.union(self, "C" + customer + "|" + visitor);
+                Set<String> persons = personsByFileName.get(customer + "|" + visitor);
+                if (persons != null && persons.size() == 1) uf.union(self, persons.iterator().next());
                 continue;
             }
-            String name = fullName(NameSearchKey.key((String) r.get("counterparty_name")), namesByCustomer.get(customer));
+            String name = fullName(fileNameKey(r), namesByCustomer.get(customer));
             uf.union(self, "C" + customer + "|N" + name);
             Set<String> persons = personsByFileName.get(customer + "|" + name);
             if (persons != null && persons.size() == 1) uf.union(self, persons.iterator().next());
@@ -465,11 +503,48 @@ public class HonninKakuninSearchService {
         return n.length() >= 6 ? "X" + n : null;
     }
 
-    private static String mostFrequentName(List<Map<String, Object>> g) {
+    private static String ledgerName(Map<String, Object> r) {
+        String n = (String) r.get("counterparty_name");
+        return notBlank(n) ? n.trim() : null;
+    }
+
+    /** 来店者の名前（受付で確かめた氏名 → 証件の氏名）。名義と同じ名前・重なる名前は入れない */
+    private static List<String> visitorNames(Map<String, Object> r) {
+        Set<String> seen = new HashSet<>(Set.of("", NameSearchKey.key(ledgerName(r))));
+        List<String> out = new ArrayList<>();
+        for (String column : List.of("visitor_counter_name", "visitor_id_name")) {
+            String n = (String) r.get(column);
+            if (notBlank(n) && seen.add(NameSearchKey.key(n))) out.add(n.trim());
+        }
+        return out;
+    }
+
+    /** 個人の行の名前の鍵。台帳が苗字だけで、来店者の名前がその続きまで持っていればそちらを使う */
+    private static String fileNameKey(Map<String, Object> r) {
+        String key = NameSearchKey.key(ledgerName(r));
+        return visitorNames(r).stream().map(NameSearchKey::key).filter(v -> !key.isEmpty() && v.startsWith(key))
+                .findFirst().orElse(key);
+    }
+
+    /**
+     * この行が当たった名前。氏名で探したなら当たった方（名義が先）、来店者本人の物（生年月日・証件の番号）で探したなら来店者。
+     */
+    private static String matchedName(Map<String, Object> r, Criteria c) {
+        String ledger = ledgerName(r);
+        List<String> visitors = visitorNames(r);
+        if (visitors.isEmpty()) return ledger;
+        if (notBlank(c.name())) {
+            return NameSearchKey.matches(ledger, c.name()) ? ledger
+                    : visitors.stream().filter(v -> NameSearchKey.matches(v, c.name())).findFirst().orElse(ledger);
+        }
+        return (c.birth() != null || notBlank(c.docNo())) && corporate(r) ? visitors.get(0) : ledger;
+    }
+
+    private static String mostFrequent(List<Map<String, Object>> g, java.util.function.Function<Map<String, Object>, String> nameOf) {
         Map<String, Integer> freq = new LinkedHashMap<>();
         for (int i = g.size() - 1; i >= 0; i--) {   // 同数なら新しい方
-            String n = (String) g.get(i).get("counterparty_name");
-            if (notBlank(n)) freq.merge(n.trim(), 1, Integer::sum);
+            String n = nameOf.apply(g.get(i));
+            if (n != null) freq.merge(n, 1, Integer::sum);
         }
         return freq.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null);
     }
@@ -517,7 +592,8 @@ public class HonninKakuninSearchService {
                 reason == null ? null : Reason.valueOf(reason.toString()),
                 printedAt instanceof Timestamp t ? t.toLocalDateTime() : null,
                 (String) r.get("printed_by"), personKey,
-                plateText(r.get("plate_region"), r.get("plate_class"), r.get("plate_kana"), r.get("plate_no")));
+                plateText(r.get("plate_region"), r.get("plate_class"), r.get("plate_kana"), r.get("plate_no")),
+                visitorNames(r).isEmpty() ? null : String.join("／", visitorNames(r)));
     }
 
     private static LocalDate date(Object o) {

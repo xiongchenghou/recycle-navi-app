@@ -91,7 +91,8 @@ class HonninKakuninSearchIntegrationTest {
     @BeforeEach
     void setUp() {
         for (String t : List.of("honnin_search_audit", "slip_legal_ledger_changes", "slip_legal_ledger", "slip_audit_log",
-                "customer_id_document_audit", "slip_items", "slips")) {
+                "customer_id_document_audit", "counter_session_slips", "counter_sessions", "counter_devices",
+                "customer_id_document_intake", "slip_items", "slips")) {
             jdbc.update("DELETE FROM " + t);
         }
         jdbc.update("DELETE FROM customers WHERE name LIKE '架空%'");
@@ -474,6 +475,82 @@ class HonninKakuninSearchIntegrationTest {
         assertThat(search.search(criteria().name("見本村").build()).people()).hasSize(35);
     }
 
+    @Test
+    @DisplayName("🔴 会社の名義で売った伝票も、来店者（証明書・受付で確かめた氏名）で探せる。関係の無い来店者・会社の伝票は混ざらない")
+    void theVisitorsNameFindsTheSlipsSoldUnderACompanyName() {
+        long company = customer("株式会社ＴＥＳＴ");
+        long file = customer("見本 九郎");
+        LocalDate birth = LocalDate.of(1983, 4, 5);
+        long own = slip(10080, D1.plusDays(16).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(own, "見本 九郎", "09077778888", birth, "777777777777", file, "INDIVIDUAL");
+        long byId = slip(10081, D1.plusDays(17).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(byId, "株式会社ＴＥＳＴ", null, birth, "777777777777", company, "CORPORATE");
+        idName(byId, "見本　九郎");
+        long byCounter = slip(10082, D1.plusDays(18).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(byCounter, "株式会社ＴＥＳＴ", null, null, null, company, "CORPORATE");
+        counterName(byCounter, "{\"declared\":{\"contact\":{\"name\":\"見本 九郎\"}}}");
+        long otherVisitor = slip(10083, D1.plusDays(18).atTime(10, 0), "PURCHASE", "PRINTED", false);
+        person(otherVisitor, "株式会社ＴＥＳＴ", null, LocalDate.of(1990, 1, 1), "555555555555", company, "CORPORATE");
+        idName(otherVisitor, "見本 十子");
+        long noVisitor = slip(10084, D1.plusDays(18).atTime(11, 0), "PURCHASE", "PRINTED", false);
+        person(noVisitor, "株式会社ＴＥＳＴ", null, null, null, company, "CORPORATE");
+
+        Result r = search.search(criteria().name("九郎 見本").build());
+        assertThat(r.rows()).extracting(Row::slipNo).containsExactly(10080, 10081, 10082);
+        assertThat(r.eligible()).isEqualTo(3);
+        assertThat(r.rows()).extracting(Row::visitor).as("名義と同じ名前なら重ねて出さない")
+                .containsExactly(null, "見本　九郎", "見本 九郎");
+        assertThat(r.people()).singleElement().satisfies(p -> {
+            assertThat(p.name().replaceAll("[ 　]", "")).isEqualTo("見本九郎");
+            assertThat(p.corporate()).as("人の札であって会社の札ではない").isFalse();
+            assertThat(p.slipIds()).containsExactlyInAnyOrder(own, byId, byCounter);
+        });
+
+        Result corp = search.search(criteria().name("TEST").build());
+        assertThat(corp.rows()).extracting(Row::slipNo).containsExactly(10081, 10082, 10083, 10084);
+        assertThat(corp.people()).allSatisfy(p -> {
+            assertThat(p.name()).isEqualTo("株式会社ＴＥＳＴ");
+            assertThat(p.corporate()).isTrue();
+        });
+        assertThat(corp.people()).filteredOn(p -> p.slipIds().contains(noVisitor)).singleElement()
+                .satisfies(p -> assertThat(p.slipIds()).containsExactly(noVisitor));
+    }
+
+    @Test
+    @DisplayName("🔴 生年月日・証明書の番号で探した札は、会社の名義の伝票でも来店者の名前で出す")
+    void birthAndDocumentSearchesNameTheVisitor() {
+        long company = customer("株式会社ＴＥＳＴ");
+        LocalDate birth = LocalDate.of(1984, 5, 6);
+        long id = slip(10085, D1.plusDays(19).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(id, "株式会社ＴＥＳＴ", null, birth, "444444444444", company, "CORPORATE");
+        idName(id, "見本 十郎");
+        for (Criteria c : List.of(criteria().birth(birth).build(), criteria().docNo("444444444444").build())) {
+            assertThat(search.search(c).people()).singleElement().satisfies(p -> {
+                assertThat(p.name()).isEqualTo("見本 十郎");
+                assertThat(p.corporate()).isFalse();
+            });
+        }
+    }
+
+    @Test
+    @DisplayName("台帳の名前が苗字だけ・書き違いでも、証明書の氏名・受付で確かめた氏名で探せる。受付の控えが壊れていても検索は止まらない")
+    void aPersonIsFoundByTheNameOnTheDocument() {
+        long id = slip(10086, D1.plusDays(20).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(id, "見本川", null, LocalDate.of(1985, 6, 7), "333333333333", customer("見本川"), "INDIVIDUAL");
+        idName(id, "見本川 十一郎");
+        long declared = slip(10087, D1.plusDays(20).atTime(10, 0), "PURCHASE", "PRINTED", false);
+        person(declared, "見本川", null, null, null, customer("見本川"), "INDIVIDUAL");
+        counterName(declared, "{\"declared\":{\"name\":\"見本川 十一郎\"}}");
+        long broken = slip(10088, D1.plusDays(20).atTime(11, 0), "PURCHASE", "PRINTED", false);
+        person(broken, "見本川", null, null, null, customer("見本川"), "INDIVIDUAL");
+        counterName(broken, "壊れた控え");
+
+        Result r = search.search(criteria().name("十一郎").build());
+        assertThat(r.rows()).extracting(Row::slipNo).containsExactly(10086, 10087);
+        assertThat(r.rows()).extracting(Row::visitor).containsOnly("見本川 十一郎");
+        assertThat(search.search(criteria().name("見本川").build()).rows()).hasSize(3);
+    }
+
     private static CriteriaBuilder criteria() {
         return new CriteriaBuilder();
     }
@@ -534,6 +611,30 @@ class HonninKakuninSearchIntegrationTest {
         jdbc.update("UPDATE slip_legal_ledger SET counterparty_name = ?, counterparty_phone = ?, frozen_birth_date = ?,"
                         + " frozen_id_doc_no = ?, id_doc_type = ?, customer_id = ?, counterparty_kind = ? WHERE slip_id = ?",
                 name, phone, birth, docNo, docNo == null ? null : "運転免許証", customerId, kind, slipId);
+    }
+
+    /** その伝票の台帳に、氏名を読めた証明書（表）を結ぶ */
+    private void idName(long slipId, String name) {
+        Long intake = jdbc.queryForObject("INSERT INTO customer_id_document_intake (plate_no, side, doc_type, mime, byte_size,"
+                        + " sha256, image_bytes, source, ocr_status, id_name, created_at) VALUES ('8888', 'FRONT', '運転免許証',"
+                        + " 'image/png', 1, ?, ?, 'COUNTER', 'DONE', ?, now()) RETURNING id",
+                Long.class, "sha-" + java.util.UUID.randomUUID(), new byte[]{1}, name);
+        jdbc.update("UPDATE slip_legal_ledger SET id_front_intake_id = ? WHERE slip_id = ?", intake, slipId);
+    }
+
+    /** その伝票に、送信済みの受付を結ぶ */
+    private void counterName(long slipId, String submittedJson) {
+        java.util.UUID device = java.util.UUID.randomUUID(), session = java.util.UUID.randomUUID();
+        LocalDateTime now = LocalDateTime.now();
+        jdbc.update("INSERT INTO counter_devices (id, device_name, code_salt, code_hash, code_lookup, issued_at, issued_by)"
+                        + " VALUES (?, '架空 iPad', ?, ?, ?, ?, '架空')", device, "0".repeat(32), "0".repeat(64),
+                device.toString().replace("-", "") + "0".repeat(32), now);
+        jdbc.update("INSERT INTO counter_sessions (id, device_id, operator_id, operator_name, slip_id, step, status,"
+                        + " submitted_json, submitted_at, signed_at, collected_at, created_at, updated_at, expires_at)"
+                        + " VALUES (?, ?, 1, '架空 操作員', ?, 'DONE', 'COMPLETED', ?, ?, ?, ?, ?, ?, ?)",
+                session, device, slipId, submittedJson, now, now, now, now, now, now.plusHours(1));
+        jdbc.update("INSERT INTO counter_session_slips (session_id, slip_id, seq, attached_at) VALUES (?, ?, 1, ?)",
+                session, slipId, now);
     }
 
     private static List<String> pageTexts(byte[] bytes) throws Exception {
