@@ -1,0 +1,99 @@
+/*
+ * 法定台帳 →「本人確認書を探す」（大王 2026-12-17・草稿 YT1VQy1aPB11ETV31sKNZc）の並び。色は各要素の Tailwind の類に在る。
+ *
+ * 幅は画面ではなく<b>この区画の幅</b>（container）で分ける: 左の菜単を開いているかで同じ画面幅でも 200px 以上変わるため。
+ * 区画が 900px 以上 = 左に人・右に伝票、どちらも中だけ送る（PC では一画面に収まる）。
+ * それより狭い = 1 列で普通に下へ送る。どの幅でも横には送らない。
+ *
+ * ⚠️ .hs-box の中に弾窗を置かない: container は position:fixed の基準になり得る。弾窗は .hs の直下に置く。
+ */
+.hs-panel { padding: 0 16px 16px; }
+.hs { max-width: 1440px; margin: 0 auto; }
+.hs-body { container: honnin / inline-size; }
+.hs-in { display: flex; flex-direction: column; }
+
+.hs-form { display: flex; gap: 10px; }
+.hs-q { position: relative; flex: 1; min-width: 0; }
+.hs-q svg { position: absolute; left: 18px; top: 17px; width: 22px; height: 22px; pointer-events: none; }
+.hs-q input { width: 100%; height: 56px; padding: 0 54px; border-radius: 14px; font-size: 19px; }
+.hs-q input::-webkit-search-cancel-button { display: none; }
+.hs-q button { position: absolute; right: 4px; top: 4px; width: 48px; height: 48px; border-radius: 10px; }
+.hs-form > button { height: 56px; border-radius: 12px; white-space: nowrap; }
+
+.hs-box { display: flex; flex-direction: column; border-radius: 16px; }
+.hs-idle { width: min(860px, 100%); margin: auto; padding: 24px; }
+.hs-idle ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.hs-idle li button { width: 100%; padding: 16px 18px; border-radius: 14px; text-align: left; }
+
+.hs-two { display: grid; grid-template-columns: 320px minmax(0, 1fr); }
+.hs-people { padding: 10px; overflow-y: auto; overscroll-behavior: contain; border-radius: 16px 0 0 0; }
+.hs-person { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; width: 100%; padding: 10px 12px; margin-bottom: 2px; border-radius: 12px; text-align: left; }
+.hs-person small { grid-column: 1 / -1; }
+.hs-right { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.hs-who { min-height: 88px; padding: 14px 20px 12px; }
+
+.hs-row { display: grid; grid-template-columns: 48px 132px minmax(0, 1fr) 112px 118px 92px; align-items: center; gap: 0 12px; padding: 10px 20px 10px 8px; }
+.hs-row > label { display: grid; place-items: center; width: 48px; height: 48px; }
+.hs-row input { width: 20px; height: 20px; }
+.hs-row > button { min-height: 44px; border-radius: 12px; }
+
+.hs-foot { padding: 12px 20px 8px; border-radius: 0 0 16px 16px; }
+.hs-bar { display: flex; align-items: center; gap: 10px; }
+.hs-bar button { min-height: 48px; white-space: nowrap; }
+.hs-seg { display: flex; margin-left: auto; overflow: hidden; border-radius: 12px; }
+
+/* ── 広い: 一画面に収めて、人と伝票は中だけ送る ── */
+@container honnin (min-width: 900px) {
+  .hs-in { height: 100%; }
+  .hs-box { flex: 1; min-height: 0; overflow: hidden; }
+  .hs-idle { max-height: 100%; overflow-y: auto; }
+  .hs-two { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .hs-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+}
+
+/* ── 狭い: 1 列 ── */
+@container honnin (max-width: 899.98px) {
+  .hs-two { grid-template-columns: minmax(0, 1fr); }
+  .hs-people { max-height: 250px; border-radius: 16px 16px 0 0; border-right-width: 0; border-bottom-width: 1px; }
+  .hs-who { padding: 12px 14px; }
+  .hs-rows { min-height: 240px; }
+  .hs-row { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 2px 8px; padding: 12px 12px 12px 2px; }
+  .hs-row > label { grid-row: 1 / 4; align-self: start; }
+  .hs-row > .hs-yen { grid-column: 3; grid-row: 1; }
+  .hs-row > .hs-it { grid-column: 2 / 4; grid-row: 2; }
+  .hs-row > .hs-dl { grid-column: 2; grid-row: 3; }
+  .hs-row > button { grid-column: 3; grid-row: 3; min-width: 92px; }
+  .hs-foot { position: sticky; bottom: 0; z-index: 1; padding: 10px 12px 6px; }
+  .hs-bar { flex-wrap: wrap; gap: 8px; }
+  .hs-bar strong { flex: 1 1 auto; }
+}
+@container honnin (max-width: 599.98px) {
+  .hs-form { flex-wrap: wrap; }
+  .hs-q { flex: 1 0 100%; }
+  .hs-q input { font-size: 17px; }
+  .hs-form > button { flex: 1; height: 50px; }
+  .hs-idle { padding: 20px 12px; }
+  .hs-idle ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .hs-idle li button { padding: 12px; }
+  .hs-seg { flex: 1 0 100%; margin-left: 0; }
+  .hs-seg button, .hs-bar .hs-go { flex: 1 1 50%; width: auto; }
+}
+
+/* 頁の高さを画面に合わせるのは鼠標の PC だけ。触る端末は下の導航の留白が流れの中の高さにしか効かないので、普通に伸ばす */
+@media (min-width: 768px) and (pointer: fine) {
+  .hs-page { display: flex; flex-direction: column; height: 100%; min-height: 640px; }
+  .hs-panel:not([hidden]) { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0 24px 20px; }
+  .hs-panel > .hs { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; }
+  .hs-panel .hs-body { flex: 1; min-height: 0; }
+}
+
+/* ── 紙を見る弾窗 ── */
+.hs-see { display: grid; grid-template-columns: minmax(0, 1fr) 300px; height: calc(min(90dvh, 100dvh - 32px) - 78px); }
+.hs-side { display: flex; flex-direction: column; gap: 10px; padding: 20px; overflow-y: auto; }
+.hs-side .hs-pn { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hs-side :is(button, a) { min-height: 48px; }
+@media (max-width: 767px) {
+  .hs-see { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: calc(100dvh - 74px); }
+  .hs-side { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; }
+  .hs-side > .hs-full { grid-column: 1 / -1; }
+}

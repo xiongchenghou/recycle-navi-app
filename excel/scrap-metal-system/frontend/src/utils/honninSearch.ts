@@ -10,7 +10,6 @@
  * 証明書の番号は応答に含まれない（探す条件にだけ使う）。</p>
  */
 import { toHalfWidthNum } from './toHalfWidth';
-import type { EpochGuard } from './epochGuard';
 import { PLATE_REGIONS } from './plateValidation';
 
 // ───────── 契約 ─────────
@@ -470,20 +469,6 @@ export function toggleOne(selected: ReadonlySet<number>, row: SearchRow): Set<nu
   return next;
 }
 
-/** 表頭の勾: 出せる行が全部入っていれば 'all'、1 つでも入っていれば 'some' */
-export function headerCheck(rows: readonly SearchRow[], selected: ReadonlySet<number>): 'none' | 'some' | 'all' {
-  const ids = selectableIds(rows);
-  const n = ids.filter(id => selected.has(id)).length;
-  if (n === 0) return 'none';
-  return n === ids.length ? 'all' : 'some';
-}
-
-/** 結果が替わったら、もう見えない行の勾は外す（見えない物を落とさない） */
-export function keepVisible(selected: ReadonlySet<number>, rows: readonly SearchRow[]): Set<number> {
-  const ok = new Set(selectableIds(rows));
-  return new Set([...selected].filter(id => ok.has(id)));
-}
-
 /**
  * 選んだ伝票を、伝票番号の順に {@link SEARCH_FILE_MAX} 件ずつのファイルへ分ける。
  * 表の並び（取引日時の新しい順）ではなく伝票番号順 —— 紙の束の順と、後端がファイルの中で並べる順を揃える。
@@ -495,14 +480,6 @@ export function fileParts(rows: readonly SearchRow[], selected: ReadonlySet<numb
   const out: number[][] = [];
   for (let i = 0; i < ids.length; i += SEARCH_FILE_MAX) out.push(ids.slice(i, i + SEARCH_FILE_MAX));
   return out;
-}
-
-/**
- * 落とし終わった後に「落とした記録」の列を新しくしてよいか。落としている間に別の検索（人の札・探し直し）が
- * 走っていたら、古い条件で探し直して新しい結果を上書きしない —— 新しくしてよければ新しいエポックを返す。
- */
-export function refreshEpochAfterFile(guard: EpochGuard, startedAt: number): number | null {
-  return guard.isCurrent(startedAt) ? guard.next() : null;
 }
 
 export type ActionBlock = 'none' | 'running' | 'tooManyParts' | 'printTooMany';
@@ -609,4 +586,58 @@ export function splitPeople(people: SearchPerson[], searchedName: string | undef
   const key = nameKey(searchedName ?? '');
   const vague = (p: SearchPerson) => !p.corporate && !p.birth && (!p.name || (key !== '' && nameKey(p.name) === key));
   return { named: people.filter(p => !vague(p)), nameOnly: people.filter(vague) };
+}
+
+// ───────── 人を選んだときに出す伝票 ─────────
+
+/** 取引日時の新しい順（後端は古い順で返す。画面は「いちばん最近の取引」から読む） */
+export function newestFirst(rows: readonly SearchRow[]): SearchRow[] {
+  const at = (r: SearchRow) => r.transactedAt ?? r.transactedOn ?? '';
+  return [...rows].sort((a, b) => at(b).localeCompare(at(a)) || b.slipNo - a.slipNo || b.rowId - a.rowId);
+}
+
+/** その人の出せる伝票が、手元の行だけでは足りないか（探した条件に当たらなかった分が在る） */
+export function needsPersonFetch(rows: readonly SearchRow[], p: SearchPerson): boolean {
+  const have = new Set(selectableIds(rows));
+  return p.slipIds.some(id => !have.has(id));
+}
+
+/**
+ * その人の伝票。出せる分は `slipIds` だけが根拠（名前では選ばない＝同じ名前の別人を混ぜない）。
+ * 作廃などの出せない分は、探した結果のうち同じ人の札（`personKey`）が付いた物を灰色で添える。
+ */
+export function personRows(base: readonly SearchRow[], p: SearchPerson, fetched?: readonly SearchRow[]): SearchRow[] {
+  const ids = new Set(p.slipIds);
+  const ok = (fetched ?? base).filter(r => isSelectable(r) && ids.has(r.slipId));
+  const off = base.filter(r => !isSelectable(r) && r.personKey === p.key);
+  return newestFirst([...ok, ...off]);
+}
+
+/** 落とした後に「落とした記録」の列だけを新しくする。行そのもの（人の札・並び）は入れ替えない */
+export function withPrinted(rows: SearchRow[], fresh: readonly SearchRow[]): SearchRow[] {
+  const by = new Map(fresh.map(r => [r.rowId, r]));
+  return rows.map(r => {
+    const f = by.get(r.rowId);
+    return f ? { ...r, lastPrintedAt: f.lastPrintedAt, lastPrintedBy: f.lastPrintedBy } : r;
+  });
+}
+
+const PERSON_KEYS: readonly (keyof SearchCriteria)[] =
+  ['name', 'phone', 'birth', 'docNo', 'plateNo', 'plateRegion', 'plateClass', 'plateKana'];
+
+/**
+ * 探した直後に、人を自動で開いてよいか。<b>1 人に決まったときだけ</b> —— 2 人以上なら必ず人に選んでもらう（別人を混ぜない）。
+ * 伝票番号 1 つで探した → その人を開き、<b>探した 1 枚だけ</b>勾を入れる。
+ * 人の条件（氏名・電話・生年月日・証明書・車牌）だけで探した → その人を開き、全部に勾を入れる。
+ * 期間などで絞った → 開かない（絞った範囲の外の伝票を勝手に足さない）。
+ */
+export function autoOpen(c: SearchCriteria, r: SearchResult): { person: SearchPerson; selected: number[] } | null {
+  if (r.people.length !== 1 || r.peopleOmitted || r.truncated) return null;
+  const person = r.people[0];
+  const keys = (Object.keys(c) as (keyof SearchCriteria)[]).filter(k => c[k] !== undefined && c[k] !== '' && c[k] !== false);
+  if (keys.length === 2 && c.noFrom !== undefined && c.noFrom === c.noTo) {
+    return { person, selected: selectableIds(r.rows).filter(id => person.slipIds.includes(id)) };
+  }
+  if (keys.length > 0 && keys.every(k => PERSON_KEYS.includes(k))) return { person, selected: [...person.slipIds] };
+  return null;
 }

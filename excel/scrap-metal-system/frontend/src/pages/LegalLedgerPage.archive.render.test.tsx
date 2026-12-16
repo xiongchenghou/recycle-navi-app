@@ -59,7 +59,12 @@ describe('法定台帳: 保管した紙の取り出しと、大量印刷の確�
 
   afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-  const open = () => render(<MemoryRouter><LegalLedgerPage /></MemoryRouter>);
+  /** 台帳の札へ移ってから測る（頁は「本人確認書を探す」で開く） */
+  const open = () => {
+    const view = render(<MemoryRouter><LegalLedgerPage /></MemoryRouter>);
+    fireEvent.click(screen.getByTestId('legal-ledger-tab-ledger'));
+    return view;
+  };
 
   /**
    * 🔴 これが本体。保管を取り出せなければ、保管は<b>書くだけで読めない箱</b>になり、

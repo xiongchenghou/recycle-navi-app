@@ -17,6 +17,11 @@ import {
   type LedgerCriteria, type QuickRangeKind,
 } from '../utils/legalLedgerCriteria';
 import { DateField } from '../components/ui';
+import '../styles/honnin-search.css';
+
+/** 頁の 3 つの札。開いたら必ず「本人確認書を探す」（大王 2026-12-17 問答卡） */
+type LedgerTab = 'search' | 'period' | 'ledger';
+const LEDGER_TABS: readonly LedgerTab[] = ['search', 'period', 'ledger'];
 
 /**
  * 法定台帳（便4）。<b>ADMIN のみ</b>。
@@ -39,6 +44,7 @@ export default function LegalLedgerPage() {
   const entryKey = params.toString();
   // 文字列で覚える（params は描くたびに新しい物が来る）
   const honninEntry = useMemo(() => entryFromParams(new URLSearchParams(entryKey)), [entryKey]);
+  const [tab, setTab] = useState<LedgerTab>('search');
   const [gap, setGap] = useState<ComplianceGap | null>(null);
   const [pending, setPending] = useState<number | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -215,22 +221,38 @@ export default function LegalLedgerPage() {
   };
 
   return (
-    <div className="system-page" data-system-page="LegalLedgerPage">
+    <div className="system-page hs-page" data-system-page="LegalLedgerPage">
       {dialog}
       <PageHeader
-        title={t('legalLedger.title')} subtitle={t('legalLedger.subtitle')}
-        actions={(
-          // 署名後の台帳補い（ADMIN・大王 2026-11-14）。見出しの右に最初から在る（裁定 111: 後から差し込まない）
+        title={t('legalLedger.title')}
+        tabs={(
+          <div role="tablist" aria-label={t('legalLedger.tabs.aria')} className="flex gap-1 rounded-xl bg-surface-hover p-[3px]">
+            {LEDGER_TABS.map(k => (
+              <button key={k} type="button" role="tab" id={`legal-ledger-tab-${k}`} aria-selected={tab === k}
+                aria-controls={`legal-ledger-panel-${k}`} data-testid={`legal-ledger-tab-${k}`} onClick={() => setTab(k)}
+                className={`system-action min-h-10 max-md:min-h-touch max-md:flex-1 rounded-[9px] px-4 max-md:px-1 text-sm font-semibold ${
+                  tab === k ? 'bg-surface-card text-content shadow-sm' : 'text-content-secondary hover:text-content'}`}>
+                {t(`legalLedger.tabs.${k}`)}
+              </button>
+            ))}
+          </div>
+        )}
+      />
+
+      <HonninSection tab={tab} entry={honninEntry} />
+
+      <div id="legal-ledger-panel-ledger" role="tabpanel" aria-labelledby="legal-ledger-tab-ledger" hidden={tab !== 'ledger'}
+        className="px-4 pb-4 md:px-6 md:pb-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-content-secondary">{t('legalLedger.subtitle')}</p>
+          {/* 署名後の台帳補い（ADMIN・大王 2026-11-14）。台帳の札に最初から在る（裁定 111: 後から差し込まない） */}
           <Link
             to="/legal-ledger/stale-after-sign" data-testid="legal-ledger-stale-link"
             className="system-action inline-flex max-md:min-h-touch min-h-10 items-center rounded-lg border border-line bg-surface-card px-3 text-xs font-semibold text-content hover:bg-surface-hover"
           >
             {t('legalLedger.stale.entry')}
           </Link>
-        )}
-      />
-
-      <div className="px-4 pb-4 md:px-6 md:pb-6 space-y-5">
+        </div>
         {unavailable && (
           <p className="rounded-lg border border-line bg-surface-card px-4 py-3 text-sm text-content-secondary">
             {t('legalLedger.unavailable')}
@@ -339,9 +361,6 @@ export default function LegalLedgerPage() {
             </div>
           </section>
         )}
-
-        {/* ── 本人確認書: 探して選ぶ（2026-11-21）／期間でまとめて（2026-11-18）。管理者だけ・高さは最初から決まっている（111）── */}
-        {!unavailable && <HonninSection entry={honninEntry} />}
 
         {/* ── 裁定 92: 強制印刷で補う物。load が全部揃ってから描く（後から差し込んで下を動かさない・111）── */}
         {!unavailable && !loading && needsCompletion && needsCompletion.length > 0 && (

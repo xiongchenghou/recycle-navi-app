@@ -59,6 +59,8 @@ export interface PageHeaderProps {
   subtitle?: ReactNode;
   /** 見出しの右端に寄せる操作（CSV・期間・更新 など）。ページごとに自由 */
   actions?: ReactNode;
+  /** 見出しのすぐ右に並べる画面の切り替え（tablist）。手機では見出しの下の 1 行になる */
+  tabs?: ReactNode;
   /** 導航に載っていないルート用の図標の上書き。既定はルートから自動で引く */
   icon?: ReactNode;
   /** 図標そのものを出さない（意図的に外すときだけ。既定は出す） */
@@ -83,6 +85,7 @@ export default function PageHeader({
   title,
   subtitle,
   actions,
+  tabs,
   icon,
   hideIcon,
   backButtonClassName,
@@ -114,7 +117,7 @@ export default function PageHeader({
   return (
     <div
       ref={rootRef}
-      className="system-page-header flex flex-wrap items-center gap-3 px-4 pt-4 pb-3 md:px-6 md:pt-6 md:pb-4 max-md:relative max-md:flex-nowrap max-md:gap-2 max-md:pt-1 max-md:pb-1 max-md:min-h-[56px]"
+      className={`system-page-header flex flex-wrap items-center gap-3 px-4 pt-4 pb-3 md:px-6 md:pt-6 md:pb-4 max-md:relative max-md:gap-2 max-md:pt-1 max-md:pb-1 max-md:min-h-[56px] ${tabs ? '' : 'max-md:flex-nowrap'}`}
     >
       <BackButton className={backButtonClassName} beforeNavigate={beforeBackNavigate} />
       {shown && (
@@ -152,6 +155,7 @@ export default function PageHeader({
           </button>
         )}
       </div>
+      {tabs && <div className="min-w-0 max-md:order-last max-md:basis-full md:ml-3">{tabs}</div>}
       {actions && (
         <div className="system-page-header__actions ml-auto flex flex-wrap items-center gap-2">
           {actions}

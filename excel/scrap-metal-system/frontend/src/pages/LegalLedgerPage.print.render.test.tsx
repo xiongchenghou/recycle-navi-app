@@ -67,7 +67,12 @@ describe('法定台帳の「紙に刷る」欄', () => {
   //    明示的に片付けないと前の試験の画面が残り、「同じボタンが 2 つある」で落ちる。
   afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-  const open = () => render(<MemoryRouter><LegalLedgerPage /></MemoryRouter>);
+  /** 台帳の札へ移ってから測る（頁は「本人確認書を探す」で開く） */
+  const open = () => {
+    const view = render(<MemoryRouter><LegalLedgerPage /></MemoryRouter>);
+    fireEvent.click(screen.getByTestId('legal-ledger-tab-ledger'));
+    return view;
+  };
 
   it('🔴 v3.2 T2b②: 年齢の欠け（1 万円以上・個人・有効な証明書なし）を件数で出す。平板で年齢をとばせるようにした分の物差し', async () => {
     vi.mocked(legalLedgerApi.complianceGap).mockResolvedValue({ data: { ...EMPTY_GAP, total: 9, highValueTotal: 6, missingAge: 3 } } as never);
@@ -77,19 +82,22 @@ describe('法定台帳の「紙に刷る」欄', () => {
     expect(card.textContent).toContain('年齢');
   });
 
-  it('本人確認書（探して選ぶ／期間でまとめて）は紙に刷る欄のすぐ下に、最初の描画から載っている（大王 2026-11-18・11-21・後から差し込まない＝裁定 111）', () => {
-    open();
-    const honnin = screen.getByTestId('honnin-section');
-    const print = document.getElementById('print-h')!.closest('section')!;
-    expect(print.nextElementSibling).toBe(honnin);
-    // 既定は「探して選ぶ」。期間でまとめては札の裏で開いたまま（落としている途中を札替えで止めない）
-    expect(screen.getByTestId('honnin-tab-search').getAttribute('aria-selected')).toBe('true');
-    expect(honnin.contains(screen.getByTestId('honnin-bulk'))).toBe(true);
-    expect(document.getElementById('honnin-panel-period')!.hidden).toBe(true);
-    fireEvent.click(screen.getByTestId('honnin-tab-period'));
-    expect(document.getElementById('honnin-panel-period')!.hidden).toBe(false);
-    expect(document.getElementById('honnin-panel-search')!.hidden).toBe(true);
+  it('🔴 開いたら「本人確認書を探す」。札を替えても 3 枚とも居座り、隠すだけ（落としている途中を止めない）', () => {
+    render(<MemoryRouter><LegalLedgerPage /></MemoryRouter>);
+    const panel = (k: string) => document.getElementById(`legal-ledger-panel-${k}`)!;
+    const shown = () => ['search', 'period', 'ledger'].filter(k => !panel(k).hidden);
+    expect(shown()).toEqual(['search']);
+    expect(screen.getByTestId('legal-ledger-tab-search').getAttribute('aria-selected')).toBe('true');
+    expect(panel('search').contains(screen.getByTestId('honnin-search'))).toBe(true);
+    const bulk = screen.getByTestId('honnin-bulk');
+    fireEvent.click(screen.getByTestId('legal-ledger-tab-period'));
+    expect(shown()).toEqual(['period']);
+    expect(screen.getByTestId('honnin-bulk')).toBe(bulk);
+    fireEvent.click(screen.getByTestId('legal-ledger-tab-ledger'));
+    expect(shown()).toEqual(['ledger']);
+    expect(panel('ledger').contains(screen.getByTestId('legal-ledger-stale-link'))).toBe(true);
   });
+
 
   it('既定の期間は「本月の 1 日から今日まで」（大王の裁定 2026-09-18）', async () => {
     open();

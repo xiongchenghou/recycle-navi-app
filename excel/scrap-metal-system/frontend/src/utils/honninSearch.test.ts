@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
-  actionBlock, buildCriteria, detailCount, EMPTY_DETAIL, entryFromParams, fileParts, headerCheck, honninEntryPath,
-  keepVisible, honninEntryFor, refreshEpochAfterFile, parseBirth, parseDocNo, parsePhone, parsePlate, parseSlipRange, queryKinds, rowTime, searchExcludedParts,
+  actionBlock, autoOpen, buildCriteria, needsPersonFetch, personRows, withPrinted, detailCount, EMPTY_DETAIL, entryFromParams, fileParts, honninEntryPath,
+  honninEntryFor, parseBirth, parseDocNo, parsePhone, parsePlate, parseSlipRange, queryKinds, rowTime, searchExcludedParts,
   selectFileName, selectableIds, selectionHint, toggleOne, warekiShort, SEARCH_FILE_MAX,
-  type SearchRow,
+  type SearchPerson, type SearchResult, type SearchRow,
 } from './honninSearch';
-import { createEpochGuard } from './epochGuard';
 
 const TODAY = new Date(2026, 10, 21);
 
@@ -140,13 +139,6 @@ describe('選ぶ', () => {
     expect([...toggleOne(new Set(), rows[1])]).toEqual([]);
     expect([...toggleOne(new Set(), rows[0])]).toEqual([1]);
     expect([...toggleOne(new Set([1]), rows[0])]).toEqual([]);
-    expect(headerCheck(rows, new Set())).toBe('none');
-    expect(headerCheck(rows, new Set([1]))).toBe('some');
-    expect(headerCheck(rows, new Set([1, 3]))).toBe('all');
-  });
-
-  it('結果が替わったら見えない行の勾を外す', () => {
-    expect([...keepVisible(new Set([1, 3, 9]), rows)]).toEqual([1, 3]);
   });
 
   it('伝票番号順に 60 件ずつ分ける', () => {
@@ -222,16 +214,43 @@ describe('Codex 指摘（#1803）', () => {
     expect(fileParts([gone, ok], new Set([1]))).toEqual([[1]]);
   });
 
-  it('落としている間に探し直していたら、落とし終わりの再読込で新しい結果を上書きしない', () => {
-    const guard = createEpochGuard();
-    const startedAt = guard.current();
-    guard.next();   // 落としている間に人の札・探し直し
-    expect(refreshEpochAfterFile(guard, startedAt)).toBeNull();
+});
 
-    const quiet = createEpochGuard();
-    const s = quiet.current();
-    const mine = refreshEpochAfterFile(quiet, s);
-    expect(mine).not.toBeNull();
-    expect(quiet.isCurrent(mine as number)).toBe(true);
+describe('人を選んだときに出す伝票（別人を混ぜない）', () => {
+  const r = (id: number, more: Partial<SearchRow> = {}): SearchRow => ({
+    rowId: id, slipId: id, slipNo: 900000 + id, transactedAt: `2026-11-0${id}T10:00:00`, name: '架空', hasImage: true, amount: 100, personKey: 'P1', ...more });
+  const p = (more: Partial<SearchPerson> = {}): SearchPerson =>
+    ({ key: 'P1', name: '架空', count: 2, matched: 2, slipIds: [1, 2], otherPlates: 0, corporate: false, ...more });
+  const result = (more: Partial<SearchResult> = {}): SearchResult => ({
+    rows: [r(1), r(2)], total: 2, eligible: 2, truncated: false, people: [p()], peopleOmitted: false, fields: [],
+    excluded: { voided: 0, sale: 0, unprinted: 0, test: 0, deleted: 0 }, ...more }) as SearchResult;
+
+  it('同じ名前の別人の伝票は入れず、出せない分は同じ人の札の物だけを添える。新しい順', () => {
+    const base = [r(1), r(2), r(3, { personKey: 'P9' }), r(4, { reason: 'VOID' }), r(5, { reason: 'VOID', personKey: 'P9' })];
+    expect(personRows(base, p()).map(x => x.rowId)).toEqual([4, 2, 1]);
+  });
+
+  it('探した条件に当たらなかった伝票が在れば取り寄せ、取り寄せた分からも本人の id だけを出す', () => {
+    expect(needsPersonFetch([r(1), r(2)], p())).toBe(false);
+    expect(needsPersonFetch([r(1)], p())).toBe(true);
+    expect(personRows([r(1)], p(), [r(1), r(2), r(3)]).map(x => x.rowId)).toEqual([2, 1]);
+  });
+
+  it('伝票番号 1 つ → その人を開くが、勾は探した 1 枚だけ', () => {
+    expect(autoOpen({ noFrom: 900001, noTo: 900001 }, result({ rows: [r(1)] }))?.selected).toEqual([1]);
+  });
+
+  it('人の条件だけ → その人の全部。期間などで絞った・2 人以上・途中で切れた → 開かない', () => {
+    expect(autoOpen({ name: '架空' }, result())?.selected).toEqual([1, 2]);
+    expect(autoOpen({ name: '架空', from: '2026-11-01' }, result())).toBeNull();
+    expect(autoOpen({ noFrom: 900001, noTo: 900009 }, result())).toBeNull();
+    expect(autoOpen({ name: '架空' }, result({ people: [p(), p({ key: 'P9', slipIds: [3] })] }))).toBeNull();
+    expect(autoOpen({ name: '架空' }, result({ truncated: true }))).toBeNull();
+  });
+
+  it('落とした記録だけを新しくし、人の札は元のまま', () => {
+    const [x] = withPrinted([r(1)], [r(1, { lastPrintedAt: '2026-12-01T01:00:00', lastPrintedBy: '架空 操作員', personKey: 'P9' })]);
+    expect(x.lastPrintedAt).toBe('2026-12-01T01:00:00');
+    expect(x.personKey).toBe('P1');
   });
 });
