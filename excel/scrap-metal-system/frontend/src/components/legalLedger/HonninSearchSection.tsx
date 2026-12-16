@@ -527,6 +527,7 @@ function ResultRow({ row, checked, num, onToggle, onView }: {
   const { t } = useI18n();
   const off = Boolean(row.reason);
   const name = row.name ?? '';
+  const visitor = row.visitor ? t('honninSearch.cell.visitor', { name: row.visitor }) : '';
   return (
     <tr data-testid={`honnin-search-row-${row.slipNo}`} className={`border-t border-line ${off ? REASON_TONE : 'text-content'} ${checked ? 'bg-blue-600/5' : ''}`}>
       <td className="h-10 px-3">
@@ -537,9 +538,13 @@ function ResultRow({ row, checked, num, onToggle, onView }: {
       </td>
       <td className="whitespace-nowrap px-2 font-semibold tabular-nums">{row.slipNo}</td>
       <td className="whitespace-nowrap px-2 tabular-nums">{rowTime(row)}</td>
-      <td className="max-w-[200px] truncate px-2" title={name}>
-        {name}
-        {row.kind === 'CORPORATE' && <span className="ml-1 text-[11px] text-content-secondary">{t('honninSearch.party.CORPORATE')}</span>}
+      <td className="max-w-[200px] px-2" title={visitor ? `${name}\n${visitor}` : name}>
+        <span className="block truncate leading-4">
+          {name}
+          {row.kind === 'CORPORATE' && <span className="ml-1 text-[11px] text-content-secondary">{t('honninSearch.party.CORPORATE')}</span>}
+        </span>
+        {/* 会社名義の伝票でも「誰が来たか」で探せるので、当たった理由が読めるように添える（2 段でも行の高さは h-10 のまま） */}
+        {visitor && <span data-testid={`honnin-search-visitor-${row.slipNo}`} className="block truncate text-xs leading-4 text-content-secondary">{visitor}</span>}
       </td>
       <td className="whitespace-nowrap px-2" data-testid={`honnin-search-plate-${row.slipNo}`}>{row.plate ?? '—'}</td>
       <td className="whitespace-nowrap px-2 tabular-nums">

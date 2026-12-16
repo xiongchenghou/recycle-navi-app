@@ -2090,6 +2090,7 @@ export const jaJP = {
   'honninSearch.col.items': "品目",
   'honninSearch.col.printed': "落とした記録",
   'honninSearch.col.view': "見る",
+  'honninSearch.cell.visitor': "来店者：{name}",
   'honninSearch.cell.noPhone': "未取得",
   'honninSearch.cell.noImage': "画像なし",
   'honninSearch.cell.never': "まだ",

@@ -790,4 +790,18 @@ class IdDocumentOcrServiceTest {
         assertThat(IdDocumentOcrService.parseDate("令和12年3月31日")).isNull();
         assertThat(IdDocumentOcrService.parseDate("2030-03-31")).isEqualTo(LocalDate.of(2030, 3, 31));
     }
+
+    @Test
+    @DisplayName("🔴 有効期限が生年月日以前の読みは捨てる（生年月日の読み違い。期限切れ扱いにしない）")
+    void anExpiryNotAfterBirthIsDropped() {
+        assertThat(ocr("1990-05-06", "1990-05-06").expiresOn()).isNull();
+        assertThat(ocr("1990-05-06", "1989-01-01").expiresOn()).isNull();
+        assertThat(ocr("1990-05-06", "2020-05-06").expiresOn()).as("本当の期限切れは残す").isEqualTo("2020-05-06");
+        assertThat(ocr(null, "2020-05-06").expiresOn()).isEqualTo("2020-05-06");
+        assertThat(ocr("1990-05-06", null).expiresOn()).isNull();
+    }
+
+    private static IdDocumentOcrClient.OcrFields ocr(String birth, String expires) {
+        return new IdDocumentOcrClient.OcrFields("架空 太郎", "架空県", birth, null, expires, "マイナンバーカード", true, null);
+    }
 }

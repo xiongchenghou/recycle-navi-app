@@ -2082,6 +2082,7 @@ export const enUS: Messages = {
   'honninSearch.col.items': "Items",
   'honninSearch.col.printed': "Downloaded",
   'honninSearch.col.view': "View",
+  'honninSearch.cell.visitor': "Visitor: {name}",
   'honninSearch.cell.noPhone': "None",
   'honninSearch.cell.noImage': "No image",
   'honninSearch.cell.never': "Never",

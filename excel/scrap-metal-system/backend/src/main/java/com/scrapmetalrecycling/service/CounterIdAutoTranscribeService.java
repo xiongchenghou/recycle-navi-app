@@ -212,7 +212,10 @@ public class CounterIdAutoTranscribeService {
             patch.setName(declared.name());
             changes.add(new Change("name", nullToEmpty(current.getName()), declared.name()));
         }
-        boolean address = declared.address() != null && !sameText(current.getAddress(), declared.address())
+        // 「未定（届出後裏面に記載）」は住所ではないので、登録済みの住所を替えない
+        boolean address = declared.address() != null
+                && !com.scrapmetalrecycling.util.LedgerAddressRule.undetermined(declared.address())
+                && !sameText(current.getAddress(), declared.address())
                 && (!plateSurname || current.getAddress() == null || current.getAddress().isBlank());
         boolean birth = idBirth != null && !idBirth.equals(current.getBirthDate())
                 && (!plateSurname || current.getBirthDate() == null);

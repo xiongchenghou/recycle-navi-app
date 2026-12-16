@@ -22,13 +22,16 @@ import com.itextpdf.layout.properties.TextAlignment;
 import com.itextpdf.layout.properties.UnitValue;
 import com.itextpdf.layout.properties.VerticalAlignment;
 import com.scrapmetalrecycling.config.ResourceNotFoundException;
+import com.scrapmetalrecycling.util.IdDocumentExpiry;
 import com.scrapmetalrecycling.util.IdImageThumbnailer;
 import com.scrapmetalrecycling.util.PdfFontStreamPacker;
 import com.scrapmetalrecycling.util.CounterDocumentMatch;
+import com.scrapmetalrecycling.util.LedgerAddressRule;
 import com.scrapmetalrecycling.util.LedgerCheckNote;
 import com.scrapmetalrecycling.util.LedgerRowState;
 import com.scrapmetalrecycling.util.JapaneseNameNormalizer;
 import com.scrapmetalrecycling.util.JstBusinessDate;
+import com.scrapmetalrecycling.util.NameSearchKey;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -287,6 +290,15 @@ public class HonninKakuninPdfService {
             if(date==null) r.put("counterparty_age",null);
         }
 
+        // 生年月日以前の期限は読み違い（隣の生年月日を期限として読んだ）。有効な証明書を「期限切れ」と刷らない
+        if (IdDocumentExpiry.notAfterBirth(isoDate(r.get("id_doc_expires_on")), isoDate(r.get("frozen_birth_date")))
+                || IdDocumentExpiry.notAfterBirth(isoDate(r.get("id_doc_expires_on")),
+                        idRead == null ? null : idRead.path("birthDate").asText(null))) {
+            r = new java.util.HashMap<>(r);
+            r.put("id_doc_expires_on", null);
+            r.put("id_doc_expiry_state", IdDocumentExpiry.State.UNKNOWN.name());
+        }
+
         ImageData image = null;
         String imageNote = evidence == null ? null : evidence.imageNote();
         if (idImage != null) {
@@ -477,7 +489,7 @@ public class HonninKakuninPdfService {
             pair(t2, "氏名", "金属盗 規8・古物 法16", orText(r.get("counterparty_name"), "未取得"),
                     blank(r.get("counterparty_name")));
             pair(t2, "生年月日（年齢）", "金属盗 規8・古物 法16", birth, birth.startsWith("未取得"));
-            wide(t2, "住居", "金属盗 規8・古物 法16", orText(r.get("counterparty_address"), "未取得"));
+            wide(t2, "住居", "金属盗 規8・古物 法16", addressLine(str(r.get("counterparty_address")), str(r.get("counterparty_name")), idRead));
             phone(t2, r);
             pair(t2, "職業", "古物 法16", orText(r.get("counterparty_occupation"), ""), false);
             pair(t2, "個人／法人", "金属盗 規8（法人は名称・本店と来店者）", "個人", false);
@@ -503,7 +515,8 @@ public class HonninKakuninPdfService {
                 expiryLine(r.get("id_doc_expires_on"), str(r.get("id_doc_expiry_state")), docType,
                         isPermanentResident(docType, idRead)), false);
         wide(t3, "補充書類", "金属盗 規4②（証明書に住所が無いとき）",
-                supplementLine(str(r.get("id_doc_type")), str(r.get("antique_check_method"))));
+                supplementLine(str(r.get("id_doc_type")), str(r.get("antique_check_method")),
+                        idRead == null ? null : idRead.path("address").asText(null)));
         pair(t3, "確認した者", "金属盗 規8", orText(r.get("operator_name"), "未取得"), false);
         pair(t3, "記録を作成した者", "金属盗 規8", orText(r.get("operator_name"), "未取得"), false);
         doc.add(t3);
@@ -601,11 +614,30 @@ public class HonninKakuninPdfService {
     }
 
 
-    static String supplementLine(String docType, String method) {
+    /** @param idAddress 証明書から読んだ住所。「不要」と刷るのは、証明書の住所を実際に読めているときだけ */
+    static String supplementLine(String docType, String method, String idAddress) {
         if (docType != null && (docType.contains("パスポート") || docType.contains("旅券"))) {
             return "要（証明書に住所の記載なし）・未記録";
         }
-        return "ID_PRESENTED".equals(method) ? "不要（証明書に住所あり）" : "—";
+        if (!"ID_PRESENTED".equals(method)) return "—";
+        if (LedgerAddressRule.undetermined(idAddress)) return "要（証明書の表面に住所の記載なし）・未記録";
+        return blank(idAddress) ? "証明書の住所は未読取（画像で確認）" : "不要（証明書に住所あり）";
+    }
+
+    /**
+     * 個人の住居。台帳が空なら、同じ取引の証明書から読めた住所を<b>出どころを添えて</b>刷る（台帳の記録は書き換えない）。
+     * 証明書の氏名が台帳の人と違うときは、別の人の住所になるので使わない。
+     */
+    static String addressLine(String ledger, String name, JsonNode idRead) {
+        if (!blank(ledger)) return ledger;
+        String read = idRead == null ? null : LedgerAddressRule.usable(idRead.path("address").asText(null));
+        String who = NameSearchKey.key(name);
+        boolean same = read != null && !who.isEmpty() && NameSearchKey.key(idRead.path("name").asText(null)).startsWith(who);
+        return same ? read + "（証明書の記載）" : "未取得";
+    }
+
+    private static String isoDate(Object date) {
+        return date == null ? null : toDate(date).toString();
     }
 
 

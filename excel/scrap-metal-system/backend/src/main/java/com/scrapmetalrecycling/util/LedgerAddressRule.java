@@ -18,6 +18,8 @@ package com.scrapmetalrecycling.util;
  *   <li>上が全部空 → 主档の住所。それも空なら、この客の手元に在る証件（表）の住所</li>
  * </ol>
  *
+ * <p>「未定（届出後裏面に記載）」は住所ではないので空と同じに扱い、次の順へ進む（{@link #undetermined}）。</p>
+ *
  * <p>受付を通らなかった便（Excel 経由・直接入力）は 4 だけを通る。</p>
  */
 public final class LedgerAddressRule {
@@ -38,18 +40,29 @@ public final class LedgerAddressRule {
                                  String masterAddress, String storedIdAddress) {
         if (corporate) return first(masterAddress, counterVisit ? declaredAddress : null);
         if (counterVisit) {
-            String fromVisit = idPresented ? first(declaredAddress, intakeIdAddress) : blankToNull(declaredAddress);
+            String fromVisit = idPresented ? first(declaredAddress, intakeIdAddress) : usable(declaredAddress);
             if (fromVisit != null) return fromVisit;
         }
         return first(masterAddress, storedIdAddress);
     }
 
     private static String first(String a, String b) {
-        String x = blankToNull(a);
-        return x != null ? x : blankToNull(b);
+        String x = usable(a);
+        return x != null ? x : usable(b);
     }
 
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
+    /**
+     * 住所の欄に書いてあるが住所ではない物か。在留カードの表面は「未定（届出後裏面に記載）」と刷られていることがあり、
+     * これを住所として扱うと、分かっていた本当の住所を上書きしてしまう。
+     */
+    public static boolean undetermined(String s) {
+        if (s == null) return false;
+        String t = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC).replaceAll("\\s", "");
+        return t.startsWith("未定") || t.startsWith("届出後");
+    }
+
+    /** 住所として使える値（空・「未定…」は null） */
+    public static String usable(String s) {
+        return s == null || s.isBlank() || undetermined(s) ? null : s.trim();
     }
 }

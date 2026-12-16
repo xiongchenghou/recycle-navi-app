@@ -2082,6 +2082,7 @@ export const zhCN: Messages = {
   'honninSearch.col.items': "品目",
   'honninSearch.col.printed': "下载记录",
   'honninSearch.col.view': "查看",
+  'honninSearch.cell.visitor': "来店的人：{name}",
   'honninSearch.cell.noPhone': "未取得",
   'honninSearch.cell.noImage': "无图片",
   'honninSearch.cell.never': "未下载",

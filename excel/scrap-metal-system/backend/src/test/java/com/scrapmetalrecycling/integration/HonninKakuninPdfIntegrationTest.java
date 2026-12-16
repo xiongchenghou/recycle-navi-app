@@ -351,6 +351,68 @@ class HonninKakuninPdfIntegrationTest {
         assertThat(text).doesNotContain("永住者");
     }
 
+    /** 証件の読みと期限を決めて刷った紙の文字（空白なし） */
+    private String printed(String docType, String ocrJson, java.time.LocalDate expiresOn, String ledgerAddress) throws Exception {
+        long intake = intakeWith(docType, "AB12345678CD", ocrJson, expiresOn);
+        sessionWith(intake, "{\"declared\":{}}");
+        ledger.upsertFor(slipId, SlipLegalLedgerService.Origin.WEB, "架空 操作員");
+        jdbc.update("UPDATE slip_legal_ledger SET antique_check_method = 'ID_PRESENTED', counterparty_name = '架空 太郎',"
+                + " counterparty_address = ? WHERE slip_id = ?", ledgerAddress, slipId);
+        byte[] out = pdf.render(slipId, "架空 印刷者").pdf();
+        assertThat(pages(out)).as("A4 1 枚のまま").isEqualTo(1);
+        return text(out).replaceAll("\\s", "").split("追記欄", 2)[0];   // 追記欄（変更の履歴）は見ない
+    }
+
+    @Test
+    @DisplayName("🔴 補充書類: 証明書に住所が無い（未定・届出後裏面）・読めていないのに「証明書に住所あり」と刷らない")
+    void supplementSaysWhetherTheDocumentCarriesAnAddress() throws Exception {
+        assertThat(printed("在留カード", "{\"birthDate\":\"1990-05-06\",\"address\":\"未定（届出後裏面に記載）\"}", null, "架空県架空市 3-3"))
+                .contains("要(証明書の表面に住所の記載なし)").doesNotContain("証明書に住所あり");
+    }
+
+    @Test
+    @DisplayName("補充書類: 住所を読めた証明書は「不要」、読みに住所が無いものは「未読取」と刷る")
+    void supplementForReadAndUnreadAddresses() throws Exception {
+        assertThat(printed("運転免許証", "{\"birthDate\":\"1990-05-06\",\"address\":\"架空県架空市 3-3\"}", null, "架空県架空市 3-3"))
+                .contains("不要(証明書に住所あり)");
+    }
+
+    @Test
+    @DisplayName("補充書類: 住所を読めていない証明書は、住所ありとは言わず画像で確かめるよう刷る")
+    void supplementForUnreadAddress() throws Exception {
+        assertThat(printed("運転免許証", "{\"birthDate\":\"1990-05-06\"}", null, "架空県架空市 3-3"))
+                .contains("証明書の住所は未読取").doesNotContain("証明書に住所あり");
+    }
+
+    @Test
+    @DisplayName("🔴 有効期限が生年月日以前（読み違い）なら「期限切れ」と刷らず、その日付も載せない")
+    void anExpiryBeforeBirthIsAMisreadNotAnExpiredCard() throws Exception {
+        assertThat(printed("マイナンバーカード", "{\"birthDate\":\"1990-05-06\",\"address\":\"架空県架空市 3-3\"}",
+                java.time.LocalDate.of(1990, 5, 6), "架空県架空市 3-3"))
+                .contains("読取不能").doesNotContain("期限切れ").doesNotContain("平成2年5月6日まで");
+    }
+
+    @Test
+    @DisplayName("本当に切れている証明書は、これまでどおり「期限切れ」と刷る")
+    void aReallyExpiredDocumentStillSaysSo() throws Exception {
+        assertThat(printed("運転免許証", "{\"birthDate\":\"1990-05-06\",\"address\":\"架空県架空市 3-3\"}",
+                java.time.LocalDate.of(2020, 5, 6), "架空県架空市 3-3")).contains("期限切れ").contains("令和2年5月6日まで");
+    }
+
+    @Test
+    @DisplayName("🔴 台帳の住所が空で、同じ人の証明書から住所を読めていれば、出どころを添えて刷る")
+    void aBlankAddressIsPrintedFromTheDocumentWithItsSource() throws Exception {
+        assertThat(printed("運転免許証", "{\"birthDate\":\"1990-05-06\",\"name\":\"架空　太郎\",\"address\":\"架空県架空市 3-3\"}", null, null))
+                .contains("架空県架空市3-3(証明書の記載)");
+    }
+
+    @Test
+    @DisplayName("🔴 証明書の氏名が台帳の人と違うときは、その住所を相手方の欄に刷らない")
+    void aBlankAddressIsNotFilledFromSomeoneElsesDocument() throws Exception {
+        assertThat(printed("運転免許証", "{\"birthDate\":\"1990-05-06\",\"name\":\"見本 花子\",\"address\":\"架空県架空市 3-3\"}", null, null))
+                .doesNotContain("架空県架空市3-3");
+    }
+
     @Test
     @DisplayName("🔴 在留カード（永住者）: 在留期間の定めが無いことを別に書く（カードの有効期限を在留期間と言わない）")
     void permanentResidentIsMarked() throws Exception {

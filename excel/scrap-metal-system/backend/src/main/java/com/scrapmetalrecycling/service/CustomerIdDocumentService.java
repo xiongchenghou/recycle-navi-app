@@ -684,15 +684,16 @@ public class CustomerIdDocumentService {
             patch.setName(idSet.name().trim());
             applied.add("氏名");
         }
-        boolean touchesProfile = (takeAddress && blankToNull(idSet.address()) != null)
+        // 「未定（届出後裏面に記載）」は住所ではないので転記しない
+        String idAddress = takeAddress ? com.scrapmetalrecycling.util.LedgerAddressRule.usable(idSet.address()) : null;
+        boolean touchesProfile = idAddress != null
                 || (takeBirthDate && idSet.birthDate() != null);
         if (touchesProfile) {
             // ⚠️ profileFieldsUpdate は 3 列をまとめて書く（null = 消す）ので、
             //    採らない列は<b>今の値を渡し直す</b>。1 つだけ転記したときに
             //    残りが黙って消えるのを防ぐ（applyOcr が V96 以前に踏んでいた形）。
             patch.setProfileFieldsUpdate(Boolean.TRUE);
-            patch.setAddress(takeAddress && blankToNull(idSet.address()) != null
-                    ? idSet.address().trim() : current.getAddress());
+            patch.setAddress(idAddress != null ? idAddress : current.getAddress());
             patch.setBirthDate(takeBirthDate && idSet.birthDate() != null
                     ? idSet.birthDate() : current.getBirthDate());
             // 証件番号は主档の現在値を保つ（転記の対象ではない）
@@ -701,7 +702,7 @@ public class CustomerIdDocumentService {
             //    住所や生年月日を写した瞬間に電話と郵便番号が黙って消える（2026-09-27 に発見）
             patch.setPostalCode(current.getPostalCode());
             patch.setPhone(current.getPhone());
-            if (takeAddress && blankToNull(idSet.address()) != null) applied.add("住所");
+            if (idAddress != null) applied.add("住所");
             if (takeBirthDate && idSet.birthDate() != null) applied.add("生年月日");
         }
 

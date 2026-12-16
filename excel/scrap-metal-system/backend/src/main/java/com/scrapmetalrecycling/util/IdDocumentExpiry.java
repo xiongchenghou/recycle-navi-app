@@ -56,6 +56,16 @@ public final class IdDocumentExpiry {
     }
 
     /**
+     * 期限が生年月日以前か（ISO の日付どうし）。あり得ない日付なので、期限ではなく隣の生年月日を読んでいる。
+     * <b>読めなかったのと同じ（UNKNOWN）に扱う</b> —— 有効な証件を「期限切れ」と記録しない。
+     */
+    public static boolean notAfterBirth(String expiresOn, String birthDate) {
+        String iso = "\\d{4}-\\d{2}-\\d{2}";
+        return expiresOn != null && birthDate != null && expiresOn.matches(iso) && birthDate.matches(iso)
+                && expiresOn.compareTo(birthDate) <= 0;
+    }
+
+    /**
      * 銅を含む取引で本人確認が成立しないのはこの状態だけ（裁定 21 / 解釈運用基準 第7の3）。
      * <b>UNKNOWN では止めない</b> —— 読めていないだけで、期限切れと決まったわけではない。
      */

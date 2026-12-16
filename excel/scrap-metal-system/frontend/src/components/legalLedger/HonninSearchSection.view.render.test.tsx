@@ -79,6 +79,19 @@ describe('本人確認書「見る」', () => {
     expect(list.querySelectorAll('button')).toHaveLength(4);
   });
 
+  it('🔴 会社名義の伝票は、来た人の名前を名義の下に出す（名義と同じ人の行には出さない）', async () => {
+    const company = { ...FOUND.rows[0], rowId: 2, slipId: 12, slipNo: 90002, name: '架空商事株式会社', kind: 'CORPORATE', visitor: '見本 花子' };
+    vi.mocked(honninSearchApi.search).mockResolvedValue({ data: { ...FOUND, rows: [FOUND.rows[0], company], total: 2 } } as never);
+    render(<HonninSearchSection />);
+    fireEvent.change(screen.getByTestId('honnin-search-query'), { target: { value: '見本' } });
+    fireEvent.click(screen.getByTestId('honnin-search-run'));
+    const visitor = await screen.findByTestId('honnin-search-visitor-90002');
+    expect(visitor.textContent).toContain('見本 花子');
+    expect(visitor.closest('td')?.textContent).toContain('架空商事株式会社');
+    expect(visitor.closest('td')?.title).toContain('見本 花子');
+    expect(screen.queryByTestId('honnin-search-visitor-90001')).toBeNull();
+  });
+
   it('🔴 届くまで、開いた窓に何 % まで来たかを出し続ける', async () => {
     const w = openedWindow();
     vi.spyOn(window, 'open').mockReturnValue(w as unknown as Window);

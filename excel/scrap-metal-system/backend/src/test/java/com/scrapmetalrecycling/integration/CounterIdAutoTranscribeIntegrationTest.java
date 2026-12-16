@@ -222,6 +222,23 @@ class CounterIdAutoTranscribeIntegrationTest {
                 Integer.class, customerId)).isZero();
     }
 
+    @Test
+    @DisplayName("🔴 在留カードの「未定（届出後裏面に記載）」で、登録済みの住所と郵便番号を上書きしない")
+    void undeterminedAddressNeverOverwritesTheRealOne() {
+        UUID visit = visit(one(customerId), personal("架空 太郎", "未定（届出後裏面に記載）"));
+        Map<String, Object> before = jdbc.queryForMap("SELECT address, postal_code FROM customers WHERE id = ?", customerId);
+
+        compatibleMaster();
+        service.transcribe(visit, slip(100133, customerId), ACTOR);
+        jdbc.update("UPDATE customer_id_documents SET id_address = '未定（届出後裏面に記載）' WHERE customer_id = ?", customerId);
+        idDocuments.transcribeAsDeclared(customerId, false, true, true, ACTOR);
+
+        Map<String, Object> after = jdbc.queryForMap("SELECT name, address, postal_code FROM customers WHERE id = ?", customerId);
+        assertThat(after.get("name")).as("氏名は揃える").isEqualTo("架空 太郎");
+        assertThat(after.get("address")).isEqualTo(before.get("address")).isNotNull();
+        assertThat(after.get("postal_code")).isEqualTo(before.get("postal_code"));
+    }
+
     /* 郵便番号: 新しい住所から V112 の表で引き直す（大王 2026-09-27 01:4x「按新住址自动查邮编，唯一命中就填，查不到或多个就清空」） */
     @Test
     @DisplayName("🔴 住所を替えたら、郵便番号は新しい住所の町から 1 つに決まればそれを入れる（長い町名を優先）")

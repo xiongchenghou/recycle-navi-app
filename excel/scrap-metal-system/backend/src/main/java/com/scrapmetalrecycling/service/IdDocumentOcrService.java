@@ -320,6 +320,8 @@ public class IdDocumentOcrService {
             // 人の確認が読取中に終わっていても、その値は優先。空の読みで以前の値を消さない。
             final byte[] resultImage = uprightBytes;
             final String resultSha = uprightSha;
+            // 「未定（届出後裏面に記載）」は、前に読めている住所を上書きしない（無ければ書いてある通りに残す）
+            final boolean noAddress = com.scrapmetalrecycling.util.LedgerAddressRule.undetermined(fields.address());
             int written = writeSource(target,documentId,() -> jdbc.update("UPDATE " + target.table() + " SET doc_no = ?, expires_on = ?, "
                             + "doc_type = COALESCE(CAST(? AS VARCHAR), doc_type), "
                             // Only a server-created byte-array length is embedded, never request text.
@@ -329,7 +331,8 @@ public class IdDocumentOcrService {
                             + "sha256 = COALESCE(CAST(? AS VARCHAR), sha256), "
                             + "ocr_status = 'DONE', ocr_json = ?, ocr_error = NULL, ocr_extracted_at = ?, "
                             + "id_name = CASE WHEN ocr_reviewed_at IS NULL THEN COALESCE(?, id_name) ELSE id_name END, "
-                            + "id_address = CASE WHEN ocr_reviewed_at IS NULL THEN COALESCE(?, id_address) ELSE id_address END, "
+                            + "id_address = CASE WHEN ocr_reviewed_at IS NULL THEN "
+                            + (noAddress ? "COALESCE(id_address, ?)" : "COALESCE(?, id_address)") + " ELSE id_address END, "
                             + "id_birth_date = CASE WHEN ocr_reviewed_at IS NULL THEN COALESCE(?, id_birth_date) ELSE id_birth_date END"
                             + " WHERE id = ? AND sha256 = ? AND ocr_status = 'PENDING'",
                     clip(blankToNull(fields.docNo()), DOC_NO_MAX),

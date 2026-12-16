@@ -53,6 +53,8 @@ export interface SearchRow {
   transactedAt?: string;
   name?: string;
   kind?: string;
+  /** 実際に来た人の名前（証明書・受付での申告）。名義と同じなら無い */
+  visitor?: string;
   phone?: string;
   birth?: string;
   docType?: string;

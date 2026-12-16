@@ -109,6 +109,8 @@ public interface IdDocumentOcrClient {
             if (MY_NUMBER_DOC_TYPE.equals(docType)) docNo = null;
             // 枠線の縦棒・同じ行の「…日生」を氏名に入れない（2026-10-27・どのエンジンでも同じ）
             name = com.scrapmetalrecycling.util.IdDocumentNameCleaner.clean(name);
+            // 生年月日以前の期限はあり得ない（隣の生年月日を期限として読んだ）。残すと有効な証件が「期限切れ」になる
+            if (com.scrapmetalrecycling.util.IdDocumentExpiry.notAfterBirth(expiresOn, birthDate)) expiresOn = null;
         }
 
         /** {@code uprightRotationCw} を持たない版（1 枚だけ送る経路・保存済み JSON）と互換。 */

@@ -191,7 +191,10 @@ public class SlipLegalLedgerService {
 
     /** 台帳の住所。書き込み（{@link #writeRow}）と空欄の補完（{@link #backfillBlankAddresses}）が同じこの 1 本を通る */
     private String ledgerAddress(Map<String, Object> h, boolean corporate, CounterDeclaration decl, String storedIdAddress) {
-        if(decl!=null && decl.visitorSnapshot()!=null) return decl.visitorSnapshot().path("person").path("address").asText();
+        if(decl!=null && decl.visitorSnapshot()!=null) {
+            String confirmed=decl.visitorSnapshot().path("person").path("address").asText();
+            if(!LedgerAddressRule.undetermined(confirmed)) return confirmed;
+        }
         return LedgerAddressRule.resolve(corporate, decl != null,
                 decl != null && decl.idPresented(),
                 decl == null ? null : decl.address(),
