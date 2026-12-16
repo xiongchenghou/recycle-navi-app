@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { honninKakuninApi } from '../../api/honninKakunin';
 import { bulkErrorMessage } from '../../api/honninBulk';
-import { useBackClosesLayer } from '../../hooks/useBackClosesLayer';
 import { useI18n } from '../../i18n/useI18n';
 import { downloadBlob } from '../../utils/downloadBlob';
 import { downloadProgressLabel } from '../../utils/downloadProgress';
@@ -34,7 +33,6 @@ export default function HonninPaperViewer({ row, rows, onMove, onClose }: {
   const [printing, setPrinting] = useState(false);
   /** この弾窗を開いている間に受け取った紙。前へ戻ったときにもう一度待たせない */
   const kept = useRef(new Map<number, Blob>());
-  useBackClosesLayer({ isOpen: true, onClose, token: 'legalLedger:honninPaper' });
 
   useEffect(() => {
     let current = true;

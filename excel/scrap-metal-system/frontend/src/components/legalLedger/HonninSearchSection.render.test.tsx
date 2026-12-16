@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import HonninSearchSection from './HonninSearchSection';
 import { honninSearchApi } from '../../api/honninSearch';
@@ -221,5 +221,35 @@ describe('紙を画面の中で見る', () => {
     expect(screen.queryByTestId('honnin-paper')).toBeNull();
     fireEvent.click(li.querySelector('.hs-it')!);
     expect(screen.getByTestId('honnin-paper')).toBeTruthy();
+  });
+});
+
+describe('ブラウザの戻る', () => {
+  const Back = () => {
+    const navigate = useNavigate();
+    return <button type="button" data-testid="browser-back" data-layers={JSON.stringify(useLocation().state?.__layers ?? [])} onClick={() => navigate(-1)} />;
+  };
+  const back = () => fireEvent.click(screen.getByTestId('browser-back'));
+  const layers = () => screen.getByTestId('browser-back').dataset.layers;
+
+  it.each([
+    ['ほかの条件', 'legalLedger:honninMore', () => fireEvent.click(screen.getByTestId('honnin-search-more'))],
+    ['紙', 'legalLedger:honninPaper', () => fireEvent.click(screen.getByTestId('honnin-search-row-900004'))],
+  ])('🔴 %s の弾窗は、一度閉じて開き直した後も戻るで閉じる（空の一歩も残さない）', async (_n, token, open) => {
+    answer(() => result(ROWS, [A, B]));
+    vi.mocked(honninKakuninApi.pdf).mockResolvedValue({ data: new Blob(['x']) } as never);
+    render(<MemoryRouter initialEntries={['/before', '/legal-ledger']}><HonninSearchSection /><Back /></MemoryRouter>);
+    search('架空');
+    await waitFor(() => expect(shown()).toEqual([4, 2, 1]));
+    open();
+    await waitFor(() => expect(layers()).toBe(JSON.stringify([token])));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(layers()).toBe('[]'));
+    open();
+    await waitFor(() => expect(layers()).toBe(JSON.stringify([token])));
+    back();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('honnin-search-list')).toBeTruthy();
   });
 });

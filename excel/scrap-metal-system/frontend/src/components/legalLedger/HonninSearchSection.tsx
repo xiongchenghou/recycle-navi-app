@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { honninSearchApi } from '../../api/honninSearch';
 import { bulkErrorMessage } from '../../api/honninBulk';
 import { getApiErrorMessage } from '../../api/client';
+import { useBackClosesLayer } from '../../hooks/useBackClosesLayer';
 import { useI18n } from '../../i18n/useI18n';
 import { downloadProgressLabel } from '../../utils/downloadProgress';
 import { downloadBlob } from '../../utils/downloadBlob';
@@ -59,6 +60,9 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState<{ tone: 'ok' | 'ng' | 'run'; text: string } | null>(null);
   const [viewing, setViewing] = useState<(SearchRow & { slipId: number }) | null>(null);
+  // 戻るで閉じる。弾窗の中に置かない —— 閉じると部品ごと消え、積んだ履歴を回収できずに次の戻るが空振りする
+  useBackClosesLayer({ isOpen: moreOpen, onClose: () => setMoreOpen(false), token: 'legalLedger:honninMore' });
+  useBackClosesLayer({ isOpen: viewing !== null, onClose: () => setViewing(null), token: 'legalLedger:honninPaper' });
   const [guard] = useState(() => createEpochGuard());
   const aliveRef = useRef(true);
   const entryDone = useRef(false);

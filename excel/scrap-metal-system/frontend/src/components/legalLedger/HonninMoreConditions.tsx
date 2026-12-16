@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useI18n } from '../../i18n/useI18n';
-import { useBackClosesLayer } from '../../hooks/useBackClosesLayer';
 import { DOC_KINDS, EMPTY_DETAIL, type DetailFilters } from '../../utils/honninSearch';
 import { DateField } from '../ui';
 import Modal from '../ui/Modal';
@@ -22,7 +21,6 @@ export default function HonninMoreConditions({ detail, onChange, query, onRun, o
 }) {
   const { t } = useI18n();
   const [problem, setProblem] = useState<string | null>(null);
-  useBackClosesLayer({ isOpen: true, onClose, token: 'legalLedger:honninMore' });
 
   const change = (d: DetailFilters) => { setProblem(null); onChange(d); };
   const setD = <K extends keyof DetailFilters>(k: K, v: DetailFilters[K]) => change({ ...detail, [k]: v });
