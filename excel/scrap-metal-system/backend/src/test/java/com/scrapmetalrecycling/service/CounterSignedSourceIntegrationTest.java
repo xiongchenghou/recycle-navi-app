@@ -177,6 +177,53 @@ class CounterSignedSourceIntegrationTest {
                 .contains("顧客登録が変更されています","現在の伝票のお客様も").doesNotContain("一致しません","別住所");
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"合成 花子","別人 人物","合成"})
+    @DisplayName("姓だけ・名だけ同じ別の人は「一致しません」と書く")
+    void reassignedToPartlySameNameIsMismatch(String current) throws Exception {
+        sign(display); linkAndLedger();
+        signedSource("{\"partyKind\":\"INDIVIDUAL\",\"confirmedPerson\":{\"name\":\"合成 人物\"}}");
+        reassignLedger("INDIVIDUAL",current);
+        assertThat(flat(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf()))
+                .contains("「"+current.replace(" ","")+"」で、一致しません。要確認");
+    }
+
+    @Test @DisplayName("署名時に会社名を控えていなければ、違うとは書かず「照合できません」と書く")
+    void reassignedWithoutSignedNameIsNotComparable() throws Exception {
+        sign(display); linkAndLedger();
+        signedSource("{\"partyKind\":\"CORPORATE\",\"declared\":{\"party\":\"CORPORATE\",\"company\":{\"address\":\"合成本店\"}}}");
+        reassignLedger("CORPORATE","株式会社合成");
+        assertThat(flat(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf()))
+                .contains("「株式会社合成」で、照合できません。要確認").doesNotContain("一致しません");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name="{0} → {1}（台帳の区分 {2}）同じ名前={3}")
+    @org.junit.jupiter.params.provider.CsvSource({
+            "株式会社合成1,株式会社合成2,CORPORATE,false", "株式会社合成1,株式会社合成2,INDIVIDUAL,false",
+            "株式会社合成1,株式会社合成１,CORPORATE,true", "株式会社第一合成,株式会社第二合成,CORPORATE,false",
+            "株式会社合成,合成株式会社,CORPORATE,false", "株式会社合成,有限会社合成,CORPORATE,false",
+            "（株）合成,㈱合成,CORPORATE,true", "株式会社合成,（株）合成,CORPORATE,false"})
+    @DisplayName("会社名は数字・会社の種類・前後まで同じときだけ同じ名前とみなす（全半角と略号の字形の違いは同じ）")
+    void reassignedCompanyComparesWholeName(String signed, String current, String kind, boolean same) throws Exception {
+        jdbc.update("UPDATE customers SET customer_kind='CORPORATE' WHERE id=?",customer);
+        sign(display); linkAndLedger();
+        // 署名側は区分を控えていない受付の形（顧客から法人と分かる）
+        signedSource("{\"partyKind\":\"\",\"declared\":{\"company\":{\"name\":\""+signed+"\",\"address\":\"合成本店\"}}}");
+        reassignLedger(kind,current);
+        var paper=assertThat(flat(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf())).contains("合成本店");
+        if(same) paper.contains("現在の伝票のお客様も").doesNotContain("一致しません");
+        else paper.contains("で、一致しません。要確認");
+    }
+
+    @Test @DisplayName("区分が未登録の会社へ付け替えても、個人の氏名の比べ方（数字を落とす）で同じ名前にしない")
+    void reassignedToUnlabelledCompanyKeepsDigits() throws Exception {
+        sign(display); linkAndLedger();
+        signedSource("{\"partyKind\":\"INDIVIDUAL\",\"confirmedPerson\":{\"name\":\"株式会社合成1\"}}");
+        reassignLedger("INDIVIDUAL","株式会社合成2");
+        jdbc.update("UPDATE customers SET customer_kind=NULL WHERE id=(SELECT customer_id FROM slip_legal_ledger WHERE slip_id=?)",slip);
+        assertThat(flat(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf())).contains("で、一致しません。要確認");
+    }
+
     @Test @DisplayName("区分を控えていない会社の署名も、付け替え先が個人なら会社と来店者で刷る")
     void reassignedFromCompanyWithoutKindStaysCompany() throws Exception {
         jdbc.update("UPDATE customers SET customer_kind='CORPORATE' WHERE id=?",customer);

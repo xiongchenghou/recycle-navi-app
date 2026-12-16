@@ -27,6 +27,7 @@ import com.scrapmetalrecycling.util.PdfFontStreamPacker;
 import com.scrapmetalrecycling.util.CounterDocumentMatch;
 import com.scrapmetalrecycling.util.LedgerCheckNote;
 import com.scrapmetalrecycling.util.LedgerRowState;
+import com.scrapmetalrecycling.util.JapaneseNameNormalizer;
 import com.scrapmetalrecycling.util.JstBusinessDate;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -269,6 +270,9 @@ public class HonninKakuninPdfService {
 
         boolean reassigned = evidence != null && evidence.reassigned();
         String currentName = str(r.get("counterparty_name"));
+        // 区分が未登録の会社は台帳で INDIVIDUAL になるので、今の顧客の登録からも見る
+        boolean currentCorporate = reassigned && ("CORPORATE".equals(str(r.get("counterparty_kind")))
+                || customerIsCorporate(((Number) r.get("customer_id")).longValue()));
         if (reassigned) signedCounterparty(r, frozen);
         Party party = frozen == null ? party(slipId, r, idRead) : frozenParty(r, frozen, idRead);
         if(frozen!=null && !party.corporate()) {
@@ -293,7 +297,8 @@ public class HonninKakuninPdfService {
                 imageNote = "証明書の画像を読み込めません";
             }
         }
-        String recordNote = reassigned ? reassignedNote(str(r.get("counterparty_name")), currentName)
+        String recordNote = reassigned ? reassignedNote(str(r.get("counterparty_name")), currentName,
+                        party.corporate() || currentCorporate)
                 : evidence == null ? null : evidence.recordNote();
         return new Sheet(r, company, image, imageNote, recordNote, idRead, party,
                 sig.isEmpty() ? null : sig.get(0), changes, printedBy, intakeId, reassigned);
@@ -307,7 +312,7 @@ public class HonninKakuninPdfService {
         JsonNode declared = frozen.path("declared"), person = frozen.path("confirmedPerson"), company = declared.path("company");
         String kind = blankToNull(declared.path("party").asText(null));
         if (kind == null) kind = blankToNull(frozen.path("partyKind").asText(null));
-        boolean corporate = "CORPORATE".equals(kind) || (kind == null && signedCustomerIsCorporate(frozen));
+        boolean corporate = "CORPORATE".equals(kind) || (kind == null && customerIsCorporate(frozen.path("sessionCustomerId").asLong()));
         r.put("counterparty_kind", corporate ? "CORPORATE" : "INDIVIDUAL");
         // 個人の氏名・住居はこの後の本人欄の置き換え（confirmedPerson → 証件の読み）が入れる
         r.put("counterparty_name", corporate ? blankToNull(company.path("name").asText(null)) : null);
@@ -323,19 +328,29 @@ public class HonninKakuninPdfService {
      * 付け替えた伝票の注記。「選び間違いを正した」のか「署名後に人が替わった」のかはシステムでは分からないので、
      * 証明書の人を「署名した方」と断定しない。
      */
-    private static String reassignedNote(String signedName, String currentName) {
+    private static String reassignedNote(String signedName, String currentName, boolean corporate) {
         String current = blankToNull(currentName) == null ? "（記録なし）" : "「" + currentName + "」";
-        if (CounterDocumentMatch.sameFullName(signedName, currentName)) {
+        // 氏名の照合は数字を落とす（読みに混ざる生年月日のため）。会社名の数字は名前の一部なので残して比べる
+        boolean sameName = corporate ? !companyKey(signedName).isEmpty() && companyKey(signedName).equals(companyKey(currentName))
+                : CounterDocumentMatch.sameFullName(signedName, currentName);
+        if (sameName) {
             return "署名後に伝票の顧客登録が変更されています。現在の伝票のお客様も" + current + "です";
         }
+        // どちらかの名前が残っていなければ、違うとも同じとも言えない
+        boolean comparable = blankToNull(signedName) != null && blankToNull(currentName) != null;
         return "証明書と相手方の欄は、署名時に受付の画面に出ていたお客様の資料です。現在の伝票のお客様は" + current
-                + "で、一致しません。要確認";
+                + (comparable ? "で、一致しません。要確認" : "で、照合できません。要確認");
     }
 
-    /** 区分を控えていない受付だけ、署名した側の顧客で法人かを見る（法人の来店者を「個人」と刷らない） */
-    private boolean signedCustomerIsCorporate(JsonNode frozen) {
+    private static String companyKey(String name) {
+        return name == null ? "" : JapaneseNameNormalizer.identityKey(
+                java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC));
+    }
+
+    /** 受付や台帳に法人の区分が無いとき、顧客の登録（区分・名前・登録番号）で見る */
+    private boolean customerIsCorporate(long customerId) {
         return jdbc.queryForList("SELECT customer_kind, name, invoice_registration FROM customers WHERE id = ?",
-                        frozen.path("sessionCustomerId").asLong()).stream()
+                        customerId).stream()
                 .anyMatch(c -> com.scrapmetalrecycling.util.CustomerCategoryResolver.isCorporate(
                         str(c.get("customer_kind")), str(c.get("name")), str(c.get("invoice_registration"))));
     }
