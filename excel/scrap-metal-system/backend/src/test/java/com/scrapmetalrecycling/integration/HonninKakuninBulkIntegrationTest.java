@@ -184,6 +184,40 @@ class HonninKakuninBulkIntegrationTest {
                 .doesNotContain("90808").doesNotContain("90809").doesNotContain("90810");
     }
 
+    @Test
+    @DisplayName("🔴 合併 PDF の書体は文書に 1 組だけ（枚数ぶん重ねて入れない＝1 枚ずつ別に作って繋いでいた頃は 60 枚で約 27MB が重複）")
+    void mergedPdfEmbedsFontsOnce() throws Exception {
+        byte[] bytes = Files.readAllBytes(build(D1, Format.PDF).file());
+        try (PdfDocument doc = new PdfDocument(new PdfReader(new ByteArrayInputStream(bytes)))) {
+            int fonts = 0;
+            for (int i = 1; i < doc.getNumberOfPdfObjects(); i++) {
+                if (doc.getPdfObject(i) instanceof com.itextpdf.kernel.pdf.PdfDictionary d
+                        && d.containsKey(com.itextpdf.kernel.pdf.PdfName.FontFile3)) fonts++;
+            }
+            assertThat(fonts).as("標準と太字の 2 つ").isEqualTo(2);
+        }
+    }
+
+    @Test
+    @DisplayName("🔴 描いている途中で落ちた 1 枚は、描きかけの頁を冊子に残さず飛ばす")
+    void halfDrawnPageIsRemoved() throws Exception {
+        HonninKakuninPdfService breaksAfterDrawing = new HonninKakuninPdfService(jdbc) {
+            @Override
+            protected void draw(com.itextpdf.layout.Document doc, Sheet sheet) {
+                super.draw(doc, sheet);
+                if (sheet.slipNo() == 90802) throw new IllegalStateException("試験: 描いている途中で落ちる");
+            }
+        };
+        DayFile f = track(service(breaksAfterDrawing, new CustomerIdDocumentAuditService(jdbc))
+                .buildDay(D1, Format.PDF, batch(), admin()));
+
+        assertThat(f.skippedSlipNos()).containsExactly(90802);
+        List<String> pages = pageTexts(Files.readAllBytes(f.file()));
+        assertThat(pages).hasSize(2);
+        assertThat(pages.get(0)).contains("90803").doesNotContain("90802");
+        assertThat(pages.get(1)).contains("90804").doesNotContain("90802");
+    }
+
     // ───────── ZIP ─────────
 
     @Test
@@ -271,7 +305,7 @@ class HonninKakuninBulkIntegrationTest {
     @Test
     @DisplayName("🔴 本番と同じ @Transactional の代理越しでも、1 枚だけ作れない日は残りを返す（その日の監査を道連れに巻き戻さない）")
     void oneBrokenSlipBehindTheTransactionProxyDoesNotBlockTheDay() throws Exception {
-        // 本番の render() は @Transactional(readOnly = true) の代理越しに呼ばれる。紙作りを監査のトランザクションの中で
+        // 本番の read() は @Transactional(readOnly = true) の代理越しに呼ばれる。紙作りを監査のトランザクションの中で
         // 呼ぶと、例外が代理を抜けた時点で共有トランザクションが rollback-only になり、ここで握っても最後の commit が
         // UnexpectedRollbackException で落ちる ＝ 1 枚壊れた日は何度やっても落とせない（#1745 の査読で指摘）。
         HonninKakuninBulkService svc = service(transactional(new FailingPdf(jdbc, late)), new CustomerIdDocumentAuditService(jdbc));
@@ -322,7 +356,7 @@ class HonninKakuninBulkIntegrationTest {
         CountDownLatch inside = new CountDownLatch(1), release = new CountDownLatch(1);
         HonninKakuninPdfService slow = new HonninKakuninPdfService(jdbc) {
             @Override
-            public Printed render(long slipId, String printedBy) {
+            public Sheet read(long slipId, String printedBy) {
                 inside.countDown();
                 try {
                     release.await(20, TimeUnit.SECONDS);
@@ -420,9 +454,9 @@ class HonninKakuninBulkIntegrationTest {
 
         @Override
         @Transactional(readOnly = true)
-        public Printed render(long slipId, String printedBy) {
+        public Sheet read(long slipId, String printedBy) {
             for (long id : broken) if (id == slipId) throw new IllegalStateException("試験: この 1 枚は作れない");
-            return super.render(slipId, printedBy);
+            return super.read(slipId, printedBy);
         }
     }
 
@@ -441,9 +475,9 @@ class HonninKakuninBulkIntegrationTest {
     private HonninKakuninPdfService failingFor(long... slipIds) {
         return new HonninKakuninPdfService(jdbc) {
             @Override
-            public Printed render(long slipId, String printedBy) {
+            public Sheet read(long slipId, String printedBy) {
                 for (long id : slipIds) if (id == slipId) throw new IllegalStateException("試験: この 1 枚は作れない");
-                return super.render(slipId, printedBy);
+                return super.read(slipId, printedBy);
             }
         };
     }

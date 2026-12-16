@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { honninSearchApi } from '../../api/honninSearch';
 import { honninKakuninApi } from '../../api/honninKakunin';
 import { bulkErrorMessage } from '../../api/honninBulk';
@@ -10,7 +11,7 @@ import { printPdfBlob } from '../../utils/printPdf';
 import { mimeOf, newBatchId, parseCount, parseSkipped, type BulkFormat } from '../../utils/honninBulk';
 import {
   actionBlock, buildCriteria, detailCount, DOC_KINDS, EMPTY_DETAIL, fileParts, headerCheck, keepVisible, queryKinds,
-  refreshEpochAfterFile, rowTime, searchExcludedParts, selectableIds, selectFileName, selectionHint, toggleOne, warekiShort,
+  refreshEpochAfterFile, rowTime, searchExcludedParts, selectableIds, selectFileName, selectionHint, splitPeople, toggleOne, warekiShort,
   type CriteriaProblem, type DetailFilters, type QueryKind, type SearchCriteria, type SearchPerson, type SearchResult,
   type SearchRow,
 } from '../../utils/honninSearch';
@@ -22,10 +23,10 @@ import SelectField from '../ui/SelectField';
  * （この頁そのものが管理者だけ・後端の口も `@RequireRole("ADMIN")`）。
  *
  * <p>検索箱 1 つで 伝票番号／番号の範囲／電話／生年月日／証明書の番号／氏名 を見分けて探し、
- * 見つかった人を「○○ N 件」の札で並べ、行ごとに選んで 1 つの PDF か ZIP にする。60 件を超えると自動で分ける。
+ * 見つかった人を左の一覧に並べ（押すと右がその人の分だけになる・大王 2026-12-16 問答卡 A）、行ごとに選んで 1 つの PDF か ZIP にする。60 件を超えると自動で分ける。
  * 判断は全部 `utils/honninSearch.ts`。ここは並べるだけ。</p>
  *
- * <p>🔴 裁定 111: 理由・件数・人の札・一覧・進み具合は<b>最初から高さを取ってある枠</b>の中で差し替える。
+ * <p>🔴 裁定 111: 理由・件数・人の一覧・伝票の一覧・進み具合は<b>最初から高さを取ってある枠</b>の中で差し替える。
  * 開閉で高さが変わるのは利用者が押す「＋ 詳しい条件」だけ。</p>
  *
  * @param entry 取引履歴・顧客管理の入口から来たとき（`?honninSlip=` / `?honninCustomer=`）。
@@ -40,7 +41,9 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
   /** undefined = まだ探していない */
   const [result, setResult] = useState<SearchResult | 'loading' | undefined>(undefined);
   const [notice, setNotice] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
-  /** 人の札を押して「この人だけ」を見ているとき、その人と戻り先の条件 */
+  /** 左の人の一覧。人を選んでも入れ替えない（次の人をそのまま選べるように）。新しく探したときだけ替わる */
+  const [base, setBase] = useState<{ result: SearchResult; name?: string } | null>(null);
+  /** 左で選んだ人と、「全部」へ戻るときの条件 */
   const [person, setPerson] = useState<{ p: SearchPerson; back: SearchCriteria } | null>(null);
   const [lastCriteria, setLastCriteria] = useState<SearchCriteria | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -63,18 +66,20 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
 
   const problemText = (p: CriteriaProblem) => t(`honninSearch.problem.${p}`);
 
-  const run = useCallback((criteria: SearchCriteria, opts: { selectAll?: boolean; person?: { p: SearchPerson; back: SearchCriteria } | null } = {}) => {
+  const run = useCallback((criteria: SearchCriteria, opts: { selectAll?: boolean; person?: { p: SearchPerson; back: SearchCriteria } | null; keepPeople?: boolean } = {}) => {
     const mine = guard.next();
     setResult('loading');
     setNotice(null);
     setStatus(null);
     setLastCriteria(criteria);
     setPerson(opts.person ?? null);
+    if (!opts.person && !opts.keepPeople) setBase(null);
     honninSearchApi.search(criteria)
       .then(res => {
         if (!guard.isCurrent(mine)) return;
         const r = res.data;
         setResult(r);
+        if (!opts.person) setBase({ result: r, name: criteria.name });
         setSelected(prev => (opts.selectAll ? new Set(selectableIds(r.rows)) : keepVisible(prev, r.rows)));
       })
       .catch(err => {
@@ -91,11 +96,11 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
   };
 
   const openPerson = (p: SearchPerson) => {
-    if (!lastCriteria) return;
-    // 人の札を押したら、その人の出せる物を全部選んでおく（D 稿: 人ごと → 全部勾）
+    if (!lastCriteria || person?.p.key === p.key) return;
+    // 人を押したら、その人の出せる物を全部選んでおく（D 稿: 人ごと → 全部勾）
     run({ slipIds: p.slipIds }, { selectAll: true, person: { p, back: person?.back ?? lastCriteria } });
   };
-  const closePerson = () => { if (person) run(person.back); };
+  const closePerson = () => { if (person) run(person.back, { keepPeople: true }); };
 
   // 入口（取引履歴・顧客管理）から来たら、一度だけその人で探して出せる物を全部選んでおく
   useEffect(() => {
@@ -109,6 +114,7 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
       honninSearchApi.search(first)
         .then(res => {
           if (!guard.isCurrent(mine)) return;
+          setBase({ result: res.data });
           const only = res.data.people.length === 1 ? res.data.people[0] : null;
           if (only) run({ slipIds: only.slipIds }, { selectAll: true, person: { p: only, back: first } });
           else { setResult(res.data); setLastCriteria(first); setSelected(new Set(selectableIds(res.data.rows))); }
@@ -193,8 +199,16 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
   const view = async (r: SearchRow) => {
     if (r.slipId == null) return;   // 伝票を消した行（見るの釦も出ない）
     const slipId = r.slipId;
-    // 先に窓を開けておく（応答を待ってから開くとポップアップとして止められる）
+    // 先に窓を開けておく（応答を待ってから開くとポップアップとして止められる）。
+    // 待つ間も失敗した理由もその窓に書く: 窓を閉じて元の頁の下に小さく出すだけだと、何が起きたか誰も気づけない
     const w = window.open('', '_blank');
+    const say = (text: string) => {
+      if (!w || w.closed) return;
+      w.document.title = t('honninSearch.viewTitle', { no: String(r.slipNo) });
+      w.document.body.style.cssText = 'margin:0;padding:48px 24px;text-align:center;font:18px/1.8 sans-serif';
+      w.document.body.textContent = text;
+    };
+    say(t('honninSearch.viewMaking', { no: String(r.slipNo) }));
     try {
       const res = await honninKakuninApi.pdf(slipId);
       const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
@@ -202,13 +216,19 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
       else downloadBlob(res.data, 'application/pdf', `本人確認書_${r.slipNo}.pdf`);
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
-      w?.close();
       const reason = await bulkErrorMessage(err, t('honninSearch.status.failedFallback'));
-      if (aliveRef.current) setStatus({ tone: 'ng', text: reason });
+      const text = t('honninSearch.viewFailed', { no: String(r.slipNo), reason });
+      say(text);
+      if (aliveRef.current) toast.error(text);
     }
   };
 
   const num = (n: number) => n.toLocaleString('en-US');
+  const people = splitPeople(base?.result.people ?? [], base?.name);
+  const othersText = (p: SearchPerson) => (p.otherPlates > 0 ? t('honninSearch.person.otherPlates', { n: num(p.otherPlates) }) : '');
+  const lastText = (p: SearchPerson) => (p.lastOn ? t('honninSearch.person.last', { date: p.lastOn.replace(/-/g, '/') }) : '');
+  const plateLine = (p: SearchPerson) => [p.plate, othersText(p), lastText(p)].filter(Boolean).join('・');
+  const contactLine = (p: SearchPerson) => [p.birth ? warekiShort(p.birth) : '', p.phone ?? ''].filter(Boolean).join('・');
   const excluded = live ? searchExcludedParts(live.excluded) : [];
   const excludedText = excluded.map(x => `${t(`honninSearch.excluded.${x.kind}`)} ${num(x.count)}`).join('・');
   const setD = <K extends keyof DetailFilters>(k: K, v: DetailFilters[K]) => setDetail(d => ({ ...d, [k]: v }));
@@ -353,34 +373,31 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
         )}
       </p>
 
-      {/* ── 人の札（高さを取ってある 1 行・横に送る）── */}
-      <div data-testid="honnin-search-people" className="flex h-11 items-center gap-2 overflow-x-auto overflow-y-hidden">
-        {person ? (
+      {/* ── 左: 人の一覧 ／ 右: 伝票の一覧（どちらも高さ固定・中だけ送る）── */}
+      <div className="mt-1 grid h-[488px] grid-cols-1 grid-rows-[208px_minmax(0,1fr)] overflow-hidden rounded-lg border border-line max-md:h-[600px] md:grid-cols-[300px_minmax(0,1fr)] md:grid-rows-1">
+      <div data-testid="honnin-search-people" role="group" aria-label={t('honninSearch.person.label')}
+        className="overflow-y-auto overscroll-contain border-b border-line md:border-b-0 md:border-r">
+        {base && base.result.people.length > 0 && (
           <>
-            <span className="shrink-0 rounded-full border border-blue-600 bg-blue-600/10 px-3 py-1.5 text-sm font-semibold text-content">
-              {t('honninSearch.person.only', { name: person.p.name ?? '', n: num(person.p.count) })}
-            </span>
-            <button type="button" onClick={closePerson} className={`${btn} h-9 min-h-9 shrink-0`}>{t('honninSearch.person.back')}</button>
-          </>
-        ) : live && live.people.length > 0 ? (
-          <>
-            <span className="shrink-0 text-xs text-content-secondary">{t('honninSearch.person.label')}</span>
-            {live.people.map(p => (
-              <button key={p.key} type="button" onClick={() => openPerson(p)}
-                title={[p.birth ? warekiShort(p.birth) : '', p.phone ?? ''].filter(Boolean).join(' ')}
-                className="system-action h-9 shrink-0 rounded-full border border-line bg-surface-card px-3 text-sm text-content hover:bg-surface-hover">
-                <span className="font-semibold">{p.name || t('honninSearch.person.noName')}</span>
-                <span className="ml-1.5 tabular-nums text-content-secondary">{t('honninSearch.person.count', { n: num(p.count) })}</span>
-              </button>
+            <PersonButton pressed={person === null} onClick={closePerson} count={num(base.result.eligible)}
+              title={t('honninSearch.person.all')} lines={[t('honninSearch.person.groups', { n: num(base.result.people.length) })]} />
+            {people.named.map(p => (
+              <PersonButton key={p.key} pressed={person?.p.key === p.key} onClick={() => openPerson(p)} count={num(p.count)}
+                title={p.name ?? ''} corporate={p.corporate} lines={[plateLine(p), contactLine(p)]} />
+            ))}
+            {people.nameOnly.length > 0 && (
+              <p className="bg-surface-alt px-3 py-1.5 text-xs text-content-secondary">{t('honninSearch.person.nameOnly')}</p>
+            )}
+            {people.nameOnly.map(p => (
+              <PersonButton key={p.key} pressed={person?.p.key === p.key} onClick={() => openPerson(p)} count={num(p.count)}
+                title={p.plate ?? t('honninSearch.person.noPlate')}
+                lines={[[p.name || t('honninSearch.person.noName'), othersText(p), lastText(p)].filter(Boolean).join('・'), contactLine(p)]} />
             ))}
           </>
-        ) : live && live.peopleOmitted ? (
-          <span className="text-xs text-content-secondary">{t('honninSearch.person.omitted')}</span>
-        ) : null}
+        )}
+        {base?.result.peopleOmitted && <p className="px-3 py-3 text-xs text-content-secondary">{t('honninSearch.person.omitted')}</p>}
       </div>
-
-      {/* ── 一覧（高さ固定・中だけ送る）── */}
-      <div data-testid="honnin-search-list" className="mt-1 h-[440px] overflow-auto overscroll-contain rounded-lg border border-line">
+      <div data-testid="honnin-search-list" className="overflow-auto overscroll-contain">
         {rows.length > 0 ? (
           <table className="w-full min-w-[1240px] text-left text-xs">
             <thead className="sticky top-0 z-[1] bg-surface-alt text-content-secondary">
@@ -418,6 +435,7 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
             {live && <p className="text-sm font-semibold text-content">{t('honninSearch.empty.none')}</p>}
           </div>
         )}
+      </div>
       </div>
 
       {/* ── 落とす・刷る ── */}
@@ -463,6 +481,32 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
       </p>
       <p className="mt-1 text-xs text-content-secondary">{t('honninSearch.note.snapshot')}</p>
     </div>
+  );
+}
+
+/** 左の一覧の 1 人。同じ苗字でも見分けられるよう、車牌・最後の取引日・生年月日・電話を字で出す */
+function PersonButton({ pressed, onClick, title, count, lines, corporate = false }: {
+  pressed: boolean;
+  onClick: () => void;
+  title: string;
+  count: string;
+  lines: string[];
+  corporate?: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <button type="button" aria-pressed={pressed} onClick={onClick}
+      className={`system-action flex min-h-[56px] w-full items-center gap-2 border-b border-line px-3 py-2 text-left ${
+        pressed ? 'bg-blue-600/10 ring-2 ring-inset ring-blue-600' : 'bg-surface-card hover:bg-surface-hover'}`}>
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-sm font-semibold text-content">
+          {title}
+          {corporate && <span className="ml-1.5 text-[11px] font-normal text-content-secondary">{t('honninSearch.party.CORPORATE')}</span>}
+        </span>
+        {lines.filter(Boolean).map((l, i) => <span key={i} className="block text-xs leading-5 text-content-secondary">{l}</span>)}
+      </span>
+      <span className="shrink-0 text-sm font-semibold tabular-nums text-content">{t('honninSearch.person.count', { n: count })}</span>
+    </button>
   );
 }
 

@@ -1,9 +1,7 @@
 package com.scrapmetalrecycling.service;
 
 import com.itextpdf.kernel.pdf.PdfDocument;
-import com.itextpdf.kernel.pdf.PdfReader;
 import com.itextpdf.kernel.pdf.PdfWriter;
-import com.itextpdf.kernel.utils.PdfMerger;
 import com.scrapmetalrecycling.dto.CurrentActor;
 import com.scrapmetalrecycling.util.JstBusinessDate;
 import com.scrapmetalrecycling.util.SlipTestScope;
@@ -15,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -212,7 +209,7 @@ public class HonninKakuninBulkService {
      * 1 日分を作る。<b>1 枚ごとに監査を残し、監査が書けなければファイルも返さない</b>（1 枚刷りと同じ向き）。
      *
      * <p>順番は「紙を全部作る → その日の監査を 1 つのトランザクションでまとめて書く → ファイルを返す」。
-     * 🔴 <b>紙作りを監査のトランザクションの中で呼ばない</b>：{@link HonninKakuninPdfService#render} は
+     * 🔴 <b>紙作りを監査のトランザクションの中で呼ばない</b>：{@link HonninKakuninPdfService#read} は
      * {@code @Transactional} の代理越しなので、中で呼ぶと 1 枚の例外が共有トランザクションを rollback-only にし、
      * ここで握っても最後の commit が {@code UnexpectedRollbackException} で落ちる ＝ 1 枚壊れた日は何度やっても
      * 落とせなくなる（#1745 の査読で指摘）。</p>
@@ -330,13 +327,14 @@ public class HonninKakuninBulkService {
                                CurrentActor actor, java.util.function.IntFunction<String> fileName) {
         List<Integer> skipped = new ArrayList<>();
         List<Audited> done = new ArrayList<>();
-        try (Sink sink = format == Format.PDF ? new MergedPdf(file) : new Zip(file)) {
+        try (Sink sink = format == Format.PDF ? new MergedPdf(file, pdf) : new Zip(file, pdf)) {
             for (Map<String, Object> s : slips) {
                 long slipId = ((Number) s.get("slip_id")).longValue();
                 int slipNo = num(s.get("slip_no"));
-                HonninKakuninPdfService.Printed printed;
+                HonninKakuninPdfService.Sheet sheet;
                 try {
-                    printed = pdf.render(slipId, actor.name());
+                    sheet = pdf.read(slipId, actor.name());
+                    sink.draw(sheet);
                 } catch (DataAccessException e) {
                     throw e;
                 } catch (RuntimeException e) {
@@ -344,9 +342,9 @@ public class HonninKakuninBulkService {
                     skipped.add(slipNo);
                     continue;
                 }
-                sink.add(slipNo, printed.pdf());
-                // 監査に要るのは番号と写しの有無だけ。PDF の中身は持ち回らない（繁忙日 90 枚ぶんを抱えない）
-                done.add(new Audited(slipId, printed.slipNo(), printed.intakeId()));
+                sink.write(slipNo);   // 書けない（空きが無い等）のは 1 枚の問題ではないので飛ばさず、ファイルごと失敗にする
+                // 監査に要るのは番号と写しの有無だけ。紙の中身は持ち回らない（繁忙日 90 枚ぶんを抱えない）
+                done.add(new Audited(slipId, sheet.slipNo(), sheet.intakeId()));
             }
             if (done.isEmpty()) {
                 throw new IllegalStateException("本人確認書を 1 件も作れませんでした（伝票 No." + skipped.get(0) + " ほか）");
@@ -461,27 +459,40 @@ public class HonninKakuninBulkService {
     // ---- 書き先（合併 PDF / ZIP）。どちらも 1 枚ずつファイルへ流し、ヒープに積まない ----
 
     private interface Sink extends AutoCloseable {
-        void add(int slipNo, byte[] onePdf) throws IOException;
+        /** 1 枚描く。失敗しても、それまでに描いた分は壊さない */
+        void draw(HonninKakuninPdfService.Sheet sheet);
+
+        /** いま描いた 1 枚をファイルへ流す */
+        void write(int slipNo) throws IOException;
 
         @Override
         void close() throws IOException;
     }
 
+    /**
+     * 合併 PDF。1 枚ずつ別の PDF にして繋ぐと書体（1 枚 約 460KB）が枚数ぶん入り、60 枚で約 27MB が重複になる。
+     * 1 つの文書へ続けて描き、書体は文書に 1 組だけ入れる。
+     */
     private static final class MergedPdf implements Sink {
         private final PdfDocument dst;
-        private final PdfMerger merger;
+        private final HonninKakuninPdfService pdf;
+        private final HonninKakuninPdfService.Fonts fonts = HonninKakuninPdfService.Fonts.load();
+        private int written;
 
-        MergedPdf(Path file) throws IOException {
+        MergedPdf(Path file, HonninKakuninPdfService pdf) throws IOException {
             this.dst = new PdfDocument(new PdfWriter(Files.newOutputStream(file)));
-            this.merger = new PdfMerger(dst);
+            this.pdf = pdf;
         }
 
         @Override
-        public void add(int slipNo, byte[] onePdf) throws IOException {
-            try (PdfDocument src = new PdfDocument(new PdfReader(new ByteArrayInputStream(onePdf)))) {
-                merger.merge(src, 1, src.getNumberOfPages());
-                dst.flushCopiedObjects(src);
-            }
+        public void draw(HonninKakuninPdfService.Sheet sheet) {
+            pdf.drawInto(dst, sheet, fonts);
+        }
+
+        @Override
+        public void write(int slipNo) {
+            // 描き終えた頁は写真ごとファイルへ流す（ヒープに積まない）
+            while (written < dst.getNumberOfPages()) dst.getPage(++written).flush(true);
         }
 
         @Override
@@ -497,7 +508,11 @@ public class HonninKakuninBulkService {
         private final ZipOutputStream zip;
         private final java.util.Set<String> names = new java.util.HashSet<>();
 
-        Zip(Path file) throws IOException {
+        private final HonninKakuninPdfService pdf;
+        private byte[] onePdf;
+
+        Zip(Path file, HonninKakuninPdfService pdf) throws IOException {
+            this.pdf = pdf;
             OutputStream out = Files.newOutputStream(file);
             this.zip = new ZipOutputStream(out, StandardCharsets.UTF_8);
             // 中身は JPEG を抱えた PDF で、ほとんど縮まない。速さを取る
@@ -505,7 +520,12 @@ public class HonninKakuninBulkService {
         }
 
         @Override
-        public void add(int slipNo, byte[] onePdf) throws IOException {
+        public void draw(HonninKakuninPdfService.Sheet sheet) {
+            onePdf = pdf.render(sheet).pdf();
+        }
+
+        @Override
+        public void write(int slipNo) throws IOException {
             // 伝票番号は 2 つの号段が並存する。万一同じ番号が同じ日に在っても、ZIP を壊さず両方入れる
             String name = "本人確認書_No." + slipNo;
             for (int n = 2; !names.add(name); n++) name = "本人確認書_No." + slipNo + "_" + n;

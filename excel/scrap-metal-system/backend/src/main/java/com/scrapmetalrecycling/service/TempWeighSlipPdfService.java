@@ -2,7 +2,6 @@ package com.scrapmetalrecycling.service;
 
 import com.itextpdf.kernel.colors.DeviceRgb;
 import com.itextpdf.kernel.font.PdfFont;
-import com.itextpdf.kernel.font.PdfFontFactory;
 import com.itextpdf.kernel.geom.PageSize;
 import com.itextpdf.kernel.geom.Rectangle;
 import com.itextpdf.kernel.pdf.PdfDocument;
@@ -101,8 +100,8 @@ public class TempWeighSlipPdfService {
             pdf.getCatalog().setViewerPreferences(new PdfViewerPreferences()
                     .setPrintScaling(PdfViewerPreferences.PdfViewerPreferencesConstants.NONE));
             PageSize size = PageSize.A5;
-            PdfFont font = loadFont("/fonts/NotoSansCJKjp-Regular.otf");
-            PdfFont bold = loadFont("/fonts/NotoSansCJKjp-Bold.otf");
+            PdfFont font = com.scrapmetalrecycling.util.PdfFontUtil.loadJapaneseFont();
+            PdfFont bold = com.scrapmetalrecycling.util.PdfFontUtil.loadJapaneseBoldFont();
             PdfFont strong = bold == null ? font : bold;
 
             // 🔴 内容が 1 頁に収まらないときは<b>次の頁へ流す</b>（以前の固定枠は溢れた分を黙って捨てていた）。
@@ -283,14 +282,5 @@ public class TempWeighSlipPdfService {
                 .setKeepTogether(true);
         if (right) c.setTextAlignment(TextAlignment.RIGHT);
         return c;
-    }
-
-    private static PdfFont loadFont(String resource) {
-        try (var in = TempWeighSlipPdfService.class.getResourceAsStream(resource)) {
-            if (in == null) return null;
-            return PdfFontFactory.createFont(in.readAllBytes(), "Identity-H");
-        } catch (Exception e) {
-            return null;
-        }
     }
 }

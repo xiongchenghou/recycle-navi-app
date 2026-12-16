@@ -78,6 +78,12 @@ export interface SearchPerson {
   /** 今回の条件に当たった分 */
   matched: number;
   slipIds: number[];
+  /** いちばん新しい車牌と、それ以外に使った車牌の数 */
+  plate?: string;
+  otherPlates: number;
+  /** 最後の取引日（YYYY-MM-DD） */
+  lastOn?: string;
+  corporate: boolean;
 }
 
 export interface SearchExcluded {
@@ -588,4 +594,17 @@ export function honninEntryFor(
   if ('slipNo' in target) return target.slipNo != null && target.slipNo > 0 ? { slipNo: target.slipNo } : null;
   if ('customerId' in target) return target.customerId != null && target.customerId > 0 ? { customerId: target.customerId } : null;
   return null;
+}
+
+const nameKey = (s: string) => s.normalize('NFKC').replace(/\s/g, '');
+
+/**
+ * 人の一覧を 2 段に分ける（大王 2026-12-16 問答卡 A）。探した字（例「山口」）と名前が全く同じで生年月日も無い人は
+ * 名前では見分けられないので `nameOnly` へ分け、画面は車牌を見出しにする。会社は名前で見分けられるので `named`。
+ */
+export function splitPeople(people: SearchPerson[], searchedName: string | undefined):
+  { named: SearchPerson[]; nameOnly: SearchPerson[] } {
+  const key = nameKey(searchedName ?? '');
+  const vague = (p: SearchPerson) => !p.corporate && !p.birth && (!p.name || (key !== '' && nameKey(p.name) === key));
+  return { named: people.filter(p => !vague(p)), nameOnly: people.filter(vague) };
 }

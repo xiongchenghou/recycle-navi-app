@@ -4,7 +4,6 @@ import com.itextpdf.io.image.ImageData;
 import com.itextpdf.io.image.ImageDataFactory;
 import com.itextpdf.kernel.colors.DeviceRgb;
 import com.itextpdf.kernel.font.PdfFont;
-import com.itextpdf.kernel.font.PdfFontFactory;
 import com.itextpdf.kernel.geom.PageSize;
 import com.itextpdf.kernel.geom.Rectangle;
 import com.itextpdf.layout.renderer.CellRenderer;
@@ -27,6 +26,7 @@ import com.itextpdf.layout.properties.UnitValue;
 import com.itextpdf.layout.properties.VerticalAlignment;
 import com.scrapmetalrecycling.dto.SlipPrintDTO;
 import com.scrapmetalrecycling.entity.CompanySettings;
+import com.scrapmetalrecycling.util.PdfFontUtil;
 import com.scrapmetalrecycling.util.PdfFilenameUtil;
 import com.scrapmetalrecycling.util.SlipPrintLabels;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +41,6 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -2585,13 +2584,7 @@ public class PdfService {
      * メトリクスが同一なので<b>行高も版面も 1pt も動かない</b>。</p>
      */
     private PdfFont loadJapaneseBoldFont() {
-        try {
-            byte[] b = getClass().getResourceAsStream("/fonts/NotoSansCJKjp-Bold.otf").readAllBytes();
-            return PdfFontFactory.createFont(b, "Identity-H");
-        } catch (Exception e) {
-            log.warn("太字フォントが読めないので合成ボールドへ落とす: {}", e.getMessage());
-            return null;
-        }
+        return PdfFontUtil.loadJapaneseBoldFont();
     }
 
     /**
@@ -2606,46 +2599,7 @@ public class PdfService {
      * 日本語フォント読み込み — classpath内蔵フォント優先（環境差異を排除）
      */
     private PdfFont loadJapaneseFont() {
-        // 1. classpath内蔵フォント（JARに同梱 → 全環境で同一出力を保証）
-        try {
-            byte[] fontBytes = getClass().getResourceAsStream("/fonts/NotoSansCJKjp-Regular.otf")
-                    .readAllBytes();
-            PdfFont font = PdfFontFactory.createFont(fontBytes, "Identity-H");
-            log.info("PDF日本語フォント: classpath:/fonts/NotoSansCJKjp-Regular.otf");
-            return font;
-        } catch (Exception e) {
-            log.warn("Classpath font load failed: {}", e.getMessage());
-        }
-
-        // 2. システムフォント（フォールバック）
-        String[] systemFontPaths = {
-            "/usr/share/fonts/google-noto-cjk/NotoSansCJKjp-Regular.otf",
-            "C:/Windows/Fonts/msyh.ttc,0",
-            "C:/Windows/Fonts/meiryo.ttc,0",
-            "/usr/share/fonts/google-noto-cjk/NotoSerifCJKjp-Regular.otf",
-        };
-
-        for (String path : systemFontPaths) {
-            String filePath = path.contains(",") ? path.substring(0, path.indexOf(",")) : path;
-            if (new File(filePath).exists()) {
-                try {
-                    PdfFont font = PdfFontFactory.createFont(path, "Identity-H");
-                    log.info("PDF日本語フォント: {}", path);
-                    return font;
-                } catch (Exception e) {
-                    log.debug("Font load failed: {} - {}", path, e.getMessage());
-                }
-            }
-        }
-
-        // 3. iText内蔵フォント（最終フォールバック）
-        try {
-            PdfFont font = PdfFontFactory.createFont("HeiseiMin-W3", "UniJIS-UCS2-H");
-            log.info("PDF日本語フォント: HeiseiMin-W3 (built-in)");
-            return font;
-        } catch (Exception e) {
-            throw new RuntimeException("No font available for PDF generation", e);
-        }
+        return PdfFontUtil.loadJapaneseFont();
     }
 
     /**

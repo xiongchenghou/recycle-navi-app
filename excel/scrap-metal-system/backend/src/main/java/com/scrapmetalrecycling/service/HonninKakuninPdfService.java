@@ -2,21 +2,22 @@ package com.scrapmetalrecycling.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.itextpdf.io.font.PdfEncodings;
+import com.itextpdf.io.image.ImageData;
 import com.itextpdf.io.image.ImageDataFactory;
 import com.itextpdf.kernel.colors.DeviceRgb;
 import com.itextpdf.kernel.font.PdfFont;
-import com.itextpdf.kernel.font.PdfFontFactory;
 import com.itextpdf.kernel.geom.PageSize;
 import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfWriter;
 import com.itextpdf.layout.Document;
 import com.itextpdf.layout.borders.Border;
 import com.itextpdf.layout.borders.SolidBorder;
+import com.itextpdf.layout.element.AreaBreak;
 import com.itextpdf.layout.element.Cell;
 import com.itextpdf.layout.element.Image;
 import com.itextpdf.layout.element.Paragraph;
 import com.itextpdf.layout.element.Table;
+import com.itextpdf.layout.properties.AreaBreakType;
 import com.itextpdf.layout.properties.TextAlignment;
 import com.itextpdf.layout.properties.UnitValue;
 import com.itextpdf.layout.properties.VerticalAlignment;
@@ -129,11 +130,76 @@ public class HonninKakuninPdfService {
     /** 刷った紙と、紙に載せた証件の写し（閲覧の監査用。載せていなければ null） */
     public record Printed(byte[] pdf, Long intakeId, int slipNo) {}
 
+    /** 読み終えて、あとは描くだけの 1 伝票ぶん（{@link #read} が作り {@link #drawInto} が描く） */
+    public static final class Sheet {
+        private final Map<String, Object> row;
+        private final Map<String, Object> company;
+        private final ImageData idImage;
+        private final String imageNote;
+        private final String recordNote;
+        private final JsonNode idRead;
+        private final Party party;
+        private final Map<String, Object> signature;
+        private final List<Map<String, Object>> changes;
+        private final String printedBy;
+        private final Long intakeId;
+
+        private Sheet(Map<String, Object> row, Map<String, Object> company, ImageData idImage, String imageNote,
+                      String recordNote, JsonNode idRead, Party party, Map<String, Object> signature,
+                      List<Map<String, Object>> changes, String printedBy, Long intakeId) {
+            this.row = row;
+            this.company = company;
+            this.idImage = idImage;
+            this.imageNote = imageNote;
+            this.recordNote = recordNote;
+            this.idRead = idRead;
+            this.party = party;
+            this.signature = signature;
+            this.changes = changes;
+            this.printedBy = printedBy;
+            this.intakeId = idImage == null ? null : intakeId;
+        }
+
+        public int slipNo() { return ((Number) row.get("slip_no")).intValue(); }
+
+        /** 紙に載せた証件の写し（閲覧の監査用。載せていなければ null） */
+        public Long intakeId() { return intakeId; }
+    }
+
+    /** 1 つの文書で使い回す書体。文書をまたいで使えない */
+    public record Fonts(PdfFont regular, PdfFont bold) {
+        public static Fonts load() {
+            return new Fonts(com.scrapmetalrecycling.util.PdfFontUtil.loadJapaneseFont(),
+                    com.scrapmetalrecycling.util.PdfFontUtil.loadJapaneseBoldFont());
+        }
+    }
+
     /**
+     * 1 伝票を 1 つの PDF にする。
+     *
      * @throws ResourceNotFoundException 伝票がまだ台帳に載っていない
      */
     @Transactional(readOnly = true)
     public Printed render(long slipId, String printedBy) {
+        return render(read(slipId, printedBy));
+    }
+
+    /** 読み終えた 1 伝票ぶんを 1 つの PDF にする（DB は読まない） */
+    public Printed render(Sheet sheet) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (PdfDocument pdf = new PdfDocument(new PdfWriter(out))) {
+            drawInto(pdf, sheet, Fonts.load());
+        }
+        return new Printed(out.toByteArray(), sheet.intakeId(), sheet.slipNo());
+    }
+
+    /**
+     * 紙に要る物を DB から読む（描かない）。
+     *
+     * @throws ResourceNotFoundException 伝票がまだ台帳に載っていない
+     */
+    @Transactional(readOnly = true)
+    public Sheet read(long slipId, String printedBy) {
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "SELECT id, slip_no, origin, customer_id, transacted_on, transacted_at, total_amount, payment_method, transfer_account, "
                         + " net_weight_total, item_summary, counterparty_kind, counterparty_name, "
@@ -165,8 +231,9 @@ public class HonninKakuninPdfService {
         Map<String, Object> intake = frozen != null || intakeId == null ? null : jdbc.queryForList(
                 "SELECT image_bytes, doc_type, expires_on, ocr_json FROM customer_id_document_intake WHERE id = ?",
                 intakeId).stream().findFirst().orElse(null);
-        byte[] idImage = frozen != null ? CounterSignedSource.verifiedImage(jdbc,frozen,intakeId,r.get("customer_id"))
-                : intake == null ? null : (byte[]) intake.get("image_bytes");
+        CounterSignedSource.Evidence evidence = frozen == null ? null
+                : CounterSignedSource.evidence(jdbc, frozen, intakeId, r.get("customer_id"));
+        byte[] idImage = evidence != null ? evidence.image() : intake == null ? null : (byte[]) intake.get("image_bytes");
         JsonNode idRead = frozen != null ? frozen.path("ocr") : readJson(intake == null ? null : str(intake.get("ocr_json")));
         if (frozen != null) {
             intakeId = frozen.path("id").asLong();
@@ -207,177 +274,201 @@ public class HonninKakuninPdfService {
             if(date==null) r.put("counterparty_age",null);
         }
 
-        int slipNo = ((Number) r.get("slip_no")).intValue();
-        try {
-            return new Printed(draw(r, company, idImage, idRead, party, sig.isEmpty() ? null : sig.get(0), changes, printedBy),
-                    idImage == null ? null : intakeId, slipNo);
-        } catch (RuntimeException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IllegalStateException("本人確認書を作れませんでした: " + e.getMessage(), e);
+        ImageData image = null;
+        String imageNote = evidence == null ? null : evidence.imageNote();
+        if (idImage != null) {
+            try {
+                image = ImageDataFactory.create(idImage);
+            } catch (RuntimeException e) {
+                log.warn("本人確認書: 伝票 No.{} の証明書画像を読めないので画像なしで出す", r.get("slip_no"), e);
+                imageNote = "証明書の画像を読み込めません";
+            }
         }
+        return new Sheet(r, company, image, imageNote, evidence == null ? null : evidence.recordNote(), idRead, party,
+                sig.isEmpty() ? null : sig.get(0), changes, printedBy, intakeId);
     }
 
     // ───────────────────────── 紙 ─────────────────────────
 
-    private byte[] draw(Map<String, Object> r, Map<String, Object> company, byte[] idImage, JsonNode idRead,
-                        Party party, Map<String, Object> sig, List<Map<String, Object>> changes,
-                        String printedBy) throws Exception {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        PdfFont font = japaneseFont();
-        // 太字は同梱の実フォント（合成ボールドは画数の多い字がつぶれる・PdfFontUtil の注記）。フォントは文書ごとに作る
-        BOLD.set(com.scrapmetalrecycling.util.PdfFontUtil.loadJapaneseBoldFont());
-        try (PdfDocument pdf = new PdfDocument(new PdfWriter(out));
-             Document doc = new Document(pdf, PageSize.A4)) {
+    /**
+     * 1 伝票ぶんを文書の末尾の新しい頁へ描く。文書は閉じない（まとめ落としは 1 つの文書に続けて描き、書体を 1 組で済ませる）。
+     * 途中で失敗したら、この伝票のために足した頁を取り除いてから投げる（半端な頁を冊子に残さない）。
+     */
+    public void drawInto(PdfDocument pdf, Sheet sheet, Fonts fonts) {
+        int before = pdf.getNumberOfPages();
+        BOLD.set(fonts.bold());
+        try {
+            // 文書の続きから始める（新しい Document は何もしないと 1 頁目へ重ねて描く）
+            Document doc = new Document(pdf, PageSize.A4);
             doc.setMargins(22, 30, 20, 30);
-            doc.setFont(font);
-
-            doc.add(new Paragraph("本人確認記録 兼 取引記録").setFontSize(FS_TITLE)
-                    .setTextAlignment(TextAlignment.CENTER).setMarginBottom(0));
-            doc.add(new Paragraph("金属盗対策法・古物営業法に基づく記録（保存 3 年／消費税の帳簿としては 7 年）")
-                    .setFontSize(FS_LABEL).setFontColor(GREY).setTextAlignment(TextAlignment.CENTER).setMarginTop(0));
-            // 会社の行: 上下 2 本の線で挟み、左に社名・住所、右に許可と届出の番号
-            Table co = new Table(UnitValue.createPercentArray(new float[]{52, 48})).useAllAvailableWidth()
-                    .setMarginBottom(5);
-            co.addCell(new Cell().add(new Paragraph(orText(company.get("company_name"), "") + "　"
-                            + orText(company.get("address"), "")).setFontSize(FS_BODY).setMargin(0))
-                    .setBorder(Border.NO_BORDER).setBorderTop(new SolidBorder(RULE, 1.4f))
-                    .setBorderBottom(new SolidBorder(RULE, INNER)).setPadding(2));
-            co.addCell(new Cell().add(new Paragraph("古物商許可 " + orText(company.get("antique_dealer_license_no"), "（未設定）")
-                            + " ／ 金属くず買受業 届出 " + orText(company.get("metal_scrap_notification_no"), "（未設定）"))
-                            .setFontSize(FS_LABEL).setMargin(0).setTextAlignment(TextAlignment.RIGHT))
-                    .setBorder(Border.NO_BORDER).setBorderTop(new SolidBorder(RULE, 1.4f))
-                    .setBorderBottom(new SolidBorder(RULE, INNER)).setPadding(2)
-                    .setVerticalAlignment(VerticalAlignment.MIDDLE));
-            doc.add(co);
-
-            LocalDate on = toDate(r.get("transacted_on"));
-
-            // ── 上の枠: 伝票番号・買受けの日時・車両ナンバー（大王 2026-12-04「本人确认书怎么会不带车号」）──
-            // 台帳と同じ「伝票の今の状態」（大王 11-05 問答卡）は番号の後ろへ添える
-            String rowState = LedgerRowState.of(r);
-            String plate = plateLine(str(r.get("plate_region")), str(r.get("plate_class")),
-                    str(r.get("plate_kana")), str(r.get("plate_no")));
-            Table key = new Table(UnitValue.createPercentArray(new float[]{26, 32, 42})).useAllAvailableWidth()
-                    .setMarginBottom(4).setBorder(new SolidBorder(RULE, OUTER));
-            key.addCell(keyCell("伝票番号", r.get("slip_no") + (rowState == null ? "" : "（" + rowState + "）"),
-                    FS_KEY, rowState != null));
-            key.addCell(keyCell("買受けの日時", dateTime(r.get("transacted_at"), on), FS_KEY, false));
-            key.addCell(keyCell("車両ナンバー", plate, FS_PLATE, false));
-            doc.add(key);
-
-            // ── 1. 取引 ──
-            Table t1 = grid("1. 取引");
-            wide(t1, "品目・数量・特徴", "金属盗 規10・古物 法16",
-                    orText(r.get("item_summary"), "未取得")
-                            + (Boolean.TRUE.equals(r.get("copper_line")) ? "　銅該当：あり" : "　銅該当：なし"));
-            pair(t1, "金額（税込）", "金属盗 規10", "¥" + String.format("%,d", ((Number) r.get("total_amount")).longValue()), false);
-            pair(t1, "支払方法", "金属盗 規10", paymentLine(r.get("payment_method"), r.get("transfer_account")), false);
-            wide(t1, "車両ナンバー", "来店車両（法定外）", plateDetail(str(r.get("plate_region")), str(r.get("plate_class")),
-                    str(r.get("plate_kana")), str(r.get("plate_no"))));
-            wide(t1, "特例の区分", "消費税法施行令 49", orText(r.get("tax_special_basis"), "—"));
-            doc.add(t1);
-
-            // ── 2. 相手方 ──
-            Table t2 = grid("2. 相手方");
-            String birth = r.get("frozen_birth_date") != null
-                    ? birthLine(toDate(r.get("frozen_birth_date")), on)
-                    : party.visitorBirth() != null ? birthLine(party.visitorBirth(), on)
-                    : r.get("counterparty_age") != null ? "未取得（年齢 " + r.get("counterparty_age") + "歳）" : "未取得";
-            if (party.corporate()) {
-                /* 🔴 法人は「名称・本店所在地」＋<b>実際に来た人（来店者）</b>の氏名・住居・生年月日（金属盗 規8）。
-                   証件の生年月日は来店者の物なので、会社名の横に並べない（A の査読 2026-09-26） */
-                wide(t2, "名称", "金属盗 規8・古物 法16", orText(r.get("counterparty_name"), "未取得"),
-                        blank(r.get("counterparty_name")));
-                pair(t2, "個人／法人", "金属盗 規8", "法人", false);
-                phone(t2, r);
-                wide(t2, "本店所在地", "金属盗 規8・古物 法16", orText(r.get("counterparty_address"), "未取得"));
-                pair(t2, "来店者の氏名", "金属盗 規8（法人の取引担当者）", orText(party.visitorName(), "未取得"),
-                        blank(party.visitorName()));
-                pair(t2, "来店者の生年月日（年齢）", "金属盗 規8", birth, birth.startsWith("未取得"));
-                wide(t2, "来店者の住居", "金属盗 規8（証明書の記載）", orText(party.visitorAddress(), "未取得"));
-            } else {
-                pair(t2, "氏名", "金属盗 規8・古物 法16", orText(r.get("counterparty_name"), "未取得"),
-                        blank(r.get("counterparty_name")));
-                pair(t2, "生年月日（年齢）", "金属盗 規8・古物 法16", birth, birth.startsWith("未取得"));
-                wide(t2, "住居", "金属盗 規8・古物 法16", orText(r.get("counterparty_address"), "未取得"));
-                phone(t2, r);
-                pair(t2, "職業", "古物 法16", orText(r.get("counterparty_occupation"), ""), false);
-                pair(t2, "個人／法人", "金属盗 規8（法人は名称・本店と来店者）", "個人", false);
-                pair(t2, "別名義の使用", "金属盗 規8", ALIAS_NONE, false);
+            doc.setFont(fonts.regular());
+            if (before > 0) {
+                pdf.addNewPage(PageSize.A4);
+                doc.add(new AreaBreak(AreaBreakType.LAST_PAGE));
             }
-            if (party.corporate()) wide(t2, "別名義の使用", "金属盗 規8", ALIAS_NONE);
-            doc.add(t2);
-
-            // ── 3. 本人確認 ──
-            Table t3 = grid("3. 本人確認");
-            String method = methodLine(str(r.get("antique_check_method")));
-            // 確認の理由（文）をそのまま方法の後ろへ添える: 目視照合（v3・本日提示とは書かない）と裁定 92 の「未確認・要補完」等
-            String reasonText = str(r.get("check_reason_text"));
-            pair(t3, "確認の方法", "金属盗 規8・古物 法16",
-                    reasonText != null && !reasonText.isBlank() ? method + "\n" + reasonText : method,
-                    "記録なし".equals(method) || LedgerCheckNote.marker(reasonText) != null);
-            pair(t3, "提示日", "金属盗 規8", r.get("id_doc_presented_on") == null ? "—"
-                    : toDate(r.get("id_doc_presented_on")).format(SEIREKI), false);
-            pair(t3, "証明書の名称・記号番号", "金属盗 規8（個人番号は記録しない）",
-                    docLine(str(r.get("id_doc_type")), str(r.get("frozen_id_doc_no"))), false);
-            String docType = str(r.get("id_doc_type"));
-            pair(t3, expiryRowLabel(docType), "金属盗 規8（外国人は在留期間）",
-                    expiryLine(r.get("id_doc_expires_on"), str(r.get("id_doc_expiry_state")), docType,
-                            isPermanentResident(docType, idRead)), false);
-            wide(t3, "補充書類", "金属盗 規4②（証明書に住所が無いとき）",
-                    supplementLine(str(r.get("id_doc_type")), str(r.get("antique_check_method"))));
-            pair(t3, "確認した者", "金属盗 規8", orText(r.get("operator_name"), "未取得"), false);
-            pair(t3, "記録を作成した者", "金属盗 規8", orText(r.get("operator_name"), "未取得"), false);
-            doc.add(t3);
-
-            // ── 4. 証件の画像（表）／ 5. 署名 ──
-            Table media = new Table(UnitValue.createPercentArray(new float[]{58, 42})).useAllAvailableWidth()
-                    .setMarginBottom(4).setBorder(new SolidBorder(RULE, OUTER));
-            media.addCell(band("4. 証明書の画像（表）　金属盗 規7①二イ（写しの添付）", 1));
-            media.addCell(band(SIGNATURE_SECTION_TITLE, 1));
-            Cell left = new Cell().setBorder(new SolidBorder(CELL_RULE, INNER)).setPadding(4);
-            if (idImage != null) {
-                left.add(new Image(ImageDataFactory.create(idImage)).scaleToFit(240, 150));
-            } else {
-                left.add(bold(new Paragraph(MISSING_MARK + "証明書画像なし").setFontSize(FS_BODY)));
-            }
-            Cell right = new Cell().setBorder(new SolidBorder(CELL_RULE, INNER)).setPadding(4);
-            if (sig != null && sig.get("image_png") != null) {
-                right.add(new Image(ImageDataFactory.create((byte[]) sig.get("image_png")))
-                        .scaleToFit(190, 64));
-                // 2026-12-01 大王「废话删掉」: 入力の種類（指／ペン）や方式の自己判定は紙に刷らない。日時だけ
-                right.add(small("iPad に署名（" + stamp(sig.get("captured_at")) + "）"));
-            } else {
-                right.add(bold(new Paragraph(MISSING_MARK + "署名なし").setFontSize(FS_BODY)));
-            }
-            media.addCell(left).addCell(right);
-            doc.add(media);
-
-            // ── 追記欄 ──
-            Table addl = new Table(UnitValue.createPercentArray(new float[]{100})).useAllAvailableWidth()
-                    .setBorder(new SolidBorder(RULE, OUTER));
-            addl.addCell(band("追記欄　金属盗 規8③（変更は追記のみ・元の記載は消さない）", 1));
-            Cell body = new Cell().setBorder(new SolidBorder(CELL_RULE, INNER)).setPadding(4).setMinHeight(22);
-            if (changes.isEmpty()) {
-                body.add(new Paragraph("（追記なし）").setFontSize(FS_BODY).setFontColor(GREY).setMargin(0));
-            } else {
-                for (Map<String, Object> c : changes) {
-                    body.add(new Paragraph(stamp(c.get("changed_at")) + "　" + str(c.get("changed_by")) + "　"
-                            + describeChanges(str(c.get("changes")))).setFontSize(FS_LABEL).setMarginTop(0).setMarginBottom(1));
-                }
-            }
-            addl.addCell(body);
-            doc.add(addl);
-
-            doc.add(new Paragraph("印刷：" + LocalDateTime.now(JstBusinessDate.ZONE).format(STAMP) + "　"
-                    + (printedBy == null ? "" : printedBy))
-                    .setFontSize(FS_LABEL).setFontColor(GREY).setTextAlignment(TextAlignment.RIGHT).setMarginTop(6));
-        }
-        finally {
+            draw(doc, sheet);
+            doc.flush();
+        } catch (RuntimeException e) {
+            while (pdf.getNumberOfPages() > before) pdf.removePage(pdf.getNumberOfPages());
+            throw e;
+        } finally {
             BOLD.remove();
         }
-        return out.toByteArray();
+    }
+
+    /** 1 伝票ぶんの紙面（試験が途中の失敗を作れるよう protected） */
+    protected void draw(Document doc, Sheet sheet) {
+        Map<String, Object> r = sheet.row, company = sheet.company, sig = sheet.signature;
+        JsonNode idRead = sheet.idRead;
+        Party party = sheet.party;
+        List<Map<String, Object>> changes = sheet.changes;
+        String printedBy = sheet.printedBy;
+
+        doc.add(new Paragraph("本人確認記録 兼 取引記録").setFontSize(FS_TITLE)
+                .setTextAlignment(TextAlignment.CENTER).setMarginBottom(0));
+        doc.add(new Paragraph("金属盗対策法・古物営業法に基づく記録（保存 3 年／消費税の帳簿としては 7 年）")
+                .setFontSize(FS_LABEL).setFontColor(GREY).setTextAlignment(TextAlignment.CENTER).setMarginTop(0));
+        // 会社の行: 上下 2 本の線で挟み、左に社名・住所、右に許可と届出の番号
+        Table co = new Table(UnitValue.createPercentArray(new float[]{52, 48})).useAllAvailableWidth()
+                .setMarginBottom(5);
+        co.addCell(new Cell().add(new Paragraph(orText(company.get("company_name"), "") + "　"
+                        + orText(company.get("address"), "")).setFontSize(FS_BODY).setMargin(0))
+                .setBorder(Border.NO_BORDER).setBorderTop(new SolidBorder(RULE, 1.4f))
+                .setBorderBottom(new SolidBorder(RULE, INNER)).setPadding(2));
+        co.addCell(new Cell().add(new Paragraph("古物商許可 " + orText(company.get("antique_dealer_license_no"), "（未設定）")
+                        + " ／ 金属くず買受業 届出 " + orText(company.get("metal_scrap_notification_no"), "（未設定）"))
+                        .setFontSize(FS_LABEL).setMargin(0).setTextAlignment(TextAlignment.RIGHT))
+                .setBorder(Border.NO_BORDER).setBorderTop(new SolidBorder(RULE, 1.4f))
+                .setBorderBottom(new SolidBorder(RULE, INNER)).setPadding(2)
+                .setVerticalAlignment(VerticalAlignment.MIDDLE));
+        doc.add(co);
+
+        LocalDate on = toDate(r.get("transacted_on"));
+
+        // ── 上の枠: 伝票番号・買受けの日時・車両ナンバー（大王 2026-12-04「本人确认书怎么会不带车号」）──
+        // 台帳と同じ「伝票の今の状態」（大王 11-05 問答卡）は番号の後ろへ添える
+        String rowState = LedgerRowState.of(r);
+        String plate = plateLine(str(r.get("plate_region")), str(r.get("plate_class")),
+                str(r.get("plate_kana")), str(r.get("plate_no")));
+        Table key = new Table(UnitValue.createPercentArray(new float[]{26, 32, 42})).useAllAvailableWidth()
+                .setMarginBottom(4).setBorder(new SolidBorder(RULE, OUTER));
+        key.addCell(keyCell("伝票番号", r.get("slip_no") + (rowState == null ? "" : "（" + rowState + "）"),
+                FS_KEY, rowState != null));
+        key.addCell(keyCell("買受けの日時", dateTime(r.get("transacted_at"), on), FS_KEY, false));
+        key.addCell(keyCell("車両ナンバー", plate, FS_PLATE, false));
+        doc.add(key);
+
+        // ── 1. 取引 ──
+        Table t1 = grid("1. 取引");
+        wide(t1, "品目・数量・特徴", "金属盗 規10・古物 法16",
+                orText(r.get("item_summary"), "未取得")
+                        + (Boolean.TRUE.equals(r.get("copper_line")) ? "　銅該当：あり" : "　銅該当：なし"));
+        pair(t1, "金額（税込）", "金属盗 規10", "¥" + String.format("%,d", ((Number) r.get("total_amount")).longValue()), false);
+        pair(t1, "支払方法", "金属盗 規10", paymentLine(r.get("payment_method"), r.get("transfer_account")), false);
+        wide(t1, "車両ナンバー", "来店車両（法定外）", plateDetail(str(r.get("plate_region")), str(r.get("plate_class")),
+                str(r.get("plate_kana")), str(r.get("plate_no"))));
+        wide(t1, "特例の区分", "消費税法施行令 49", orText(r.get("tax_special_basis"), "—"));
+        doc.add(t1);
+
+        // ── 2. 相手方 ──
+        Table t2 = grid("2. 相手方");
+        String birth = r.get("frozen_birth_date") != null
+                ? birthLine(toDate(r.get("frozen_birth_date")), on)
+                : party.visitorBirth() != null ? birthLine(party.visitorBirth(), on)
+                : r.get("counterparty_age") != null ? "未取得（年齢 " + r.get("counterparty_age") + "歳）" : "未取得";
+        if (party.corporate()) {
+            /* 🔴 法人は「名称・本店所在地」＋<b>実際に来た人（来店者）</b>の氏名・住居・生年月日（金属盗 規8）。
+               証件の生年月日は来店者の物なので、会社名の横に並べない（A の査読 2026-09-26） */
+            wide(t2, "名称", "金属盗 規8・古物 法16", orText(r.get("counterparty_name"), "未取得"),
+                    blank(r.get("counterparty_name")));
+            pair(t2, "個人／法人", "金属盗 規8", "法人", false);
+            phone(t2, r);
+            wide(t2, "本店所在地", "金属盗 規8・古物 法16", orText(r.get("counterparty_address"), "未取得"));
+            pair(t2, "来店者の氏名", "金属盗 規8（法人の取引担当者）", orText(party.visitorName(), "未取得"),
+                    blank(party.visitorName()));
+            pair(t2, "来店者の生年月日（年齢）", "金属盗 規8", birth, birth.startsWith("未取得"));
+            wide(t2, "来店者の住居", "金属盗 規8（証明書の記載）", orText(party.visitorAddress(), "未取得"));
+        } else {
+            pair(t2, "氏名", "金属盗 規8・古物 法16", orText(r.get("counterparty_name"), "未取得"),
+                    blank(r.get("counterparty_name")));
+            pair(t2, "生年月日（年齢）", "金属盗 規8・古物 法16", birth, birth.startsWith("未取得"));
+            wide(t2, "住居", "金属盗 規8・古物 法16", orText(r.get("counterparty_address"), "未取得"));
+            phone(t2, r);
+            pair(t2, "職業", "古物 法16", orText(r.get("counterparty_occupation"), ""), false);
+            pair(t2, "個人／法人", "金属盗 規8（法人は名称・本店と来店者）", "個人", false);
+            pair(t2, "別名義の使用", "金属盗 規8", ALIAS_NONE, false);
+        }
+        if (party.corporate()) wide(t2, "別名義の使用", "金属盗 規8", ALIAS_NONE);
+        doc.add(t2);
+
+        // ── 3. 本人確認 ──
+        Table t3 = grid("3. 本人確認");
+        String method = methodLine(str(r.get("antique_check_method")));
+        // 確認の理由（文）をそのまま方法の後ろへ添える: 目視照合（v3・本日提示とは書かない）と裁定 92 の「未確認・要補完」等
+        String reasonText = str(r.get("check_reason_text"));
+        pair(t3, "確認の方法", "金属盗 規8・古物 法16",
+                reasonText != null && !reasonText.isBlank() ? method + "\n" + reasonText : method,
+                "記録なし".equals(method) || LedgerCheckNote.marker(reasonText) != null);
+        pair(t3, "提示日", "金属盗 規8", r.get("id_doc_presented_on") == null ? "—"
+                : toDate(r.get("id_doc_presented_on")).format(SEIREKI), false);
+        pair(t3, "証明書の名称・記号番号", "金属盗 規8（個人番号は記録しない）",
+                docLine(str(r.get("id_doc_type")), str(r.get("frozen_id_doc_no"))), false);
+        String docType = str(r.get("id_doc_type"));
+        pair(t3, expiryRowLabel(docType), "金属盗 規8（外国人は在留期間）",
+                expiryLine(r.get("id_doc_expires_on"), str(r.get("id_doc_expiry_state")), docType,
+                        isPermanentResident(docType, idRead)), false);
+        wide(t3, "補充書類", "金属盗 規4②（証明書に住所が無いとき）",
+                supplementLine(str(r.get("id_doc_type")), str(r.get("antique_check_method"))));
+        pair(t3, "確認した者", "金属盗 規8", orText(r.get("operator_name"), "未取得"), false);
+        pair(t3, "記録を作成した者", "金属盗 規8", orText(r.get("operator_name"), "未取得"), false);
+        doc.add(t3);
+
+        // ── 4. 証件の画像（表）／ 5. 署名 ──
+        Table media = new Table(UnitValue.createPercentArray(new float[]{58, 42})).useAllAvailableWidth()
+                .setMarginBottom(4).setBorder(new SolidBorder(RULE, OUTER));
+        media.addCell(band("4. 証明書の画像（表）　金属盗 規7①二イ（写しの添付）", 1));
+        media.addCell(band(SIGNATURE_SECTION_TITLE, 1));
+        Cell left = new Cell().setBorder(new SolidBorder(CELL_RULE, INNER)).setPadding(4);
+        if (sheet.idImage != null) {
+            left.add(new Image(sheet.idImage).scaleToFit(240, 150));
+        } else {
+            left.add(bold(new Paragraph(MISSING_MARK + "証明書画像なし").setFontSize(FS_BODY)));
+            if (sheet.imageNote != null) left.add(small(sheet.imageNote));
+        }
+        Cell right = new Cell().setBorder(new SolidBorder(CELL_RULE, INNER)).setPadding(4);
+        if (sig != null && sig.get("image_png") != null) {
+            right.add(new Image(ImageDataFactory.create((byte[]) sig.get("image_png")))
+                    .scaleToFit(190, 64));
+            // 2026-12-01 大王「废话删掉」: 入力の種類（指／ペン）や方式の自己判定は紙に刷らない。日時だけ
+            right.add(small("iPad に署名（" + stamp(sig.get("captured_at")) + "）"));
+        } else {
+            right.add(bold(new Paragraph(MISSING_MARK + "署名なし").setFontSize(FS_BODY)));
+        }
+        if (sheet.recordNote != null) {
+            right.add(bold(new Paragraph(MISSING_MARK + sheet.recordNote).setFontSize(FS_LABEL).setMarginTop(4)));
+        }
+        media.addCell(left).addCell(right);
+        doc.add(media);
+
+        // ── 追記欄 ──
+        Table addl = new Table(UnitValue.createPercentArray(new float[]{100})).useAllAvailableWidth()
+                .setBorder(new SolidBorder(RULE, OUTER));
+        addl.addCell(band("追記欄　金属盗 規8③（変更は追記のみ・元の記載は消さない）", 1));
+        Cell body = new Cell().setBorder(new SolidBorder(CELL_RULE, INNER)).setPadding(4).setMinHeight(22);
+        if (changes.isEmpty()) {
+            body.add(new Paragraph("（追記なし）").setFontSize(FS_BODY).setFontColor(GREY).setMargin(0));
+        } else {
+            for (Map<String, Object> c : changes) {
+                body.add(new Paragraph(stamp(c.get("changed_at")) + "　" + str(c.get("changed_by")) + "　"
+                        + describeChanges(str(c.get("changes")))).setFontSize(FS_LABEL).setMarginTop(0).setMarginBottom(1));
+            }
+        }
+        addl.addCell(body);
+        doc.add(addl);
+
+        doc.add(new Paragraph("印刷：" + LocalDateTime.now(JstBusinessDate.ZONE).format(STAMP) + "　"
+                + (printedBy == null ? "" : printedBy))
+                .setFontSize(FS_LABEL).setFontColor(GREY).setTextAlignment(TextAlignment.RIGHT).setMarginTop(6));
     }
 
     // ───────────────────────── 文言（純関数・試験する） ─────────────────────────
@@ -639,13 +730,6 @@ public class HonninKakuninPdfService {
         return new Cell(1, colspan).add(p).setBorder(Border.NO_BORDER).setBorderBottom(new SolidBorder(CELL_RULE, INNER))
                 .setPaddingTop(1).setPaddingBottom(1).setPaddingLeft(4)
                 .setVerticalAlignment(VerticalAlignment.MIDDLE);
-    }
-
-    private PdfFont japaneseFont() throws Exception {
-        try (var in = getClass().getResourceAsStream("/fonts/NotoSansCJKjp-Regular.otf")) {
-            if (in == null) throw new IllegalStateException("同梱フォントが見つからない");
-            return PdfFontFactory.createFont(in.readAllBytes(), PdfEncodings.IDENTITY_H);
-        }
     }
 
     private static String dateTime(Object at, LocalDate on) {

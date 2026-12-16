@@ -387,6 +387,93 @@ class HonninKakuninSearchIntegrationTest {
                 .containsExactlyInAnyOrder(license, myNumber);
     }
 
+    @Test
+    @DisplayName("🔴 個人の档案に会社名の行（証件なし）が混ざっても、その人の札に会社の本人確認書を入れない")
+    void companyRowsInAPersonsFileDoNotJoinThePerson() {
+        long file = customer("架空 六郎");
+        LocalDate birth = LocalDate.of(1977, 8, 8);
+        long own = slip(10050, D1.plusDays(10).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(own, "架空 六郎", "09066667777", birth, "666666666666", file, "INDIVIDUAL");
+        long ownNoDoc = slip(10051, D1.plusDays(10).atTime(10, 0), "PURCHASE", "PRINTED", false);
+        person(ownNoDoc, "架空 六郎", null, null, null, file, "INDIVIDUAL");
+        long surnameOnly = slip(10052, D1.plusDays(10).atTime(11, 0), "PURCHASE", "PRINTED", false);
+        person(surnameOnly, "架空", null, null, null, file, "INDIVIDUAL");
+        long company = slip(10053, D1.plusDays(10).atTime(12, 0), "PURCHASE", "PRINTED", false);
+        person(company, "（株）Ｔ．Ｅ．Ｓ．Ｔ", null, null, null, file, "CORPORATE");
+        long companyOldKind = slip(10054, D1.plusDays(10).atTime(13, 0), "PURCHASE", "PRINTED", false);
+        person(companyOldKind, "株式会社Ｔ．Ｅ．Ｓ．Ｔ", null, null, null, file, "INDIVIDUAL");
+        long otherName = slip(10055, D1.plusDays(10).atTime(14, 0), "PURCHASE", "PRINTED", false);
+        person(otherName, "見本 七子", null, null, null, file, "INDIVIDUAL");
+
+        Result r = search.search(criteria().name("架空六郎").build());
+        assertThat(r.people()).singleElement().satisfies(p -> {
+            assertThat(p.name()).isEqualTo("架空 六郎");
+            assertThat(p.slipIds()).containsExactlyInAnyOrder(own, ownNoDoc, surnameOnly);
+        });
+
+        Result corp = search.search(criteria().name("T.E.S.T").build());
+        assertThat(corp.people()).singleElement()
+                .satisfies(p -> assertThat(p.slipIds()).containsExactlyInAnyOrder(company, companyOldKind));
+    }
+
+    @Test
+    @DisplayName("🔴 会社の档案に個人名の行が 1 枚あっても、個人名で探した札が会社の名前と枚数にならない")
+    void aPersonsRowInACompanyFileDoesNotBecomeTheCompany() {
+        long file = customer("株式会社ＴＥＳＴ");
+        LocalDate birth = LocalDate.of(1981, 9, 9);
+        long driver = slip(10060, D1.plusDays(11).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(driver, "見本 八郎", null, birth, "888888888888", file, "INDIVIDUAL");
+        long driverForCompany = slip(10061, D1.plusDays(11).atTime(10, 0), "PURCHASE", "PRINTED", false);
+        person(driverForCompany, "株式会社ＴＥＳＴ", null, birth, "888888888888", file, "CORPORATE");
+        long driverForCompany2 = slip(10062, D1.plusDays(11).atTime(11, 0), "PURCHASE", "PRINTED", false);
+        person(driverForCompany2, "株式会社ＴＥＳＴ", null, birth, "888888888888", file, "CORPORATE");
+        long companyNoDoc = slip(10063, D1.plusDays(11).atTime(12, 0), "PURCHASE", "PRINTED", false);
+        person(companyNoDoc, "株式会社ＴＥＳＴ", null, null, null, file, "CORPORATE");
+
+        Person p = search.search(criteria().name("見本八郎").build()).people().get(0);
+        assertThat(p.name()).as("札の名前は探して当たった名前").isEqualTo("見本 八郎");
+        assertThat(p.slipIds()).as("来店者本人の証件で入った会社の伝票は含む・証件の無い会社の伝票は含まない")
+                .containsExactlyInAnyOrder(driver, driverForCompany, driverForCompany2);
+    }
+
+    @Test
+    @DisplayName("🔴 苗字だけの同姓を見分けられる: 人ごとに最新の車牌・他の車牌の数・最後の取引日・会社かを返し、30 人を超えても切らない")
+    void peopleCarryWhatTellsSameSurnamesApart() {
+        long a = customer("架空田");
+        long b = customer("架空田");
+        long a1 = slip(10070, D1.plusDays(12).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        long a2 = slip(10071, D1.plusDays(14).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        long b1 = slip(10072, D1.plusDays(13).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(a1, "架空田", null, null, null, a, "INDIVIDUAL");
+        person(a2, "架空田", null, null, null, a, "INDIVIDUAL");
+        person(b1, "架空田", null, null, null, b, "INDIVIDUAL");
+        long corp = slip(10073, D1.plusDays(12).atTime(10, 0), "PURCHASE", "PRINTED", false);
+        person(corp, "株式会社架空田", null, null, null, customer("株式会社架空田"), "CORPORATE");
+        String plate = "UPDATE slip_legal_ledger SET plate_region = '横浜', plate_class = '300', plate_kana = 'あ', plate_no = ? WHERE slip_id = ?";
+        jdbc.update(plate, "1111", a1);
+        jdbc.update(plate, "2222", a2);
+        jdbc.update(plate, "3333", b1);
+
+        List<Person> people = search.search(criteria().name("架空田").build()).people();
+        assertThat(people).hasSize(3);
+        assertThat(people).filteredOn(p -> p.slipIds().contains(a1)).singleElement().satisfies(p -> {
+            assertThat(p.plate()).isEqualTo("横浜 300 あ 2222");
+            assertThat(p.otherPlates()).isEqualTo(1);
+            assertThat(p.lastOn()).isEqualTo(D1.plusDays(14));
+            assertThat(p.corporate()).isFalse();
+        });
+        assertThat(people).filteredOn(p -> p.slipIds().contains(b1)).singleElement()
+                .satisfies(p -> assertThat(p.plate()).isEqualTo("横浜 300 あ 3333"));
+        assertThat(people).filteredOn(p -> p.slipIds().contains(corp)).singleElement()
+                .satisfies(p -> assertThat(p.corporate()).isTrue());
+
+        for (int i = 0; i < 35; i++) {
+            long id = slip(10100 + i, D1.plusDays(15).atTime(9, 0), "PURCHASE", "PRINTED", false);
+            person(id, "見本村", null, null, null, customer("見本村"), "INDIVIDUAL");
+        }
+        assertThat(search.search(criteria().name("見本村").build()).people()).hasSize(35);
+    }
+
     private static CriteriaBuilder criteria() {
         return new CriteriaBuilder();
     }

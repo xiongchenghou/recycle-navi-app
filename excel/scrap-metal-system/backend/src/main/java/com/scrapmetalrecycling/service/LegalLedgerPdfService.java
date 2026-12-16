@@ -1,11 +1,9 @@
 package com.scrapmetalrecycling.service;
 
-import com.itextpdf.io.font.PdfEncodings;
 import com.itextpdf.kernel.events.Event;
 import com.itextpdf.kernel.events.IEventHandler;
 import com.itextpdf.kernel.events.PdfDocumentEvent;
 import com.itextpdf.kernel.font.PdfFont;
-import com.itextpdf.kernel.font.PdfFontFactory;
 import com.itextpdf.kernel.geom.PageSize;
 import com.itextpdf.kernel.geom.Rectangle;
 import com.itextpdf.kernel.pdf.PdfDocument;
@@ -372,7 +370,7 @@ public class LegalLedgerPdfService {
         try (PdfDocument pdfDoc = new PdfDocument(new PdfWriter(out))) {
             PageSize landscape = PageSize.A4.rotate();
             pdfDoc.setDefaultPageSize(landscape);
-            PdfFont font = japaneseFont();
+            PdfFont font = com.scrapmetalrecycling.util.PdfFontUtil.loadJapaneseFont();
 
             float contentWidth = landscape.getWidth() - MARGIN * 2;
             String note = headerNote(c, operator, now, rows.size());
@@ -882,13 +880,6 @@ public class LegalLedgerPdfService {
         if (c.amountMax() != null) { sb.append(" AND total_amount <= ?");   args.add(c.amountMax()); }
         if (c.needsCompletion())   { sb.append(" AND ").append(LedgerCheckNote.NEEDS_COMPLETION_SQL); }
         return sb.toString();
-    }
-
-    private PdfFont japaneseFont() throws Exception {
-        try (var in = getClass().getResourceAsStream("/fonts/NotoSansCJKjp-Regular.otf")) {
-            if (in == null) throw new IllegalStateException("同梱フォントが見つからない");
-            return PdfFontFactory.createFont(in.readAllBytes(), PdfEncodings.IDENTITY_H);
-        }
     }
 
     private static String sha256(byte[] b) {

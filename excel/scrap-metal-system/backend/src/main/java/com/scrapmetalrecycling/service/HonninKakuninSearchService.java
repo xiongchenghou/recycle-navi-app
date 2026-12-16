@@ -1,5 +1,6 @@
 package com.scrapmetalrecycling.service;
 
+import com.scrapmetalrecycling.util.CustomerCategoryResolver;
 import com.scrapmetalrecycling.util.NameSearchKey;
 import com.scrapmetalrecycling.util.SlipTestScope;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,8 +48,8 @@ public class HonninKakuninSearchService {
     /** 人の札（「田中 一郎 37 件」）を作るのは当たった行がこの数以下のときだけ。範囲で探したときは作らない */
     public static final int PEOPLE_ROW_LIMIT = 500;
 
-    /** 人の札の上限 */
-    public static final int PEOPLE_LIMIT = 30;
+    /** 人の上限。縦の一覧なので当たった人は全部出す（途中で黙って切ると、切られた人を選べない） */
+    public static final int PEOPLE_LIMIT = PEOPLE_ROW_LIMIT;
     /** 同じ人を広げる回数の上限（档案→証件→別の档案…の連なりを辿る） */
     static final int EXPAND_ROUNDS = 4;
 
@@ -94,9 +95,11 @@ public class HonninKakuninSearchService {
     /**
      * 同じ人とみなした束。{@code count}/{@code slipIds} はこの検索に当たらなかった分も含めた、その人の出せる本人確認書ぜんぶ。
      * {@code matched} はこの検索で当たった行の数。
+     * 同じ苗字の人を見分けるための {@code plate}（いちばん新しい車牌）・{@code otherPlates}（それ以外の車牌の数）・
+     * {@code lastOn}（最後の取引日）・{@code corporate}（会社の札か）を添える（大王 2026-12-16 問答卡 A）。
      */
     public record Person(String key, String name, LocalDate birth, String phone, int count, int matched,
-                         List<Long> slipIds) {}
+                         List<Long> slipIds, String plate, int otherPlates, LocalDate lastOn, boolean corporate) {}
 
     /** 出せなかった行の内訳（{@link Reason} ごと） */
     public record Excluded(int test, int deleted, int voided, int sale, int unprinted) {}
@@ -362,20 +365,31 @@ public class HonninKakuninSearchService {
         }
 
         List<Person> out = new ArrayList<>();
-        for (List<Map<String, Object>> g : groups.values()) {
-            int hit = (int) g.stream().filter(r -> matchedIds.contains(rowId(r))).count();
+        for (List<Map<String, Object>> found : groups.values()) {
+            // 当たった行・広げた行の順で入っているので、「いちばん新しい」を取る前に取引日の順へ並べ直す
+            List<Map<String, Object>> g = found.stream().sorted(Comparator
+                    .comparing((Map<String, Object> r) -> date(r.get("transacted_on")), Comparator.nullsFirst(Comparator.naturalOrder()))
+                    .thenComparing(r -> ((Number) r.get("slip_no")).intValue())).toList();
+            List<Map<String, Object>> hits = g.stream().filter(r -> matchedIds.contains(rowId(r))).toList();
+            int hit = hits.size();
             if (hit == 0) continue;   // 広げた先で拾っただけの別人
             String key = "P" + g.stream().mapToLong(HonninKakuninSearchService::rowId).min().orElseThrow();
             g.forEach(r -> personOf.put(rowId(r), key));
             List<Long> eligibleIds = g.stream().filter(r -> r.get("reason") == null && r.get("slip_id") != null)
                     .map(r -> ((Number) r.get("slip_id")).longValue()).toList();
-            out.add(new Person(key, mostFrequentName(g), firstBirth(g), latestPhone(g), eligibleIds.size(), hit, eligibleIds));
+            // 札の名前は当たった行から取る: 会社の用でも来る人を個人名で探して、札に会社名が出ないように
+            String name = mostFrequentName(hits);
+            List<String> plates = platesNewestFirst(g);
+            out.add(new Person(key, name != null ? name : mostFrequentName(g), firstBirth(g), latestPhone(g),
+                    eligibleIds.size(), hit, eligibleIds, plates.isEmpty() ? null : plates.get(0),
+                    Math.max(0, plates.size() - 1), date(g.get(g.size() - 1).get("transacted_on")),
+                    hits.stream().allMatch(HonninKakuninSearchService::corporate)));
         }
         out.sort(Comparator.comparingInt(Person::matched).reversed().thenComparing(Comparator.comparingInt(Person::count).reversed()));
         return out.size() > PEOPLE_LIMIT ? out.subList(0, PEOPLE_LIMIT) : out;
     }
 
-    /** 行を同じ人ごとに束ねる（証件・生年月日＋氏名でつなぎ、生年月日の無い行は档案の 1 人へ寄せる） */
+    /** 行を同じ人ごとに束ねる（証件・生年月日＋氏名でつなぎ、生年月日の無い行は同じ档案の同じ名前の人へ寄せる） */
     private static Map<String, List<Map<String, Object>>> group(Map<Long, Map<String, Object>> all) {
         UnionFind uf = new UnionFind();
         for (Map.Entry<Long, Map<String, Object>> e : all.entrySet()) {
@@ -390,28 +404,52 @@ public class HonninKakuninSearchService {
                 if (!nameKey.isEmpty()) uf.union(self, "B" + b + "|N" + nameKey);
             }
         }
-        // 生年月日の無い行は档案でまとめ、その档案の証件つきの行が 1 人に決まるときだけその人へ寄せる
-        Map<Long, Set<String>> birthComponentsByCustomer = new HashMap<>();
+        // 生年月日の無い行は档案の中で名前ごとにまとめ、同じ名前の証件つきの人が 1 人に決まるときだけその人へ寄せる。
+        // 🔴 档案が同じというだけで寄せない: 個人の档案に会社名の伝票が混ざると、その人の札を押して無関係な会社が並んだ（大王 2026-12-16）
+        Map<Long, Set<String>> namesByCustomer = new HashMap<>();
+        Map<String, Set<String>> personsByFileName = new HashMap<>();
         for (Map.Entry<Long, Map<String, Object>> e : all.entrySet()) {
             Map<String, Object> r = e.getValue();
-            if (r.get("customer_id") == null || date(r.get("frozen_birth_date")) == null) continue;
-            birthComponentsByCustomer.computeIfAbsent(((Number) r.get("customer_id")).longValue(), k -> new HashSet<>())
-                    .add(uf.find("S" + e.getKey()));
+            if (r.get("customer_id") == null || corporate(r)) continue;
+            long customer = ((Number) r.get("customer_id")).longValue();
+            String name = NameSearchKey.key((String) r.get("counterparty_name"));
+            namesByCustomer.computeIfAbsent(customer, k -> new HashSet<>()).add(name);
+            if (date(r.get("frozen_birth_date")) != null) {
+                personsByFileName.computeIfAbsent(customer + "|" + name, k -> new HashSet<>()).add(uf.find("S" + e.getKey()));
+            }
         }
         for (Map.Entry<Long, Map<String, Object>> e : all.entrySet()) {
             Map<String, Object> r = e.getValue();
             if (r.get("customer_id") == null || date(r.get("frozen_birth_date")) != null) continue;
             long customer = ((Number) r.get("customer_id")).longValue();
             String self = "S" + e.getKey();
-            uf.union(self, "C" + customer);
-            Set<String> comps = birthComponentsByCustomer.get(customer);
-            if (comps != null && comps.size() == 1) uf.union(self, comps.iterator().next());
+            if (corporate(r)) {   // 証件の無い会社の伝票は会社の档案でまとめ、来店者には寄せない
+                uf.union(self, "C" + customer + "|CORPORATE");
+                continue;
+            }
+            String name = fullName(NameSearchKey.key((String) r.get("counterparty_name")), namesByCustomer.get(customer));
+            uf.union(self, "C" + customer + "|N" + name);
+            Set<String> persons = personsByFileName.get(customer + "|" + name);
+            if (persons != null && persons.size() == 1) uf.union(self, persons.iterator().next());
         }
         Map<String, List<Map<String, Object>>> groups = new LinkedHashMap<>();
         for (Map.Entry<Long, Map<String, Object>> e : all.entrySet()) {
             groups.computeIfAbsent(uf.find("S" + e.getKey()), k -> new ArrayList<>()).add(e.getValue());
         }
         return groups;
+    }
+
+    /** 会社の伝票か。区分が「個人」のままの古い行でも、名前に法人格の表記が在れば会社と見る */
+    private static boolean corporate(Map<String, Object> r) {
+        return "CORPORATE".equals(r.get("counterparty_kind"))
+                || CustomerCategoryResolver.isCorporate(null, (String) r.get("counterparty_name"), null);
+    }
+
+    /** 苗字だけ（または空）の名前を、同じ档案でそれに続く名前が 1 つに決まるときだけその名前と読む。決まらなければそのまま */
+    private static String fullName(String name, Set<String> namesInFile) {
+        List<String> longer = namesInFile.stream().filter(n -> n.startsWith(name))
+                .filter(n -> namesInFile.stream().noneMatch(m -> m.length() > n.length() && m.startsWith(n))).toList();
+        return longer.size() == 1 ? longer.get(0) : name;
     }
 
     /** 台帳の行 id（伝票を消しても残る・slip_id は null になり得る） */
@@ -450,6 +488,17 @@ public class HonninKakuninSearchService {
             if (notBlank(p)) return p.trim();
         }
         return null;
+    }
+
+    /** 使った車牌を新しい順に（重複なし） */
+    private static List<String> platesNewestFirst(List<Map<String, Object>> g) {
+        Set<String> plates = new java.util.LinkedHashSet<>();
+        for (int i = g.size() - 1; i >= 0; i--) {
+            Map<String, Object> r = g.get(i);
+            String p = plateText(r.get("plate_region"), r.get("plate_class"), r.get("plate_kana"), r.get("plate_no"));
+            if (p != null) plates.add(p);
+        }
+        return new ArrayList<>(plates);
     }
 
     private static Row row(Map<String, Object> r, String personKey) {

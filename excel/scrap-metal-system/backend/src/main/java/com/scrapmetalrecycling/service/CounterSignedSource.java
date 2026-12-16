@@ -88,16 +88,43 @@ final class CounterSignedSource {
         return legacy.isObject() ? legacy : null;
     }
 
-    static byte[] verifiedImage(JdbcTemplate jdbc, JsonNode source, Long ledgerIntake, Object ledgerCustomer) {
+    /**
+     * 紙に載せる署名時の写しと、紙に書き添える注記。
+     *
+     * @param image      署名時と同じ物と摘要で確かめた写し。確かめられなければ null（現在の画像で代用しない）
+     * @param imageNote  写しを載せられない理由（載せたときは null）
+     * @param recordNote 署名時の記録と今の台帳の食い違い（無ければ null）
+     */
+    record Evidence(byte[] image, String imageNote, String recordNote) {}
+
+    /**
+     * 署名時の写しを確かめる。<b>食い違いで紙を止めない</b>（大王 2026-12-16: 確認書が開けない伝票が多数）——
+     * 署名はこの伝票へ結ばれている（{@link #forSignature} が検めた）ので、署名後に顧客を統合した・付け替えただけなら
+     * 署名した人の確認書をそのまま出し、統合で説明の付かない違いだけを紙に書く。
+     */
+    static Evidence evidence(JdbcTemplate jdbc, JsonNode source, Long ledgerIntake, Object ledgerCustomer) {
         long id=source.path("id").asLong(-1);
-        if(id<1 || ledgerIntake!=null && ledgerIntake!=id) throw unverifiable();
+        if(id<1) throw unverifiable();
+        String recordNote=null;
         if(source.hasNonNull("sessionCustomerId") && ledgerCustomer instanceof Number customer
-                && source.path("sessionCustomerId").asLong(-1)!=customer.longValue()) throw unverifiable();
-        var rows=jdbc.queryForList("SELECT image_bytes FROM customer_id_document_intake WHERE id=?",id);
-        if(rows.size()!=1) throw unverifiable();
-        byte[] bytes=(byte[])rows.getFirst().get("image_bytes");
-        if(!digest(bytes).equals(source.path("imageDigest").asText())) throw unverifiable();
-        return bytes;
+                && !sameCustomer(jdbc,source.path("sessionCustomerId").asLong(-1),customer.longValue()))
+            recordNote="署名時のお客様と、今の伝票のお客様の登録が違います";
+        else if(ledgerIntake!=null && ledgerIntake!=id) recordNote="署名時の写しを載せています（台帳の写しと番号が違います）";
+        byte[] bytes=jdbc.queryForList("SELECT image_bytes FROM customer_id_document_intake WHERE id=?",id).stream()
+                .map(row->(byte[])row.get("image_bytes")).findFirst().orElse(null);
+        if(bytes==null || bytes.length==0) return new Evidence(null,"署名時の証明書画像が残っていません",recordNote);
+        if(!digest(bytes).equals(source.path("imageDigest").asText()))
+            return new Evidence(null,"署名後に画像が変わったため載せていません",recordNote);
+        return new Evidence(bytes,null,recordNote);
+    }
+
+    /** 同じ顧客か。署名後に統合された先も同じとみなす（統合は台帳の customer_id だけを付け替える・続けて統合されていれば辿る） */
+    private static boolean sameCustomer(JdbcTemplate jdbc, long signed, long current) {
+        return signed==current || Boolean.TRUE.equals(jdbc.queryForObject("""
+                WITH RECURSIVE moved(id) AS (
+                    SELECT ?::bigint
+                    UNION SELECT m.target_customer_id FROM customer_merges m JOIN moved ON m.source_customer_id=moved.id)
+                SELECT EXISTS(SELECT 1 FROM moved WHERE id=?)""",Boolean.class,signed,current));
     }
 
     static ObjectNode object(Object raw) {

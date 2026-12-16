@@ -110,12 +110,45 @@ class CounterSignedSourceIntegrationTest {
     }
 
     @Test @DisplayName("原画像が無い摘要不一致は不可核として明示し、現在画像を刷らない")
-    void changedMediaIsExplicitlyUnverifiable() {
+    void changedMediaIsExplicitlyUnverifiable() throws Exception {
         sign(display); linkAndLedger();
         jdbc.update("UPDATE customer_id_document_intake SET image_bytes=?,sha256=? WHERE id=?", new byte[]{1,2,3}, "1".repeat(64), intake);
-        assertThatThrownBy(() -> new HonninKakuninPdfService(jdbc).render(slip, "合成印刷者"))
-                .isInstanceOf(CustomerIdDocumentService.IdDocumentException.class)
-                .hasMessageContaining("署名");
+        var printed = new HonninKakuninPdfService(jdbc).render(slip, "合成印刷者");
+        assertThat(text(printed.pdf())).contains("合成人物", "証明書画像なし", "署名後に画像が変わったため載せていません");
+        assertThat(printed.intakeId()).as("載せていない画像を「見た」と記録しない").isNull();
+    }
+
+    @Test @DisplayName("署名後に顧客を統合しても、署名した人の確認書をそのまま刷れる")
+    void mergedCustomerStillPrints() throws Exception {
+        sign(display); linkAndLedger();
+        long target=otherCustomer("統合先");
+        jdbc.update("INSERT INTO customer_merges(source_customer_id,target_customer_id,reason) VALUES (?,?,'合成')",customer,target);
+        jdbc.update("UPDATE slip_legal_ledger SET customer_id=? WHERE slip_id=?",target,slip);
+        var printed=new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者");
+        assertThat(printed.intakeId()).isEqualTo(intake);
+        assertThat(text(printed.pdf())).contains("合成人物","運転免許証").doesNotContain("署名時のお客様");
+    }
+
+    @Test @DisplayName("署名後に伝票の顧客を替えても確認書は出る・違いは紙に書く")
+    void reassignedCustomerPrintsWithNotice() throws Exception {
+        sign(display); linkAndLedger();
+        jdbc.update("UPDATE slip_legal_ledger SET customer_id=? WHERE slip_id=?",otherCustomer("別の登録"),slip);
+        assertThat(text(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf()))
+                .contains("合成人物","運転免許証","署名時のお客様");
+    }
+
+    @Test @DisplayName("続けて統合されていても（A→B→C）署名した人と同じ顧客とみなす")
+    void chainedMergePrintsWithoutNotice() throws Exception {
+        sign(display); linkAndLedger();
+        long middle=otherCustomer("統合の途中"), last=otherCustomer("統合の最後");
+        jdbc.update("INSERT INTO customer_merges(source_customer_id,target_customer_id,reason) VALUES (?,?,'合成'),(?,?,'合成')",
+                customer,middle,middle,last);
+        jdbc.update("UPDATE slip_legal_ledger SET customer_id=? WHERE slip_id=?",last,slip);
+        assertThat(text(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf())).doesNotContain("署名時のお客様");
+    }
+
+    private static long otherCustomer(String name) {
+        return jdbc.queryForObject("INSERT INTO customers(name,address,plate_no,customer_kind) VALUES (?,'別住所','9999','INDIVIDUAL') RETURNING id",Long.class,name);
     }
 
     @Test @DisplayName("旧無来源版の署名は明示互換のまま確認書を作れる")
