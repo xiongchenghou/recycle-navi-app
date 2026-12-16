@@ -104,9 +104,11 @@ describe('探して、人を選ぶ', () => {
     show();
     search('架空');
     await waitFor(() => expect(people()).toHaveLength(3));
+    fireEvent.click(screen.getByTestId('honnin-search-row-900004').querySelector('input')!);   // 先に 1 枚だけ勾を入れておく
     fireEvent.click(people()[0]);
     await screen.findByTestId('honnin-search-error');
     expect(shown()).toEqual([4, 2, 1]);
+    expect(checked()).toEqual([4]);   // 入れてあった勾も戻る
     expect(people()[2].getAttribute('aria-pressed')).toBe('true');
   });
 

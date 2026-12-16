@@ -314,7 +314,7 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
           <div data-testid="honnin-search-kinds" aria-live="polite"
             className="my-1 flex h-9 items-center gap-2 overflow-hidden text-sm text-content-secondary max-md:h-12 max-md:gap-1.5">
             {error ? <span data-no-jump="reserved" data-testid="honnin-search-error" className="line-clamp-2 font-semibold leading-5 text-red-600 dark:text-red-400">{error}</span>
-              : kinds.length === 1 ? <span className="px-1">{`${t('honninSearch.kind.as')}: ${t(`honninSearch.kind.${kinds[0]}`)}`}</span>
+              : kinds.length === 1 ? <span className="px-1">{`${t('honninSearch.kind.as')}${t('common.colon')}${t(`honninSearch.kind.${kinds[0]}`)}`}</span>
               : kinds.length > 1 && (
                 <>
                   <span className="shrink-0 px-1 max-md:hidden">{t('honninSearch.kind.as')}</span>
