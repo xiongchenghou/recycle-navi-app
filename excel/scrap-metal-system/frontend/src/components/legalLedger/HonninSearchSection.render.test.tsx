@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { toast } from 'sonner';
 import HonninSearchSection from './HonninSearchSection';
@@ -200,9 +200,9 @@ describe('紙を画面の中で見る', () => {
     await pressView(900004);
     fireEvent.click(screen.getByTestId('honnin-paper-next'));   // 900002
     await waitFor(() => expect(done.has(2)).toBe(true));
-    done.get(4)!({ data: new Blob(['1234']) });                 // 遅れて届いた前の人の紙
-    await Promise.resolve();
-    await waitFor(() => expect(screen.queryByTestId('honnin-paper-frame')).toBeNull());
+    // 遅れて届いた前の人の紙。描き終わるまで待ってから見る（待たないと、出てしまう作りでも緑になる）
+    await act(async () => { done.get(4)!({ data: new Blob(['1234']) }); await new Promise(r => setTimeout(r, 0)); });
+    expect(screen.queryByTestId('honnin-paper-frame')).toBeNull();
     done.get(2)!({ data: new Blob(['1234567']) });
     const frame = await screen.findByTestId('honnin-paper-frame');
     expect(frame.getAttribute('src')).toContain('blob:7');
