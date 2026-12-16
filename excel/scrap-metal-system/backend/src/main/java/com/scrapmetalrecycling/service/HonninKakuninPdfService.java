@@ -621,7 +621,7 @@ public class HonninKakuninPdfService {
         }
         if (!"ID_PRESENTED".equals(method)) return "—";
         if (LedgerAddressRule.undetermined(idAddress)) return "要（証明書の表面に住所の記載なし）・未記録";
-        return blank(idAddress) ? "証明書の住所は未読取（画像で確認）" : "不要（証明書に住所あり）";
+        return blank(idAddress) ? "証明書の住所は読取記録なし" : "不要（証明書に住所あり）";
     }
 
     /**

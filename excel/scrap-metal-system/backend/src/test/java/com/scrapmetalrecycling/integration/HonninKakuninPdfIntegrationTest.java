@@ -378,10 +378,10 @@ class HonninKakuninPdfIntegrationTest {
     }
 
     @Test
-    @DisplayName("補充書類: 住所を読めていない証明書は、住所ありとは言わず画像で確かめるよう刷る")
+    @DisplayName("補充書類: 住所を読めていない証明書は、住所ありとは言わない")
     void supplementForUnreadAddress() throws Exception {
         assertThat(printed("運転免許証", "{\"birthDate\":\"1990-05-06\"}", null, "架空県架空市 3-3"))
-                .contains("証明書の住所は未読取").doesNotContain("証明書に住所あり");
+                .contains("証明書の住所は読取記録なし").doesNotContain("証明書に住所あり");
     }
 
     @Test
