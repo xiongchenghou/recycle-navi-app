@@ -143,10 +143,12 @@ public class HonninKakuninPdfService {
         private final List<Map<String, Object>> changes;
         private final String printedBy;
         private final Long intakeId;
+        /** 署名後に別の顧客へ付け替えた伝票。追記欄に別の人の値を出さない */
+        private final boolean reassigned;
 
         private Sheet(Map<String, Object> row, Map<String, Object> company, ImageData idImage, String imageNote,
                       String recordNote, JsonNode idRead, Party party, Map<String, Object> signature,
-                      List<Map<String, Object>> changes, String printedBy, Long intakeId) {
+                      List<Map<String, Object>> changes, String printedBy, Long intakeId, boolean reassigned) {
             this.row = row;
             this.company = company;
             this.idImage = idImage;
@@ -158,6 +160,7 @@ public class HonninKakuninPdfService {
             this.changes = changes;
             this.printedBy = printedBy;
             this.intakeId = idImage == null ? null : intakeId;
+            this.reassigned = reassigned;
         }
 
         public int slipNo() { return ((Number) row.get("slip_no")).intValue(); }
@@ -261,6 +264,8 @@ public class HonninKakuninPdfService {
                 "SELECT changed_at, changed_by, changes::text AS changes FROM slip_legal_ledger_changes "
                         + " WHERE ledger_id = ? ORDER BY changed_at, id", r.get("id"));
 
+        boolean reassigned = evidence != null && evidence.reassigned();
+        if (reassigned) signedCounterparty(r, frozen);
         Party party = frozen == null ? party(slipId, r, idRead) : frozenParty(r, frozen, idRead);
         if(frozen!=null && !party.corporate()) {
             // 台帳の旧 fallback が取引の宛名を含んでいても、本人欄へ流用しない。
@@ -285,7 +290,43 @@ public class HonninKakuninPdfService {
             }
         }
         return new Sheet(r, company, image, imageNote, evidence == null ? null : evidence.recordNote(), idRead, party,
-                sig.isEmpty() ? null : sig.get(0), changes, printedBy, intakeId);
+                sig.isEmpty() ? null : sig.get(0), changes, printedBy, intakeId, reassigned);
+    }
+
+    /**
+     * 署名後に別の顧客へ付け替えた伝票: 台帳の相手方の欄は今の顧客の物なので、全部署名時の資料へ置き換える。
+     * 署名時に控えていない欄は空のまま（今の顧客の値でも顧客主档でも埋めない）。
+     */
+    private void signedCounterparty(Map<String, Object> r, JsonNode frozen) {
+        JsonNode declared = frozen.path("declared"), person = frozen.path("confirmedPerson"), company = declared.path("company");
+        String kind = blankToNull(declared.path("party").asText(null));
+        if (kind == null) kind = blankToNull(frozen.path("partyKind").asText(null));
+        boolean corporate = "CORPORATE".equals(kind) || (kind == null && signedCustomerIsCorporate(frozen));
+        r.put("counterparty_kind", corporate ? "CORPORATE" : "INDIVIDUAL");
+        // 個人の氏名・住居はこの後の本人欄の置き換え（confirmedPerson → 証件の読み）が入れる
+        r.put("counterparty_name", corporate ? blankToNull(company.path("name").asText(null)) : null);
+        r.put("counterparty_address", corporate ? blankToNull(company.path("address").asText(null)) : null);
+        r.put("counterparty_company_phone", corporate ? blankToNull(company.path("phone").asText(null)) : null);
+        r.put("counterparty_phone", firstText(person.path("phone"), declared.path("contact").path("phone"), declared.path("phone")));
+        r.put("counterparty_occupation", corporate ? null : firstText(person.path("occupation"), declared.path("occupation")));
+        r.put("counterparty_age", null);
+        r.put("frozen_birth_date", null);
+    }
+
+    /** 区分を控えていない受付だけ、署名した側の顧客で法人かを見る（法人の来店者を「個人」と刷らない） */
+    private boolean signedCustomerIsCorporate(JsonNode frozen) {
+        return jdbc.queryForList("SELECT customer_kind, name, invoice_registration FROM customers WHERE id = ?",
+                        frozen.path("sessionCustomerId").asLong()).stream()
+                .anyMatch(c -> com.scrapmetalrecycling.util.CustomerCategoryResolver.isCorporate(
+                        str(c.get("customer_kind")), str(c.get("name")), str(c.get("invoice_registration"))));
+    }
+
+    private static String firstText(JsonNode... values) {
+        for (JsonNode v : values) {
+            String text = blankToNull(v.asText(null));
+            if (text != null) return text;
+        }
+        return null;
     }
 
     // ───────────────────────── 紙 ─────────────────────────
@@ -460,7 +501,7 @@ public class HonninKakuninPdfService {
         } else {
             for (Map<String, Object> c : changes) {
                 body.add(new Paragraph(stamp(c.get("changed_at")) + "　" + str(c.get("changed_by")) + "　"
-                        + describeChanges(str(c.get("changes")))).setFontSize(FS_LABEL).setMarginTop(0).setMarginBottom(1));
+                        + describeChanges(str(c.get("changes")), sheet.reassigned)).setFontSize(FS_LABEL).setMarginTop(0).setMarginBottom(1));
             }
         }
         addl.addCell(body);
@@ -637,20 +678,40 @@ public class HonninKakuninPdfService {
         return v == null || v.isBlank() ? null : v.trim();
     }
 
-    /** 追記 1 行の中身: 「住居『前』→『後』」を読点で並べる */
     static String describeChanges(String json) {
+        return describeChanges(json, false);
+    }
+
+    /** 相手方が誰かを表す欄。付け替えた伝票では別の人の値が入っている */
+    private static boolean identityField(String field) {
+        return field.startsWith("counterparty_") || field.startsWith("id_") || field.startsWith("frozen_")
+                || "customer_id".equals(field);
+    }
+
+    /**
+     * 追記 1 行の中身: 「住居『前』→『後』」を読点で並べる。
+     *
+     * @param hideIdentity 付け替えた伝票。変更が在った事は残し、別の人の値だけ紙に出さない
+     */
+    static String describeChanges(String json, boolean hideIdentity) {
         try {
             JsonNode arr = JSON.readTree(json);
             StringBuilder sb = new StringBuilder();
             for (JsonNode c : arr) {
                 if (!sb.isEmpty()) sb.append("、");
                 String field = c.path("field").asText();
-                sb.append(FIELD_LABELS.getOrDefault(field, field))
+                sb.append(FIELD_LABELS.getOrDefault(field, field));
+                if (hideIdentity && identityField(field)) {
+                    sb.append("の変更（内容は台帳に記録）");
+                    continue;
+                }
+                sb
                         .append("「").append(c.path("before").isNull() ? "" : c.path("before").asText()).append("」→「")
                         .append(c.path("after").isNull() ? "（空）" : c.path("after").asText()).append("」");
             }
             return sb.toString();
         } catch (Exception e) {
+            if (hideIdentity) return "変更あり（内容は台帳に記録）";
             return json;   // 読めなくても生のまま出す（黙って消さない）
         }
     }

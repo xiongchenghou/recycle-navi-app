@@ -94,29 +94,28 @@ final class CounterSignedSource {
      * @param image      署名時と同じ物と摘要で確かめた写し。確かめられなければ null（現在の画像で代用しない）
      * @param imageNote  写しを載せられない理由（載せたときは null）
      * @param recordNote 署名時の記録と今の台帳の食い違い（無ければ null）
+     * @param reassigned 署名後に別の顧客へ付け替えた。相手方の欄は台帳（今の顧客）でなく署名時の資料から取ること
      */
-    record Evidence(byte[] image, String imageNote, String recordNote) {}
+    record Evidence(byte[] image, String imageNote, String recordNote, boolean reassigned) {}
 
     /**
      * 署名時の写しを確かめる。署名後に顧客を<b>統合</b>しただけなら同じ人なので、そのまま出す
-     * （大王 2026-12-16: 確認書が開けない伝票が多数）。<b>別の顧客へ付け替えた</b>伝票は出さない ——
-     * 電話・職業・名称は今の台帳、氏名・写し・署名は署名時の物なので、1 枚に二人の情報が混ざる。
+     * （大王 2026-12-16: 確認書が開けない伝票が多数）。<b>別の顧客へ付け替えた</b>伝票は署名した人の資料だけで出し、
+     * 付け替えを書き添える（大王 2026-12-16 問答卡「按签名的人出纸」）—— 今の顧客の値を混ぜると 1 枚に二人の情報が載る。
      */
     static Evidence evidence(JdbcTemplate jdbc, JsonNode source, Long ledgerIntake, Object ledgerCustomer) {
         long id=source.path("id").asLong(-1);
         if(id<1) throw unverifiable();
-        String recordNote=null;
-        if(source.hasNonNull("sessionCustomerId") && ledgerCustomer instanceof Number customer
-                && !sameCustomer(jdbc,source.path("sessionCustomerId").asLong(-1),customer.longValue()))
-            throw new CustomerIdDocumentService.IdDocumentException(HttpStatus.CONFLICT,"SIGNED_CUSTOMER_CHANGED",
-                    "署名後に伝票のお客様が変更されています。二人の情報が混ざるため確認書を出せません");
-        if(ledgerIntake!=null && ledgerIntake!=id) recordNote="署名時の写しを載せています（台帳の写しと番号が違います）";
+        boolean reassigned=source.hasNonNull("sessionCustomerId") && ledgerCustomer instanceof Number customer
+                && !sameCustomer(jdbc,source.path("sessionCustomerId").asLong(-1),customer.longValue());
+        String recordNote=reassigned ? "署名後に伝票のお客様が変更されています。この記録は署名した方の資料です" : null;
+        if(!reassigned && ledgerIntake!=null && ledgerIntake!=id) recordNote="署名時の写しを載せています（台帳の写しと番号が違います）";
         byte[] bytes=jdbc.queryForList("SELECT image_bytes FROM customer_id_document_intake WHERE id=?",id).stream()
                 .map(row->(byte[])row.get("image_bytes")).findFirst().orElse(null);
-        if(bytes==null || bytes.length==0) return new Evidence(null,"署名時の証明書画像が残っていません",recordNote);
+        if(bytes==null || bytes.length==0) return new Evidence(null,"署名時の証明書画像が残っていません",recordNote,reassigned);
         if(!digest(bytes).equals(source.path("imageDigest").asText()))
-            return new Evidence(null,"署名後に画像が変わったため載せていません",recordNote);
-        return new Evidence(bytes,null,recordNote);
+            return new Evidence(null,"署名後に画像が変わったため載せていません",recordNote,reassigned);
+        return new Evidence(bytes,null,recordNote,reassigned);
     }
 
     /** 同じ顧客か。署名後に統合された先も同じとみなす（統合は台帳の customer_id だけを付け替える・続けて統合されていれば辿る） */
