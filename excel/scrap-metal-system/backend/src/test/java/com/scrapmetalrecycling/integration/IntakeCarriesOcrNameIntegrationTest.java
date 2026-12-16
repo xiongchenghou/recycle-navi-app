@@ -157,6 +157,20 @@ class IntakeCarriesOcrNameIntegrationTest {
     }
 
     @Test
+    @DisplayName("🔴 住所が「未定（届出後裏面に記載）」の証件を読み直しても、前に読めていた住所を消さない。住所が読めた回は上書きする")
+    void anUndeterminedAddressDoesNotReplaceAKnownOne() {
+        String undetermined = "{\"name\":\"駒場 誠\",\"address\":\"未定(届出後裏面に記載)\"}";
+        intake.attach(customerId, null, intakeWith(undetermined), actor());
+        assertThat(document().get("id_address")).as("他に無ければ読めた字のまま残す").isEqualTo("未定(届出後裏面に記載)");
+
+        intake.attach(customerId, null, intakeWith(OCR_JSON), actor());
+        assertThat(document().get("id_address")).isEqualTo("神奈川県相模原市南区麻溝台 5-6-7");
+
+        intake.attach(customerId, null, intakeWith(undetermined), actor());
+        assertThat(document().get("id_address")).isEqualTo("神奈川県相模原市南区麻溝台 5-6-7");
+    }
+
+    @Test
     @DisplayName("預かりの段階で人が確かめた値が在れば、そちらを優先する")
     void intakeColumnWins() {
         long id = intakeWith(OCR_JSON);

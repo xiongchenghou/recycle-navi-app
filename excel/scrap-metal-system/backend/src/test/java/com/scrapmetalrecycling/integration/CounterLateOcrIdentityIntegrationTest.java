@@ -59,6 +59,19 @@ class CounterLateOcrIdentityIntegrationTest {
     private CounterDocumentMatch.Probe nextScan() {
         return CounterDocumentMatch.Probe.fromReads(null,"架空 太郎",LocalDate.of(1970,1,1),"架空県架空市1-2","123456789012","運転免許証");
     }
+    /** 証件の住所が「未定（届出後裏面に記載）」なら、前から在る住所を残す。読めた住所は今までどおり上書きする */
+    @ParameterizedTest @ValueSource(booleans = {false, true})
+    void anUndeterminedAddressReadDoesNotReplaceAKnownAddress(boolean undetermined) {
+        when(client.extractOriented(any(), any())).thenReturn(Optional.of(
+                fields("架空 太郎", undetermined ? "未定(届出後裏面に記載)" : "架空県架空市1-2", "1970-01-01")));
+        long documentId = intake.attach(customerId, null, intakeId, null);
+        jdbc.update("UPDATE customer_id_documents SET id_address = '架空県旧市9-9' WHERE id = ?", documentId);
+        queued.removeFirst().run();
+        assertThat(jdbc.queryForObject("SELECT ocr_status FROM customer_id_documents WHERE id = ?", String.class, documentId)).isEqualTo("DONE");
+        assertThat(jdbc.queryForObject("SELECT id_address FROM customer_id_documents WHERE id = ?", String.class, documentId))
+                .isEqualTo(undetermined ? "架空県旧市9-9" : "架空県架空市1-2");
+    }
+
     @ParameterizedTest @ValueSource(booleans = {false, true})
     void pendingHandoverThenOcrAllowsTheNextVisitToResolveAndPrefill(boolean corporate) {
         Long contactId = null;

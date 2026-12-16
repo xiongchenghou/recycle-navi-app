@@ -517,6 +517,44 @@ class HonninKakuninSearchIntegrationTest {
     }
 
     @Test
+    @DisplayName("🔴 個人の名義と証件の名前が別人の伝票が橋になって、別の 2 人が 1 枚の札にまとまらない")
+    void aMismatchedDocumentDoesNotJoinTwoPeople() {
+        LocalDate birth = LocalDate.of(1986, 7, 8);
+        long yamada = customer("甲山 一"), kawada = customer("乙川 二");
+        long one = slip(10093, D1.plusDays(21).atTime(9, 0), "PURCHASE", "PRINTED", false);
+        person(one, "甲山 一", null, birth, null, yamada, "INDIVIDUAL");
+        idName(one, "甲山 一");
+        long mismatched = slip(10094, D1.plusDays(21).atTime(10, 0), "PURCHASE", "PRINTED", false);
+        person(mismatched, "乙川 二", null, birth, null, kawada, "INDIVIDUAL");
+        idName(mismatched, "甲山 一");
+        long other = slip(10095, D1.plusDays(21).atTime(11, 0), "PURCHASE", "PRINTED", false);
+        person(other, "乙川 二", null, null, null, kawada, "INDIVIDUAL");
+
+        Result r = search.search(criteria().name("甲山").build());
+        assertThat(r.rows()).extracting(Row::slipNo).as("証件の名前では当たる").containsExactly(10093, 10094);
+        assertThat(r.rows()).extracting(Row::visitor).containsExactly(null, "甲山 一");
+        assertThat(r.people()).hasSize(2);
+        assertThat(r.people()).filteredOn(p -> "甲山 一".equals(p.name())).singleElement()
+                .satisfies(p -> assertThat(p.slipIds()).containsExactly(one));
+        assertThat(r.people()).filteredOn(p -> "乙川 二".equals(p.name())).as("乙川さんの伝票が入る札に甲山と書かない")
+                .singleElement().satisfies(p -> assertThat(p.slipIds()).containsExactlyInAnyOrder(mismatched, other));
+    }
+
+    @Test
+    @DisplayName("🔴 受付の控えが途中で切れている・\\u0000 を含む伝票が混ざっても検索全体を落とさない")
+    void anUnreadableCounterRecordDoesNotBreakTheSearch() {
+        String[] records = {"{\"declared\":{\"name\":\"見本沢 一\"", "{\"declared\":{\"name\":\"見本沢\\u0000 二\"}}",
+                "{\"declared\":{\"name\":\"見本沢 三\"}}"};
+        for (int i = 0; i < records.length; i++) {
+            long id = slip(10096 + i, D1.plusDays(22).atTime(9 + i, 0), "PURCHASE", "PRINTED", false);
+            person(id, "見本沢", null, null, null, customer("見本沢"), "INDIVIDUAL");
+            counterName(id, records[i]);
+        }
+        assertThat(search.search(criteria().name("見本沢").build()).rows()).extracting(Row::visitor)
+                .containsExactly(null, null, "見本沢 三");
+    }
+
+    @Test
     @DisplayName("🔴 台帳の名前が空・「株式会社」だけの伝票が混ざっても探せる（1 枚のために検索全体を落とさない）")
     void aRowWithoutALedgerNameDoesNotBreakTheSearch() {
         long company = customer("株式会社");

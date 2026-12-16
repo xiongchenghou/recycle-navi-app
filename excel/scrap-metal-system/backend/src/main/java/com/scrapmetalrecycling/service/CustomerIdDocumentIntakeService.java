@@ -1,6 +1,7 @@
 package com.scrapmetalrecycling.service;
 
 import com.scrapmetalrecycling.util.IdDocumentOcrJson;
+import com.scrapmetalrecycling.util.LedgerAddressRule;
 import com.scrapmetalrecycling.util.StrandedIntake;
 import com.scrapmetalrecycling.dto.CurrentActor;
 import com.scrapmetalrecycling.service.CustomerIdDocumentService.IdDocumentException;
@@ -635,7 +636,10 @@ public class CustomerIdDocumentIntakeService {
                         /* 読めなかった回に、前に読めていた字を消さない。
                            証件を撮り直した回は新しい字で上書きする（doc_no・expires_on と同じ向き） */
                         + "id_name = COALESCE(EXCLUDED.id_name, customer_id_documents.id_name), "
-                        + "id_address = COALESCE(EXCLUDED.id_address, customer_id_documents.id_address), "
+                        // 「未定（届出後裏面に記載）」は住所ではないので、前に読めていた住所を優先する
+                        + (LedgerAddressRule.undetermined(idAddress)
+                                ? "id_address = COALESCE(customer_id_documents.id_address, EXCLUDED.id_address), "
+                                : "id_address = COALESCE(EXCLUDED.id_address, customer_id_documents.id_address), ")
                         + "id_birth_date = COALESCE(EXCLUDED.id_birth_date, customer_id_documents.id_birth_date) "
                         + "RETURNING id",
                 Long.class,

@@ -141,8 +141,9 @@ public class HonninKakuninSearchService {
             + " LEFT JOIN counter_session_slips vx ON vx.slip_id = l.slip_id"
             + " LEFT JOIN counter_sessions vs ON vs.id = vx.session_id AND vs.status = 'COMPLETED'";
 
-    /** 受付で客が確かめた氏名（会社の便は来店者・個人の便は本人）。控えが JSON でない行は無いものとして扱う */
-    private static final String COUNTER_NAME_SQL = "CASE WHEN vs.submitted_json LIKE '{%' THEN COALESCE("
+    /** 受付で客が確かめた氏名（会社の便は来店者・個人の便は本人）。控えが JSON でない・途中で切れている・\\u0000 を含む（jsonb にできない）行は無いものとして扱う */
+    private static final String COUNTER_NAME_SQL = "CASE WHEN vs.submitted_json LIKE '{%}'"
+            + " AND position('\\u0000' in vs.submitted_json) = 0 THEN COALESCE("
             + "NULLIF(btrim(vs.submitted_json::jsonb #>> '{declared,contact,name}'), ''),"
             + " NULLIF(btrim(vs.submitted_json::jsonb #>> '{declared,name}'), '')) END";
 
@@ -422,7 +423,7 @@ public class HonninKakuninSearchService {
                 if (doc != null) uf.union(self, "B" + b + "|D" + doc);
                 String nameKey = NameSearchKey.key(ledgerName(r));
                 if (!nameKey.isEmpty()) uf.union(self, "B" + b + "|N" + nameKey);
-                for (String visitor : visitorNames(r)) uf.union(self, "B" + b + "|N" + NameSearchKey.key(visitor));
+                for (String visitor : samePersonNames(r)) uf.union(self, "B" + b + "|N" + NameSearchKey.key(visitor));
             }
         }
         // 生年月日の無い行は档案の中で名前ごとにまとめ、同じ名前の証件つきの人が 1 人に決まるときだけその人へ寄せる。
@@ -521,6 +522,16 @@ public class HonninKakuninSearchService {
         return out;
     }
 
+    /**
+     * この行の本人の名前として使ってよい来店者の名前。会社の行は来店者ぜんぶ。個人の行は名義の続き（苗字だけの台帳など）のときだけ ——
+     * 名義と別人の名前まで使うと、顧客を選び間違えた伝票 1 枚が橋になって、別の 2 人が 1 枚の札にまとまる。
+     */
+    private static List<String> samePersonNames(Map<String, Object> r) {
+        if (corporate(r)) return visitorNames(r);
+        String key = NameSearchKey.key(ledgerName(r));
+        return visitorNames(r).stream().filter(v -> NameSearchKey.key(v).startsWith(key)).toList();
+    }
+
     /** 個人の行の名前の鍵。台帳が苗字だけで、来店者の名前がその続きまで持っていればそちらを使う */
     private static String fileNameKey(Map<String, Object> r) {
         String key = NameSearchKey.key(ledgerName(r));
@@ -529,11 +540,11 @@ public class HonninKakuninSearchService {
     }
 
     /**
-     * この行が当たった名前。氏名で探したなら当たった方（名義が先）、来店者本人の物（生年月日・証件の番号）で探したなら来店者。
+     * 札に書く、この行の人の名前。氏名で探したなら当たった方（名義が先・個人の行の証件が別人の名前なら名義のまま）、来店者本人の物（生年月日・証件の番号）で探したなら来店者。
      */
     private static String matchedName(Map<String, Object> r, Criteria c) {
         String ledger = ledgerName(r);
-        List<String> visitors = visitorNames(r);
+        List<String> visitors = samePersonNames(r);
         if (visitors.isEmpty()) return ledger;
         if (notBlank(c.name())) {
             return NameSearchKey.matches(ledger, c.name()) ? ledger
