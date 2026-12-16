@@ -43,6 +43,7 @@ function stripComments(body: string): string {
 const EXEMPT: Record<string, { count: number; why: string }> = {
   'components/Layout.tsx': { count: 1, why: '導線そのもの' },
   'components/PurchaseMatrixViews.tsx': { count: 1, why: '表の合計行。表自身の滾動枠の底に貼り付く' },
+  'components/legalLedger/HonninTotalsDialog.tsx': { count: 1, why: '表の合計行。Modal の中の表自身の滾動枠の底に貼り付く（釦ではない）' },
   'components/counter/CorporateQuickDialog.tsx': { count: 1, why: 'Modal の中（aria-modal で導線は隠れる）' },
   'components/counter/CounterFaces.tsx': { count: 2, why: '/counter は Layout の外で導線が無い' },
   'components/counter/CounterReviewAsk.tsx': { count: 1, why: '/counter は Layout の外で導線が無い（完了画面の角の QR）' },
