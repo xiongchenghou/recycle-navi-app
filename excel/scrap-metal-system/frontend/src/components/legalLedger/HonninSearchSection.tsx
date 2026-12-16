@@ -5,6 +5,7 @@ import { honninKakuninApi } from '../../api/honninKakunin';
 import { bulkErrorMessage } from '../../api/honninBulk';
 import { getApiErrorMessage } from '../../api/client';
 import { useI18n } from '../../i18n/useI18n';
+import { downloadProgressLabel } from '../../utils/downloadProgress';
 import { downloadBlob } from '../../utils/downloadBlob';
 import { createEpochGuard } from '../../utils/epochGuard';
 import { printPdfBlob } from '../../utils/printPdf';
@@ -151,7 +152,8 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
       for (let i = 0; i < parts.length; i++) {
         setStatus({ tone: 'run', text: t('honninSearch.status.making', { part: String(i + 1), parts: String(parts.length) }) });
         try {
-          const res = await honninSearchApi.file({ slipIds: parts[i], format, batchId, part: i + 1, parts: parts.length });
+          const res = await honninSearchApi.file({ slipIds: parts[i], format, batchId, part: i + 1, parts: parts.length },
+            e => { if (aliveRef.current) setStatus({ tone: 'run', text: t('honninSearch.status.receiving', { part: String(i + 1), parts: String(parts.length), progress: downloadProgressLabel(e) }) }); });
           const count = parseCount(res.headers?.['x-honnin-count'], parts[i].length);
           downloadBlob(res.data, mimeOf(format),
             selectFileName(parts[i].map(id => byId.get(id) ?? 0), i + 1, parts.length, format),
@@ -184,7 +186,8 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
     setRunning(true);
     setStatus({ tone: 'run', text: t('honninSearch.status.printing') });
     try {
-      const res = await honninSearchApi.file({ slipIds: ids, format: 'PDF', batchId: newBatchId(), part: 1, parts: 1 });
+      const res = await honninSearchApi.file({ slipIds: ids, format: 'PDF', batchId: newBatchId(), part: 1, parts: 1 },
+        e => { if (aliveRef.current) setStatus({ tone: 'run', text: t('honninSearch.status.printReceiving', { progress: downloadProgressLabel(e) }) }); });
       const nos = ids.map(id => rows.find(r => r.slipId === id)?.slipNo ?? 0);
       await printPdfBlob(res.data, selectFileName(nos, 1, 1, 'PDF').replace(/\.pdf$/, ''));
       if (aliveRef.current) setStatus({ tone: 'ok', text: t('honninSearch.status.printed', { made: String(parseCount(res.headers?.['x-honnin-count'], ids.length)) }) });
@@ -210,7 +213,8 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
     };
     say(t('honninSearch.viewMaking', { no: String(r.slipNo) }));
     try {
-      const res = await honninKakuninApi.pdf(slipId);
+      const res = await honninKakuninApi.pdf(slipId,
+        e => say(t('honninSearch.viewReceiving', { no: String(r.slipNo), progress: downloadProgressLabel(e) })));
       const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
       if (w) w.location.href = url;
       else downloadBlob(res.data, 'application/pdf', `本人確認書_${r.slipNo}.pdf`);

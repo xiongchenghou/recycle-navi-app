@@ -1,3 +1,4 @@
+import type { AxiosProgressEvent } from 'axios';
 import client from './client';
 import { LONG_API_TIMEOUT_MS } from './apiTimeouts';
 
@@ -6,6 +7,6 @@ import { LONG_API_TIMEOUT_MS } from './apiTimeouts';
  * 権限は ADMIN と OPERATOR（大王 2026-09-26 12:1x）。
  */
 export const honninKakuninApi = {
-  pdf: (slipId: number) =>
-    client.get<Blob>(`/honnin-kakunin/slips/${slipId}/pdf`, { responseType: 'blob', timeout: LONG_API_TIMEOUT_MS }),
+  pdf: (slipId: number, onDownloadProgress?: (e: AxiosProgressEvent) => void) =>
+    client.get<Blob>(`/honnin-kakunin/slips/${slipId}/pdf`, { responseType: 'blob', timeout: LONG_API_TIMEOUT_MS, onDownloadProgress }),
 };
