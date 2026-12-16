@@ -215,6 +215,24 @@ class CounterSignedSourceIntegrationTest {
         else paper.contains("で、一致しません。要確認");
     }
 
+    @Test @DisplayName("署名を刷る紙に「署名なしで強制印刷」と書かない（要補完と後ろの文は残し、台帳は書き換えない）")
+    void signedPaperDoesNotSayUnsigned() throws Exception {
+        sign(display); linkAndLedger();
+        String stored="未確認・要補完（署名なしで強制印刷）／目視照合";
+        jdbc.update("UPDATE slip_legal_ledger SET check_reason_text=? WHERE slip_id=?",stored,slip);
+        assertThat(flat(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf()))
+                .contains("要補完","署名ありで強制印刷","目視照合").doesNotContain("署名なし");
+        assertThat(jdbc.queryForObject("SELECT check_reason_text FROM slip_legal_ledger WHERE slip_id=?",String.class,slip)).isEqualTo(stored);
+    }
+
+    @Test @DisplayName("署名が無い紙は「署名なしで強制印刷」のまま")
+    void unsignedPaperKeepsUnsigned() {
+        String unsigned="未確認・要補完（署名なしで強制印刷）";
+        assertThat(HonninKakuninPdfService.signedReason(unsigned,false)).isEqualTo(unsigned);
+        assertThat(HonninKakuninPdfService.signedReason(null,true)).isNull();
+        assertThat(HonninKakuninPdfService.signedReason("目視照合",true)).isEqualTo("目視照合");
+    }
+
     @Test @DisplayName("区分が未登録の会社へ付け替えても、個人の氏名の比べ方（数字を落とす）で同じ名前にしない")
     void reassignedToUnlabelledCompanyKeepsDigits() throws Exception {
         sign(display); linkAndLedger();

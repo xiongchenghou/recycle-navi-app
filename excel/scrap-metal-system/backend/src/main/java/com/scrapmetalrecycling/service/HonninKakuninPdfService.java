@@ -325,6 +325,16 @@ public class HonninKakuninPdfService {
     }
 
     /**
+     * 以前の台帳は、署名が有っても「署名なしで強制印刷」と控えた。同じ紙に署名を刷るときは、いまの台帳と同じ「署名あり」で刷る。
+     * 台帳の控えは書き換えない。
+     */
+    static String signedReason(String reasonText, boolean signaturePrinted) {
+        String unsigned = CounterTransactionProfileService.FORCED_PRINT_LEDGER_NOTE;
+        return signaturePrinted && reasonText != null && reasonText.startsWith(unsigned)
+                ? CounterTransactionProfileService.FORCED_PRINT_SIGNED_LEDGER_NOTE + reasonText.substring(unsigned.length()) : reasonText;
+    }
+
+    /**
      * 付け替えた伝票の注記。「選び間違いを正した」のか「署名後に人が替わった」のかはシステムでは分からないので、
      * 証明書の人を「署名した方」と断定しない。
      */
@@ -480,7 +490,7 @@ public class HonninKakuninPdfService {
         Table t3 = grid("3. 本人確認");
         String method = methodLine(str(r.get("antique_check_method")));
         // 確認の理由（文）をそのまま方法の後ろへ添える: 目視照合（v3・本日提示とは書かない）と裁定 92 の「未確認・要補完」等
-        String reasonText = str(r.get("check_reason_text"));
+        String reasonText = signedReason(str(r.get("check_reason_text")), sig != null && sig.get("image_png") != null);
         pair(t3, "確認の方法", "金属盗 規8・古物 法16",
                 reasonText != null && !reasonText.isBlank() ? method + "\n" + reasonText : method,
                 "記録なし".equals(method) || LedgerCheckNote.marker(reasonText) != null);
