@@ -98,9 +98,9 @@ final class CounterSignedSource {
     record Evidence(byte[] image, String imageNote, String recordNote) {}
 
     /**
-     * 署名時の写しを確かめる。<b>食い違いで紙を止めない</b>（大王 2026-12-16: 確認書が開けない伝票が多数）——
-     * 署名はこの伝票へ結ばれている（{@link #forSignature} が検めた）ので、署名後に顧客を統合した・付け替えただけなら
-     * 署名した人の確認書をそのまま出し、統合で説明の付かない違いだけを紙に書く。
+     * 署名時の写しを確かめる。署名後に顧客を<b>統合</b>しただけなら同じ人なので、そのまま出す
+     * （大王 2026-12-16: 確認書が開けない伝票が多数）。<b>別の顧客へ付け替えた</b>伝票は出さない ——
+     * 電話・職業・名称は今の台帳、氏名・写し・署名は署名時の物なので、1 枚に二人の情報が混ざる。
      */
     static Evidence evidence(JdbcTemplate jdbc, JsonNode source, Long ledgerIntake, Object ledgerCustomer) {
         long id=source.path("id").asLong(-1);
@@ -108,8 +108,9 @@ final class CounterSignedSource {
         String recordNote=null;
         if(source.hasNonNull("sessionCustomerId") && ledgerCustomer instanceof Number customer
                 && !sameCustomer(jdbc,source.path("sessionCustomerId").asLong(-1),customer.longValue()))
-            recordNote="署名時のお客様と、今の伝票のお客様の登録が違います";
-        else if(ledgerIntake!=null && ledgerIntake!=id) recordNote="署名時の写しを載せています（台帳の写しと番号が違います）";
+            throw new CustomerIdDocumentService.IdDocumentException(HttpStatus.CONFLICT,"SIGNED_CUSTOMER_CHANGED",
+                    "署名後に伝票のお客様が変更されています。二人の情報が混ざるため確認書を出せません");
+        if(ledgerIntake!=null && ledgerIntake!=id) recordNote="署名時の写しを載せています（台帳の写しと番号が違います）";
         byte[] bytes=jdbc.queryForList("SELECT image_bytes FROM customer_id_document_intake WHERE id=?",id).stream()
                 .map(row->(byte[])row.get("image_bytes")).findFirst().orElse(null);
         if(bytes==null || bytes.length==0) return new Evidence(null,"署名時の証明書画像が残っていません",recordNote);

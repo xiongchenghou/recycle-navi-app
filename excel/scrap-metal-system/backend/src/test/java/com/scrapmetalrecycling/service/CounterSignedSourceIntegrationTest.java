@@ -126,15 +126,15 @@ class CounterSignedSourceIntegrationTest {
         jdbc.update("UPDATE slip_legal_ledger SET customer_id=? WHERE slip_id=?",target,slip);
         var printed=new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者");
         assertThat(printed.intakeId()).isEqualTo(intake);
-        assertThat(text(printed.pdf())).contains("合成人物","運転免許証").doesNotContain("署名時のお客様");
+        assertThat(text(printed.pdf())).contains("合成人物","運転免許証");
     }
 
-    @Test @DisplayName("署名後に伝票の顧客を替えても確認書は出る・違いは紙に書く")
-    void reassignedCustomerPrintsWithNotice() throws Exception {
+    @Test @DisplayName("署名後に別の顧客へ付け替えた伝票は、二人の情報が混ざるので出さず理由を言う")
+    void reassignedCustomerIsRefusedWithReason() throws Exception {
         sign(display); linkAndLedger();
         jdbc.update("UPDATE slip_legal_ledger SET customer_id=? WHERE slip_id=?",otherCustomer("別の登録"),slip);
-        assertThat(text(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf()))
-                .contains("合成人物","運転免許証","署名時のお客様");
+        assertThatThrownBy(()->new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者"))
+                .hasMessageContaining("署名後に伝票のお客様が変更されています");
     }
 
     @Test @DisplayName("続けて統合されていても（A→B→C）署名した人と同じ顧客とみなす")
@@ -144,7 +144,7 @@ class CounterSignedSourceIntegrationTest {
         jdbc.update("INSERT INTO customer_merges(source_customer_id,target_customer_id,reason) VALUES (?,?,'合成'),(?,?,'合成')",
                 customer,middle,middle,last);
         jdbc.update("UPDATE slip_legal_ledger SET customer_id=? WHERE slip_id=?",last,slip);
-        assertThat(text(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf())).doesNotContain("署名時のお客様");
+        assertThat(text(new HonninKakuninPdfService(jdbc).render(slip,"合成印刷者").pdf())).contains("合成人物","運転免許証");
     }
 
     private static long otherCustomer(String name) {
