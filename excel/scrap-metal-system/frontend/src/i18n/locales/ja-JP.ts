@@ -2135,7 +2135,7 @@ export const jaJP = {
   'honninSearch.totals.title': "{name} の合計",
   'honninSearch.totals.print': "合計表を印刷",
   'honninSearch.totals.excel': "Excel をダウンロード",
-  'honninSearch.totals.note': "作廃・売却・未印刷の伝票は入っていません。金額は税込です。",
+  'honninSearch.totals.note': "2026年9月26日以降の取引だけです（それより前は旧 Excel の記録）。作廃・売却・未印刷の伝票は入っていません。金額は税込です。",
   'honninSearch.totals.rest': "品目の明細に無い分",
   'honninSearch.totals.noLabel': "（記録なし）",
   'honninSearch.totals.sum': "合計",

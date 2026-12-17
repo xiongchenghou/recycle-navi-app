@@ -101,7 +101,7 @@ public final class HonninTotalsXlsx {
         num(y, 1, yen, t.amount());
         r = pair(s, r, "作成日時", now.format(DT));
         r++;
-        put(s.createRow(r++), 0, text, "作廃した伝票・売却の伝票・まだ印刷していない伝票は入っていません。");
+        put(s.createRow(r++), 0, text, "2026年9月26日以降の取引だけです（それより前は旧 Excel の記録）。作廃した伝票・売却の伝票・まだ印刷していない伝票は入っていません。");
         if (t.restSlips() > 0) {
             put(s.createRow(r), 0, text, "品目の金額の合計が伝票の金額と違う伝票が " + t.restSlips() + " 件あります。差は「" + REST_LABEL + "」に入れています。");
         }

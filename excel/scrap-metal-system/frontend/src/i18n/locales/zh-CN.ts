@@ -2127,7 +2127,7 @@ export const zhCN: Messages = {
   'honninSearch.totals.title': "{name} 的合计",
   'honninSearch.totals.print': "打印合计表",
   'honninSearch.totals.excel': "下载 Excel",
-  'honninSearch.totals.note': "作废、销售、未打印的单没有算进去。金额含税。",
+  'honninSearch.totals.note': "只算 2026年9月26日以后的交易（更早的是旧 Excel 的记录）。作废、销售、未打印的单没有算进去。金额含税。",
   'honninSearch.totals.rest': "品目明细里没有的部分",
   'honninSearch.totals.noLabel': "（没有记录）",
   'honninSearch.totals.sum': "合计",

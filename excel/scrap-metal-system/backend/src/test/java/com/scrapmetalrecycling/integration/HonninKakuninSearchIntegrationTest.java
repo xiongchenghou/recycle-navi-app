@@ -691,6 +691,28 @@ class HonninKakuninSearchIntegrationTest {
     }
 
     @Test
+    @DisplayName("🔴 合計: 2026-09-26 より前の伝票の id を直接渡しても数えない（画面と Excel の両方）。当日からは数える")
+    void totalsNeverCountSlipsBeforeTheStartDate() throws Exception {
+        LocalDate start = LocalDate.of(2026, 9, 26);
+        long old = slip(9001, start.minusDays(1).atTime(23, 59), "PURCHASE", "PRINTED", false);
+        long first = slip(9002, start.atStartOfDay(), "PURCHASE", "PRINTED", false);
+        item(old, "架空銅", "kg", 999, 5000);
+        item(first, "架空銅", "kg", 10, 800);
+
+        Totals t = totals(old, first);
+
+        assertThat(t.count()).isEqualTo(1);
+        assertThat(t.slips()).extracting(HonninTotalsService.Slip::slipNo).containsExactly(9002);
+        assertThat(qty(t.qty())).isEqualTo("10kg");
+        assertThat(t.from()).isEqualTo(start);
+        assertThat(t.products()).extracting(g -> g.label() + "/" + g.slips() + "/" + g.amount()).containsExactly("架空銅/1/800");
+        try (Workbook wb = new XSSFWorkbook(new ByteArrayInputStream(HonninTotalsXlsx.of(t, "架空 太郎", start.atTime(8, 0))))) {
+            assertThat(lines(wb.getSheet("合計"))).contains("取引の回数|1").anyMatch(l -> l.contains("2026年9月26日以降の取引だけです"));
+            assertThat(lines(wb.getSheet("伝票一覧"))).hasSize(2).noneMatch(l -> l.startsWith("9001|"));
+        }
+    }
+
+    @Test
     @DisplayName("合計: 何も選んでいない・多すぎるときは断る")
     void totalsRejectNothingAndTooMany() {
         assertThatThrownBy(() -> new HonninTotalsService(jdbc).of(List.of())).isInstanceOf(IllegalArgumentException.class);

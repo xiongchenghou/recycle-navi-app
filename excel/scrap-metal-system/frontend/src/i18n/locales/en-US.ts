@@ -2127,7 +2127,7 @@ export const enUS: Messages = {
   'honninSearch.totals.title': "Totals for {name}",
   'honninSearch.totals.print': "Print summary",
   'honninSearch.totals.excel': "Download Excel",
-  'honninSearch.totals.note': "Void, sale and unprinted slips are not included. Amounts include tax.",
+  'honninSearch.totals.note': "Only transactions from 26 Sep 2026 on (earlier ones are old Excel records). Void, sale and unprinted slips are not included. Amounts include tax.",
   'honninSearch.totals.rest': "Not itemised",
   'honninSearch.totals.noLabel': "(no record)",
   'honninSearch.totals.sum': "Total",

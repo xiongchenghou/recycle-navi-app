@@ -27,6 +27,7 @@ import java.util.stream.Collectors;
  * （勾を入れた分の小計だけ、{@link Slip#qty} と台帳の金額を足す）。</p>
  *
  * <ul>
+ *   <li>数えるのは <b>2026-09-26 以降の取引だけ</b>（{@link HonninKakuninScope}・旧 Excel の記録は頼まれても数えない）。</li>
  *   <li>数えるのは<b>出せる伝票だけ</b>。作廃・テスト・売却・未印刷は、頼まれた id に混ざっていても数えない
  *       （{@link HonninKakuninSearchService#REASON_SQL} ＝一覧で灰色にするのと同じ判定）。</li>
  *   <li>金額は<b>台帳の金額</b>（一覧の行に出ている金額）。品目の金額を足した数と違う伝票があれば、差を {@link Totals#restAmount} で返し、
@@ -58,7 +59,7 @@ public class HonninTotalsService {
     private static final String SLIPS = "SELECT l.slip_id, l.slip_no, l.transacted_at, l.transacted_on, l.counterparty_name,"
             + " l.item_summary, l.total_amount, l.plate_region, l.plate_class, l.plate_kana, l.plate_no"
             + " FROM slip_legal_ledger l LEFT JOIN slips s ON s.id = l.slip_id"
-            + " WHERE l.slip_id = ANY(?::bigint[]) AND (" + HonninKakuninSearchService.REASON_SQL + ") IS NULL"
+            + " WHERE l.slip_id = ANY(?::bigint[]) AND " + HonninKakuninScope.IN_SCOPE_L + " AND (" + HonninKakuninSearchService.REASON_SQL + ") IS NULL"
             + " ORDER BY l.transacted_at NULLS LAST, l.slip_no, l.id";
 
     private static final String ITEMS = "SELECT si.slip_id, si.product_name, " + UnitSql.EFFECTIVE_UNIT + " AS unit,"
