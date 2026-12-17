@@ -47,6 +47,16 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('探して、人を選ぶ', () => {
+  it('出す範囲（2026年9月26日以降）を、探す前から書いておく。探しても消えない', async () => {
+    answer(() => result([], []));
+    show();
+    const scope = () => screen.getByTestId('honnin-search-scope').textContent;
+    expect(scope()).toMatch(/2026年9月26日/);
+    search('架空');
+    await waitFor(() => expect(screen.getByTestId('honnin-search-list')).toBeTruthy());
+    expect(scope()).toMatch(/2026年9月26日/);
+  });
+
   it('最初は例だけ。例を押しても探さない（箱に例が出て、探した記録を残さない）', () => {
     show();
     const idle = screen.getByTestId('honnin-search-idle');

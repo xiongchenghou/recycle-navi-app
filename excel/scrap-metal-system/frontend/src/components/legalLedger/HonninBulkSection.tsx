@@ -189,6 +189,8 @@ export default function HonninBulkSection() {
         </button>
       </div>
 
+      <p data-testid="honnin-bulk-range-note" className="mt-2 text-sm text-content-secondary">{t('honninSearch.scope')}</p>
+
       {/* ── 期間と形式 ── */}
       <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3">
         {/* 手機は 1 行まるごと使う（幅が親の中身任せだと日付が「2026/1」で切れる・375px 実測） */}
@@ -234,7 +236,7 @@ export default function HonninBulkSection() {
       </p>
 
       {/* ── 対象の件数（高さを取ってある 1 行） ── */}
-      <p data-testid="honnin-bulk-scope" aria-live="polite"
+      <p data-testid="honnin-bulk-range-note" aria-live="polite"
         className="mt-1 h-7 max-md:h-11 overflow-hidden text-sm leading-7 max-md:leading-[22px] text-content">
         {plan === undefined && (
           <span className="text-content-secondary">

@@ -87,7 +87,7 @@ public class HonninKakuninBulkService {
 
     /** 台帳の行 ＋ 伝票（消えていれば NULL）。テストの伝票は台帳の写しにも載せない（裁定 75） */
     private static final String FROM_LEDGER = " FROM slip_legal_ledger l LEFT JOIN slips s ON s.id = l.slip_id"
-            + " WHERE " + SlipTestScope.NOT_TEST_S;
+            + " WHERE " + HonninKakuninScope.IN_SCOPE_L + " AND " + SlipTestScope.NOT_TEST_S;
 
     private static final Pattern BATCH_ID = Pattern.compile("[0-9a-fA-F-]{36}");
 
@@ -200,7 +200,7 @@ public class HonninKakuninBulkService {
                 "SELECT count(*) FROM slips s WHERE " + TARGET_S + " AND " + SlipTestScope.NOT_TEST_S
                         + " AND s.transaction_date >= ? AND s.transaction_date < ?"
                         + " AND NOT EXISTS (SELECT 1 FROM slip_legal_ledger l WHERE l.slip_id = s.id)",
-                Integer.class, Timestamp.valueOf(from.atStartOfDay()), Timestamp.valueOf(to.plusDays(1).atStartOfDay()));
+                Integer.class, Timestamp.valueOf((from.isBefore(HonninKakuninScope.START) ? HonninKakuninScope.START : from).atStartOfDay()), Timestamp.valueOf(to.plusDays(1).atStartOfDay()));
         return new Plan(from, to, total, files, days,
                 new Excluded(voided, sale, unprinted, deleted, notInLedger == null ? 0 : notInLedger));
     }
@@ -254,7 +254,7 @@ public class HonninKakuninBulkService {
                             Integer.class, "{" + ids.stream().filter(id -> !ok.contains(id)).map(String::valueOf)
                                     .collect(java.util.stream.Collectors.joining(",")) + "}")
                     .stream().map(n -> "No." + n).collect(java.util.stream.Collectors.joining("・"));
-            throw new IllegalArgumentException("出せない伝票が含まれています（作廃・売却・未印刷・テスト・削除済・台帳に無い）"
+            throw new IllegalArgumentException("出せない伝票が含まれています（作廃・売却・未印刷・テスト・削除済・台帳に無い・2026年9月26日より前）"
                     + (bad.isEmpty() ? "" : "：" + bad));
         }
         String bulkJson = "\"bulk\":{\"batchId\":\"" + batch.batchId() + "\",\"kind\":\"SELECT\",\"part\":" + batch.part()

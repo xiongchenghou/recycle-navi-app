@@ -38,6 +38,10 @@ public class HonninKakuninPrintService {
 
     @Transactional
     public byte[] print(long slipId, CurrentActor actor) {
+        if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM slip_legal_ledger l WHERE l.slip_id = ?"
+                + " AND NOT (" + HonninKakuninScope.IN_SCOPE_L + "))", Boolean.class, slipId))) {
+            throw new IllegalArgumentException(HonninKakuninScope.REASON);
+        }
         HonninKakuninPdfService.Printed printed = pdf.render(slipId, actor.name());
         jdbc.update("INSERT INTO slip_audit_log (slip_id, slip_no, action, new_data, operator_id, operator_name, created_at) "
                         + "VALUES (?, ?, 'HONNIN_PRINT', ?, ?, ?, ?)",

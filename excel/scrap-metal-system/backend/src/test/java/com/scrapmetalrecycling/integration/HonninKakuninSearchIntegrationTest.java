@@ -162,6 +162,31 @@ class HonninKakuninSearchIntegrationTest {
     }
 
     @Test
+    @DisplayName("🔴 2026-09-26 より前の取引は、番号・氏名・人の束・期間・選んで落とすのどれでも出さない。当日からは出す")
+    void transactionsBeforeTheStartDateNeverAppear() {
+        LocalDate start = LocalDate.of(2026, 9, 26);
+        long old = slip(9001, start.minusDays(1).atTime(23, 59), "PURCHASE", "PRINTED", false);
+        person(old, "架空 太郎", "09011112222", TARO_BIRTH, "123456789012", taroCustomer, "INDIVIDUAL");
+        long first = slip(9002, start.atStartOfDay(), "PURCHASE", "PRINTED", false);
+        person(first, "架空 太郎", "09011112222", TARO_BIRTH, "123456789012", taroCustomer, "INDIVIDUAL");
+
+        Result byNo = search.search(criteria().noRange(9001, 9002).build());
+        assertThat(byNo.rows()).extracting(Row::slipNo).containsExactly(9002);
+        assertThat(byNo.total()).isEqualTo(1);
+        Result byName = search.search(criteria().name("架空 太郎").build());
+        assertThat(byName.rows()).extracting(Row::slipNo).contains(9002).doesNotContain(9001);
+        assertThat(search.search(criteria().phone("090-1111-2222").build()).people().get(0).slipIds())
+                .as("人の束を広げる時にも入らない").containsExactlyInAnyOrder(first, t1, t2, tNoDoc);
+
+        assertThat(bulk.plan(start.minusDays(1), start).days()).extracting(HonninKakuninBulkService.Day::count).containsExactly(0, 1);
+        assertThatThrownBy(() -> bulk.buildSelected(List.of(first, old), HonninKakuninBulkService.Format.PDF,
+                new HonninKakuninBulkService.SelectBatch(BATCH, 1, 1), admin()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("No.9001").hasMessageContaining("2026年9月26日より前");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM slip_legal_ledger WHERE slip_id = ?", Integer.class, old))
+                .as("取引の記録そのものは台帳に残る").isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("🔴 車番・車牌詳情で探す（台帳に記録した当時の車牌・全角や先頭の 0・カタカナも同じ）")
     void plateFindsRowsByTheRecordedPlate() {
         jdbc.update("UPDATE slip_legal_ledger SET plate_region = '相模', plate_class = '502', plate_kana = 'さ',"

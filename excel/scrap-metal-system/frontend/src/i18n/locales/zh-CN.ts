@@ -2002,6 +2002,7 @@ export const zhCN: Messages = {
   'honninSearch.run': "查找",
   'honninSearch.idle.title': "要查谁？",
   'honninSearch.idle.example': "例如 {value}",
+  'honninSearch.scope': "这里只显示 2026年9月26日以后的交易。更早的是旧 Excel 的记录，没有证件资料，所以不在这里显示（单据和法定台账里还保留着）。",
   'honninSearch.idle.note': "查到以后先选人，再看这个人的单，可以查看、下载、打印。",
   'honninSearch.kind.as': "把它当作",
   'honninSearch.kind.slipNo': "单据号",

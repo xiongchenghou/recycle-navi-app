@@ -2002,6 +2002,7 @@ export const enUS: Messages = {
   'honninSearch.run': "Search",
   'honninSearch.idle.title': "Who are you looking for?",
   'honninSearch.idle.example': "e.g. {value}",
+  'honninSearch.scope': "Only transactions from September 26, 2026 onward appear here. Earlier ones come from the old Excel system and have no ID copy, so they are not shown (they remain in the slips and the legal ledger).",
   'honninSearch.idle.note': "Pick the person, then view, download or print their sheets.",
   'honninSearch.kind.as': "Read as",
   'honninSearch.kind.slipNo': "Slip no.",
