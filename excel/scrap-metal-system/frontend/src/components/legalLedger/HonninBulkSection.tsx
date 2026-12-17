@@ -189,7 +189,7 @@ export default function HonninBulkSection() {
         </button>
       </div>
 
-      <p data-testid="honnin-bulk-range-note" className="mt-2 text-sm text-content-secondary">{t('honninSearch.scope')}</p>
+      <p data-testid="honnin-bulk-since" className="mt-2 text-sm text-content-secondary">{t('honninSearch.scope')}</p>
 
       {/* ── 期間と形式 ── */}
       <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3">
