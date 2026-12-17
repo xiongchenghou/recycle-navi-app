@@ -18,7 +18,9 @@ export default function HonninTotalsBar({ totals, failed, people, onMore, onRetr
   const num = (n: number) => n.toLocaleString('en-US');
   const label = 'block text-[13px] leading-5 text-content-secondary';
   const value = `block whitespace-nowrap text-[22px] font-bold leading-8 tabular-nums ${totals ? 'text-content-heading' : 'text-content-tertiary'}`;
-  const small = 'ml-1 text-sm font-semibold';
+  const small = 'ml-1 text-sm font-semibold leading-4';
+  /** 単位が 3 つ以上なら字を小さくし、入り切らなければ同じ高さの中で 2 行に折る（金額に重ねない・下の伝票も動かさない） */
+  const many = (totals?.qty.length ?? 0) > 2;
   const wait = failed ? '—' : '…';
   return (
     <div className="hs-sum bg-surface-alt" data-testid="honnin-search-totals" aria-live="polite" aria-busy={!totals && !failed}>
@@ -28,9 +30,9 @@ export default function HonninTotalsBar({ totals, failed, people, onMore, onRetr
       </div>
       <div className="hs-sum-q">
         <span className={label}>{t('honninSearch.totals.qty')}</span>
-        <b className={value}>
+        <b className={many ? 'flex h-8 flex-wrap content-center text-[15px] font-bold leading-4 tabular-nums text-content-heading' : value}>
           {totals ? (totals.qty.length ? totals.qty : [{ unit: 'kg', qty: 0 }]).map((q, i) => (
-            <span key={q.unit}>{i > 0 && <small className="mx-1 text-sm font-semibold">＋</small>}{qtyNumber(q)}<small className={small}>{q.unit}</small></span>
+            <span key={q.unit} className="whitespace-nowrap">{i > 0 && <small className="mx-1 text-sm font-semibold leading-4">＋</small>}{qtyNumber(q)}<small className={small}>{q.unit}</small></span>
           )) : wait}
         </b>
       </div>
