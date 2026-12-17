@@ -93,3 +93,16 @@ button{font:inherit}
 .save-bar{margin:0;padding:6px 12px;background:var(--badbg);color:var(--bad);font-size:12px;font-weight:700}
 .save-bar[hidden]{display:none}
 
+
+/* 売鉄を送る（裁定 307）。結果の枠は送る釦の下に 1 つ・上は動かさない（111） */
+.sl-key{align-items:center}
+.sl-res{display:grid;gap:6px;margin-top:10px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--card)}
+.sl-res[hidden]{display:none}
+.sl-res>b{font-size:17px}
+.sl-res>p{margin:0;font-size:13px;white-space:pre-line}
+.sl-res.ok{border-color:var(--buy)} .sl-res.ok>b{color:var(--buy)}
+.sl-res.wn{border-color:var(--warn);background:var(--warnbg)} .sl-res.wn>b{color:var(--warn)}
+.sl-res.bad{border-color:var(--bad)} .sl-res.bad>b{color:var(--bad)}
+.sl-res ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;max-height:40vh;overflow:auto}
+.sl-res li{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.sl-res li span{min-width:0;overflow-wrap:anywhere}

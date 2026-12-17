@@ -49,8 +49,16 @@ describe('manifest: 入口の形', () => {
   it('近道 Ctrl+Alt+Shift+K: ExtendedOverrides は VersionOverrides の後・JSON の action は openBig', () => {
     expect(at('<ExtendedOverrides Url="https://localhost:3100/shortcuts.json" />')).toBeGreaterThan(at('</VersionOverrides>'));
     const j = JSON.parse(read('../public/shortcuts.json'));
-    expect(j.actions).toEqual([{ id: 'openBig', type: 'ExecuteFunction', name: expect.any(String) }]);
+    expect(j.actions).toEqual([
+      { id: 'openBig', type: 'ExecuteFunction', name: expect.any(String) },
+      { id: 'sendSale', type: 'ExecuteFunction', name: '売鉄を送る' },
+    ]);
+    // 売鉄を送るは既定キーなし（裁定 234: 本人が面板で録る）
     expect(j.shortcuts).toEqual([{ action: 'openBig', key: { default: 'Ctrl+Alt+Shift+K', mac: 'Command+Alt+Shift+K' } }]);
+    const panel = read('salePanel.ts');
+    expect(panel).toContain("SEND_ACTION = 'sendSale'");
+    expect(panel).toContain('associate?.(SEND_ACTION, run)');
+    expect(panel).toContain('g.sendSale = run');
   });
   it('URL・画像の resid はすべて Resources にある', () => {
     const used = new Set([...xml.matchAll(/resid="([\w.]+)"/g)].map((m) => m[1]));
@@ -60,6 +68,22 @@ describe('manifest: 入口の形', () => {
 });
 
 describe('入口の動き（main.ts）', () => {
+  it('売鉄記録のブックでは開単の物を起こさない（openBook は伝票台帳などのシートを作る・裁定 307）', () => {
+    const body = (name: string) => { const i = ts.indexOf(name); return ts.slice(i, ts.indexOf('\n}\n', i)); };
+    const sale = body('function startSale()');
+    expect(sale.length).toBeGreaterThan(200);
+    for (const bad of ['openBook(', 'online(', 'setInterval(', 'wireEntry(', 'sendInit(']) expect(sale, bad).not.toContain(bad);
+    expect(sale).not.toMatch(/(^|[^.\w])wire\(\)/); // 開単の wire（sale.wire は売鉄の物）
+    const boot = body('async function boot()');
+    expect(boot.indexOf('return startSale()')).toBeGreaterThan(-1);
+    expect(boot.indexOf('return startSale()')).toBeLessThan(boot.indexOf('start();'));
+    expect(ts).toContain('O.onReady(() => void boot())');
+    // ログインし直しても開単へ行かない
+    const login = body('async function doLogin(');
+    expect(login.indexOf('if (sale) { sale.afterLogin(); return null; }')).toBeGreaterThan(-1);
+    expect(login.indexOf('if (sale)')).toBeLessThan(login.indexOf('sendInit()'));
+    expect(login.indexOf('if (sale)')).toBeLessThan(login.indexOf("online('login')"));
+  });
   it('共有ランタイムの判定: 無い・投げる Office は false', () => {
     expect(sharedRuntime({ context: { requirements: { isSetSupported: (n: string, v: string) => n === 'SharedRuntime' && v === '1.1' } } })).toBe(true);
     expect(sharedRuntime({ context: { requirements: { isSetSupported: () => false } } })).toBe(false);

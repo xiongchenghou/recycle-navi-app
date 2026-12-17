@@ -4,6 +4,11 @@
       "id": "openBig",
       "type": "ExecuteFunction",
       "name": "開単（大きい画面）"
+    },
+    {
+      "id": "sendSale",
+      "type": "ExecuteFunction",
+      "name": "売鉄を送る"
     }
   ],
   "shortcuts": [
