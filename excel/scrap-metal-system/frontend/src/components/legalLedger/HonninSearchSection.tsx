@@ -297,6 +297,8 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
     <div className="hs" data-testid="honnin-search">
       <div className="hs-body">
         <div className="hs-in">
+          {/* 出す範囲（大王 2026-12-17）。最初から在る —— 無い理由を、探す前に読めるように */}
+          <p data-testid="honnin-search-scope" className="mb-2 text-sm text-content-secondary">{t('honninSearch.scope')}</p>
           {/* ── 検索箱 ── */}
           <form className="hs-form" onSubmit={e => {
             e.preventDefault();

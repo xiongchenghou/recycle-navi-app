@@ -2010,6 +2010,7 @@ export const jaJP = {
   'honninSearch.run': "探す",
   'honninSearch.idle.title': "どなたを探しますか？",
   'honninSearch.idle.example': "例：{value}",
+  'honninSearch.scope': "本人確認書は 2026年9月26日以降の取引だけを出します。それより前は旧 Excel の記録で、証明書の写しが無いため、ここには出しません（伝票と法定台帳には残っています）。",
   'honninSearch.idle.note': "見つかったら人を選び、その人の伝票を見る・ダウンロードする・印刷することができます。",
   'honninSearch.kind.as': "読み方",
   'honninSearch.kind.slipNo': "伝票番号",

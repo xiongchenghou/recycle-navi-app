@@ -189,6 +189,8 @@ export default function HonninBulkSection() {
         </button>
       </div>
 
+      <p data-testid="honnin-bulk-since" className="mt-2 text-sm text-content-secondary">{t('honninSearch.scope')}</p>
+
       {/* ── 期間と形式 ── */}
       <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3">
         {/* 手機は 1 行まるごと使う（幅が親の中身任せだと日付が「2026/1」で切れる・375px 実測） */}

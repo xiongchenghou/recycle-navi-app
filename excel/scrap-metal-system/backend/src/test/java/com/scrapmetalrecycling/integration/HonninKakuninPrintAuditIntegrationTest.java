@@ -121,6 +121,17 @@ class HonninKakuninPrintAuditIntegrationTest {
                 Integer.class, slipId)).isEqualTo(2);
     }
 
+    @Test
+    @DisplayName("🔴 2026-09-26 より前の取引は 1 枚刷りでも出さない（刷った記録も残さない）")
+    void transactionsBeforeTheStartDateAreRefused() {
+        jdbc.update("UPDATE slips SET transaction_date = TIMESTAMP '2026-09-25 10:00' WHERE id = ?", slipId);
+        ledger.upsertFor(slipId, SlipLegalLedgerService.Origin.EXCEL);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> print.print(slipId, operator()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("2026年9月26日以降");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM slip_audit_log", Integer.class)).isZero();
+    }
+
     private CurrentActor operator() {
         return new CurrentActor(7L, "op07", "架空 操作員", "OPERATOR", Set.of());
     }

@@ -225,7 +225,7 @@ public class HonninKakuninSearchService {
     // ───────── 条件 ─────────
 
     private static String where(Criteria c, List<Object> args) {
-        StringBuilder w = new StringBuilder(" WHERE TRUE");
+        StringBuilder w = new StringBuilder(" WHERE " + HonninKakuninScope.IN_SCOPE_L);
         if (c.from() != null) { w.append(" AND l.transacted_on >= ?"); args.add(c.from()); }
         if (c.to() != null) { w.append(" AND l.transacted_on <= ?"); args.add(c.to()); }
         if (c.from() != null && c.to() != null && c.to().isBefore(c.from())) {
@@ -371,7 +371,8 @@ public class HonninKakuninSearchService {
             boolean grew = !newBirths.isEmpty() || !newCustomers.isEmpty();
             if (grew) {
                 for (Map<String, Object> r : jdbc.queryForList(COLUMNS + FROM
-                                + " WHERE (l.frozen_birth_date = ANY(?::date[]) OR l.customer_id = ANY(?::bigint[]))" + ORDER,
+                                + " WHERE " + HonninKakuninScope.IN_SCOPE_L
+                                + " AND (l.frozen_birth_date = ANY(?::date[]) OR l.customer_id = ANY(?::bigint[]))" + ORDER,
                         pgArray(newBirths.stream().map(LocalDate::toString).toList()),
                         pgArray(newCustomers.stream().map(String::valueOf).toList()))) {
                     all.putIfAbsent(rowId(r), r);
