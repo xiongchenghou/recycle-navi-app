@@ -236,7 +236,7 @@ export default function HonninBulkSection() {
       </p>
 
       {/* ── 対象の件数（高さを取ってある 1 行） ── */}
-      <p data-testid="honnin-bulk-range-note" aria-live="polite"
+      <p data-testid="honnin-bulk-scope" aria-live="polite"
         className="mt-1 h-7 max-md:h-11 overflow-hidden text-sm leading-7 max-md:leading-[22px] text-content">
         {plan === undefined && (
           <span className="text-content-secondary">
