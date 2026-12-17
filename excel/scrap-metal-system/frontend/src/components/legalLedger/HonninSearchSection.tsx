@@ -417,7 +417,7 @@ export default function HonninSearchSection({ entry }: { entry?: { slipNo: numbe
                           </p>
                         </>
                       )}
-                      {result && (person || result.eligible > 0) && (
+                      {result && (person ? person.slipIds.length : result.eligible) > 0 && (
                         <HonninTotalsBar totals={totals} failed={totalsFailed} people={person ? null : result.people.length}
                           onMore={() => setTotalsOpen(true)} onRetry={retryTotals} />
                       )}

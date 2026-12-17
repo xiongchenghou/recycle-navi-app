@@ -275,6 +275,15 @@ describe('選んだ人の合計', () => {
     expect(bar()).not.toContain('¥300');
   });
 
+  it('🔴 出せる伝票が 1 枚も無い人（作廃だけなど）には合計の枠を出さず、入れない理由だけを言う（「…」のまま待たせない）', async () => {
+    answer(() => result([row(7, 'P7', { reason: 'VOID' })], [person('P7', [])]));
+    show();
+    search('900007');
+    await waitFor(() => expect(screen.getByTestId('honnin-search-left-out').textContent).toContain('1'));
+    expect(screen.queryByTestId('honnin-search-totals')).toBeNull();
+    expect(honninSearchApi.totals).not.toHaveBeenCalled();
+  });
+
   it('勾を入れた分だけの小計。単位は混ぜない', async () => {
     await two();
     fireEvent.click(people()[0]);
