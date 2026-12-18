@@ -13522,6 +13522,7 @@ export const enUS: Messages = {
   'ui.yard.look.msg.reading': 'Looking at cam {channels}…',
   'ui.yard.look.msg.unsure': 'Not sure. Type it from the picture',
   'ui.yard.look.msg.none': 'No plate seen',
+  'ui.yard.look.msg.forklift': 'Forklift (no plate)',
   'ui.yard.look.msg.offline': 'Cameras not connected. Type it by hand',
   'ui.yard.look.msg.limit': 'Daily read limit reached. Type it by hand',
   'ui.yard.look.msg.stopped': 'Stopped',

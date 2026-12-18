@@ -13552,6 +13552,7 @@ export const jaJP = {
   'ui.yard.look.msg.reading': '{channels} 番を見ています…',
   'ui.yard.look.msg.unsure': '決められません。絵を見て打ってください',
   'ui.yard.look.msg.none': 'ナンバーが見えません',
+  'ui.yard.look.msg.forklift': 'フォークリフト（ナンバーなし）',
   'ui.yard.look.msg.offline': 'カメラにつながりません。手で打ってください',
   'ui.yard.look.msg.limit': '本日の読み取り回数を使い切りました。手で打ってください',
   'ui.yard.look.msg.stopped': '止めました',

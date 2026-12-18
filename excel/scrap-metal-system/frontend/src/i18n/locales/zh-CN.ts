@@ -13526,6 +13526,7 @@ export const zhCN: Messages = {
   'ui.yard.look.msg.reading': '正在看 {channels} 号…',
   'ui.yard.look.msg.unsure': '拿不准，请看图手打',
   'ui.yard.look.msg.none': '没看到车牌',
+  'ui.yard.look.msg.forklift': '叉车（没有车牌）',
   'ui.yard.look.msg.offline': '摄像头没连上，请手打',
   'ui.yard.look.msg.limit': '今天的读取次数用完了，请手打',
   'ui.yard.look.msg.stopped': '已停止',

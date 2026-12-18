@@ -107,6 +107,11 @@ class YardPlateLookServiceTest {
 
     private static RawPlate nothing() { return RawPlate.withoutBox("none", null, null, null, null, null); }
 
+    /** 自社のフォークリフトが秤の上（ナンバーは無い・枠も無い） */
+    private static RawPlate forklift() {
+        return new RawPlate("none", null, null, null, null, null, null, null, null, null, "forklift");
+    }
+
     /** 代理が繋がっている */
     private void agentOnline() {
         relay.awaitWork().setResult(null);
@@ -292,6 +297,80 @@ class YardPlateLookServiceTest {
         UUID one = begin(s);
         assertThat(look(one).cameras()).extracting(YardPlateLookService.CameraView::channel).containsExactly(2, 6);
         assertThat(look(one).cameras()).extracting(YardPlateLookService.CameraView::primary).containsExactly(true, false);
+    }
+
+    // ───── フォークリフト（大王 2026-12-18 問答卡「这样改（推荐）」）─────
+    // 読めなかった 59 回のうち約 54 回は自社のフォークリフト。ナンバーが無い物を区画に切って探さず、主の 2 枚で言い切る
+
+    @Test
+    void 主の二枚ともフォークリフトで番号が無ければ_フォークリフトで終わり_区画も補助も読まない() {
+        UUID id = begin(s);
+        answers.add(forklift());
+        answers.add(forklift());
+        s.frame(id, 2, JPEG);
+        assertThat(look(id).state()).as("1 枚だけでは言い切らない").isEqualTo(State.READING);
+        s.frame(id, 2, JPEG);
+        assertThat(look(id).state()).isEqualTo(State.FORKLIFT);
+        assertThat(look(id).plateNo()).isNull();
+        assertThat(calls).as("区画に切って探さない").isEqualTo(2);
+        assertThat(s.frame(id, 6, JPEG)).as("補助はもう要らない").isFalse();
+        assertThat(calls).isEqualTo(2);
+    }
+
+    @Test
+    void フォークリフトの次の写りで番号が読めたら_普通に答える() {
+        UUID id = begin(s);
+        answers.add(forklift());
+        answers.add(full("12-34"));
+        answers.add(full("12-34"));
+        s.frame(id, 2, JPEG);
+        s.frame(id, 2, JPEG);
+        s.frame(id, 2, JPEG);
+        assertThat(look(id).state()).isEqualTo(State.FULL);
+        assertThat(look(id).plateNo()).isEqualTo("1234");
+    }
+
+    @Test
+    void 間に別の写りが挟まればフォークリフトの数え直し() {
+        UUID id = begin(s);
+        answers.add(forklift());
+        answers.add(nothing());
+        answers.add(nothing());
+        answers.add(nothing());
+        answers.add(nothing());
+        answers.add(nothing());
+        answers.add(forklift());
+        s.frame(id, 2, JPEG);
+        s.frame(id, 2, JPEG);
+        s.frame(id, 2, JPEG);
+        assertThat(look(id).state()).as("続けて 2 枚ではない").isNotEqualTo(State.FORKLIFT);
+    }
+
+    @Test
+    void どこかで番号が読めていれば_主がフォークリフトでもフォークリフトと言わない() {
+        UUID id = begin(s);
+        answers.add(kana("12-34"));
+        s.frame(id, 6, JPEG);
+        answers.add(forklift());
+        answers.add(forklift());
+        s.frame(id, 2, JPEG);
+        s.frame(id, 2, JPEG);
+        assertThat(look(id).state()).isNotEqualTo(State.FORKLIFT);
+    }
+
+    @Test
+    void フォークリフトの先読みは押した人へそのまま渡す_撮り直さない() {
+        UUID id = prefetched(pf);
+        answers.add(forklift());
+        answers.add(forklift());
+        pf.frame(id, 2, JPEG);
+        pf.frame(id, 2, JPEG);
+        int before = calls;
+        Look got = pf.start(null, "op").orElseThrow();
+        assertThat(got.id()).isEqualTo(id);
+        assertThat(got.state()).isEqualTo(State.FORKLIFT);
+        assertThat(relay.take()).as("代理へ新しい命令を出さない").isEmpty();
+        assertThat(calls).isEqualTo(before);
     }
 
     @Test

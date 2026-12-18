@@ -58,6 +58,7 @@ const isAnswer = (s: PlateLookState) => s === 'FULL' || s === 'PART' || s === 'S
 const NO_ANSWER: Partial<Record<PlateLookState, { key: TranslationKey; tone: LookTone }>> = {
   UNSURE: { key: 'ui.yard.look.msg.unsure', tone: 'warn' },
   NONE: { key: 'ui.yard.look.msg.none', tone: 'mut' },
+  FORKLIFT: { key: 'ui.yard.look.msg.forklift', tone: 'mut' },
   OFFLINE: { key: 'ui.yard.look.msg.offline', tone: 'bad' },
   LIMIT: { key: 'ui.yard.look.msg.limit', tone: 'bad' },
   STOPPED: { key: 'ui.yard.look.msg.stopped', tone: 'mut' },

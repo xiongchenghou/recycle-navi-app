@@ -143,10 +143,12 @@ public class AnthropicYardPlateReader implements YardPlateReader {
                     .findFirst();
             // model・missing は「カメラの画質かモデルか」を比べるため（大王 2026-12-04「先试软件 2 天」）。
             // missing は欠けた<b>欄の名前だけ</b>。読めた字は書かない
-            log.info("yard plate read elapsedMs={} bytes={} inputTokens={} outputTokens={} parsed={} visibility={} model={} missing={}",
+            // vehicle は「秤の上は何だったか」（フォークリフトを読み取り率から外して数えるため・大王 2026-12-18）
+            log.info("yard plate read elapsedMs={} bytes={} inputTokens={} outputTokens={} parsed={} visibility={} vehicle={} model={} missing={}",
                     System.currentTimeMillis() - startedAt, imageBytes.length,
                     message.usage().inputTokens(), message.usage().outputTokens(),
                     plate.isPresent(), plate.map(RawPlate::plateVisibility).orElse(null),
+                    plate.map(RawPlate::vehicleType).orElse(null),
                     model, plate.map(AnthropicYardPlateReader::missingCells).orElse("-"));
             return plate;
         } catch (RuntimeException e) {

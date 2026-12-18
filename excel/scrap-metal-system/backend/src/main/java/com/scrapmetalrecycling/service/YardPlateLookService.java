@@ -83,10 +83,14 @@ public class YardPlateLookService {
      * 「再看一次」を押してもらう（大王 2026-12-04「读不到也要迅速知道」）
      */
     private static final java.util.Set<State> HANDABLE =
-            java.util.EnumSet.of(State.READING, State.FULL, State.PART, State.SPLIT, State.UNSURE, State.NONE);
+            java.util.EnumSet.of(State.READING, State.FULL, State.PART, State.SPLIT, State.UNSURE, State.NONE, State.FORKLIFT);
 
-    /** 画面へ返す状態。{@code READING} の間は聞き直す */
-    public enum State { READING, FULL, PART, SPLIT, UNSURE, NONE, OFFLINE, LIMIT, STOPPED }
+    /**
+     * 画面へ返す状態。{@code READING} の間は聞き直す。
+     * {@code FORKLIFT}＝主のカメラが続けて 2 枚「フォークリフト」と答え、どのカメラも番号を読んでいない
+     * （秤の上は自社のフォークリフト＝ナンバーが無い。大王 2026-12-18 問答卡「这样改（推荐）」）
+     */
+    public enum State { READING, FULL, PART, SPLIT, UNSURE, NONE, FORKLIFT, OFFLINE, LIMIT, STOPPED }
 
     /** @param image 見せられる画像の版（0＝まだ無い）。変わったら取り直す */
     public record CameraView(int channel, boolean primary, int image, String plateNo) {}
@@ -107,6 +111,8 @@ public class YardPlateLookService {
         double[] focus;
         /** 分块読みをした写りの数（{@link #MAX_TILED_FRAMES} まで） */
         int tiled;
+        /** 続けて「フォークリフト・ナンバー無し」と答えた写りの数（別の答えが挟まれば 0 から） */
+        int forklift;
     }
 
     private static final class Session {
@@ -459,7 +465,9 @@ public class YardPlateLookService {
         } else {
             best = attempt(s, channel, jpeg);
         }
-        if (focused == null && (best == null || (best.image() == jpeg && !best.seen()))) {
+        // フォークリフトにナンバーは無い。区画に切って探すと 4 回ぶん読む費用だけが掛かる
+        boolean forklift = forkliftOnly(best, jpeg);
+        if (focused == null && !forklift && (best == null || (best.image() == jpeg && !best.seen()))) {
             Attempt tiled = tiles(s, channel, jpeg);
             if (tiled != null) {
                 best = tiled;
@@ -493,6 +501,8 @@ public class YardPlateLookService {
         List<YardScaleRules.Detail> past = reading == null || reading.serial() == null ? null : past(s, reading.serial());
         synchronized (this) {
             s.pending--;
+            Cam fc = s.finished == null ? s.cams.get(channel) : null;
+            if (fc != null) fc.forklift = forklift ? fc.forklift + 1 : 0;
             if (s.finished == null && reading != null) {
                 s.reads.add(new YardPlateLookRules.Read(channel, reading.serial(), reading.region(), reading.classNo(),
                         reading.kana(), best.partial()));
@@ -610,6 +620,8 @@ public class YardPlateLookService {
         Duration age = Duration.between(s.startedAt, now);
         if (s.answer.enough() && primarySpoke(s)) {
             finish(s, State.FULL);
+        } else if (forkliftOnScale(s)) {
+            finish(s, State.FORKLIFT);
         } else if (st == CameraRelayQueue.Status.FAILED || (st == CameraRelayQueue.Status.DONE && s.channels.isEmpty())) {
             log.warn("yard plate look id={} refused by agent: {}", s.id, clip(cmd.detail()));
             finish(s, State.OFFLINE);
@@ -623,6 +635,22 @@ public class YardPlateLookService {
         } else if (age.compareTo(DEADLINE) > 0) {
             finish(s, result(s));
         }
+    }
+
+    /** 主が続けてこの枚数「フォークリフト」と答えたら言い切る */
+    static final int FORKLIFT_FRAMES = 2;
+
+    /** AI が「いちばん大きく写っている物」をフォークリフトと答え、ナンバーも枠も無い（全景の読みだけで決める） */
+    private static boolean forkliftOnly(Attempt a, byte[] whole) {
+        return a != null && a.image() == whole && !a.seen() && "forklift".equals(a.raw().vehicleType());
+    }
+
+    /** 主の 2 枚がフォークリフトで、どのカメラにも番号（欠けを含む）が無い */
+    private static boolean forkliftOnScale(Session s) {
+        if (s.channels.isEmpty()) return false;
+        Cam c = s.cams.get(s.channels.get(0));
+        return c != null && c.forklift >= FORKLIFT_FRAMES
+                && s.reads.stream().noneMatch(r -> r.serial() != null || r.partial() != null);
     }
 
     /** 補助だけで揃っても、主が番号を読むか撮り終えるまでは終えない（2 台が別の車を写していることがある） */

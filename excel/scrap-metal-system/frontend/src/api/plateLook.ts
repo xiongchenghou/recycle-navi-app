@@ -4,10 +4,10 @@ import client from './client';
  * 開単頁の「看车牌」（大王 2026-11-25「增加一个手动触发按钮」・草稿 8mPJ6PHR4LGMuya7x5AJ21「照草稿写」）。
  * 押すと大秤の 2 台（主＝車頭・補助＝車尾）だけを続けて写して読む。判断は後端 {@code YardPlateLookRules}。
  * READING＝読んでいる／FULL＝四要素／PART＝一部／SPLIT＝補助は別の車（主の番号が答え）／UNSURE＝決められない／
- * NONE＝写っていない／OFFLINE＝カメラにつながらない／LIMIT＝本日の上限／STOPPED＝人が止めた。
+ * NONE＝写っていない／FORKLIFT＝秤の上は自社のフォークリフト（ナンバーが無い・大王 2026-12-18）／OFFLINE＝カメラにつながらない／LIMIT＝本日の上限／STOPPED＝人が止めた。
  */
 export type PlateLookState =
-  | 'READING' | 'FULL' | 'PART' | 'SPLIT' | 'UNSURE' | 'NONE' | 'OFFLINE' | 'LIMIT' | 'STOPPED';
+  | 'READING' | 'FULL' | 'PART' | 'SPLIT' | 'UNSURE' | 'NONE' | 'FORKLIFT' | 'OFFLINE' | 'LIMIT' | 'STOPPED';
 
 export interface PlateLookCamera {
   channel: number;

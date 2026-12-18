@@ -176,13 +176,13 @@ class AnthropicYardPlateReaderTest {
     void logsModelAndMissingCellNamesOnly() {
         reply = message("end_turn", """
                 {"plateVisibility":"partial","region":null,"classNo":"330","kana":"","serial":"%s",
-                 "notes":null,"boxLeft":0.10,"boxTop":0.50,"boxRight":0.20,"boxBottom":0.55}
+                 "notes":null,"boxLeft":0.10,"boxTop":0.50,"boxRight":0.20,"boxBottom":0.55,"vehicleType":"truck"}
                 """.formatted(SERIAL));
 
         assertThat(reader("test-key").read(IMAGE, "image/jpeg")).isPresent();
 
         String line = logLines().stream().filter(l -> l.startsWith("yard plate read elapsedMs=")).findFirst().orElseThrow();
-        assertThat(line).contains("visibility=partial").contains("model=claude-haiku-5-5")
+        assertThat(line).contains("visibility=partial").contains("vehicle=truck").contains("model=claude-haiku-5-5")
                 .contains("missing=region,kana")
                 .doesNotContain(SERIAL).doesNotContain("330");
     }
