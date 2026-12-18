@@ -56,13 +56,17 @@ describe('plateLookView', () => {
     expect(v.message).toEqual({ key: 'ui.yard.look.msg.other', vars: { mine: '5678', car: '1234' } });
   });
 
-  it('決められない・写っていない・つながらない・上限・止めた → 何も書けない', () => {
-    for (const state of ['UNSURE', 'NONE', 'OFFLINE', 'LIMIT', 'STOPPED'] as const) {
+  it('決められない・写っていない・フォークリフト・つながらない・上限・止めた → 何も書けない', () => {
+    for (const state of ['UNSURE', 'NONE', 'FORKLIFT', 'OFFLINE', 'LIMIT', 'STOPPED'] as const) {
       const v = plateLookView(full({ state, plateNo: null }), empty);
       expect(v.canFill, state).toBe(false);
       expect(v.write, state).toEqual({});
     }
     expect(plateLookView(full({ state: 'OFFLINE', plateNo: null }), empty).tone).toBe('bad');
+    // フォークリフトは「決められない（警告）」ではなく、落ち着いた色で「ナンバーなし」と言い切る
+    const fl = plateLookView(full({ state: 'FORKLIFT', plateNo: null }), empty);
+    expect(fl.message).toEqual({ key: 'ui.yard.look.msg.forklift' });
+    expect(fl.tone).toBe('mut');
   });
 
   it('読んでいる間は書けない・途中の値は待ちの色で見せる', () => {
