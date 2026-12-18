@@ -7,7 +7,6 @@ import com.scrapmetalrecycling.util.YardPlateLookRules;
 import com.scrapmetalrecycling.util.YardPlateLookRules.Answer;
 import com.scrapmetalrecycling.util.YardPlateLookRules.Kind;
 import com.scrapmetalrecycling.util.YardPlateReading;
-import com.scrapmetalrecycling.util.YardPlateUsualSpot;
 import com.scrapmetalrecycling.util.YardScaleRules;
 import com.scrapmetalrecycling.util.YardSerialVote;
 import lombok.extern.slf4j.Slf4j;
@@ -56,6 +55,8 @@ public class YardPlateLookService {
     public static final int MAX_FRAME_BYTES = 1_500_000;
     /** 1 通道から受ける枚数の上限（代理は主 5・補助 3。別の作りの代理が来ても費用を止める） */
     static final int MAX_FRAMES_PER_CHANNEL = 6;
+    /** 1 回の「看车牌」で、1 台のカメラにつき分块読みをする写りの数。見つからない車に毎枚 4 回払わない */
+    static final int MAX_TILED_FRAMES = 2;
     static final int MAX_CHANNELS = 2;
     /** 代理の長ポーリングは 20 秒。それより長く音沙汰が無ければ繋がっていない */
     static final Duration AGENT_ALIVE = Duration.ofSeconds(40);
@@ -67,12 +68,6 @@ public class YardPlateLookService {
      * 本番 12-03 は 8 枚を読み切るまで 12〜14 秒待っていた。主のカメラを 2 枚読んだ（または番号が出た）ら答える
      */
     static final Duration QUICK = Duration.ofSeconds(7);
-    /**
-     * いちばん速い読みに掛かる時間（本番 12-08〜12-15 の速いほうから 5%: 切り抜き 1.47 秒・全景 2.02 秒）。
-     * これを足しても {@link #QUICK} を過ぎる読みは、答えに間に合わない
-     */
-    static final Duration FASTEST_CUT = Duration.ofMillis(1_400);
-    static final Duration FASTEST_WHOLE = Duration.ofMillis(1_900);
     static final Duration KEEP = Duration.ofMinutes(5);
     static final long SWEEP_MS = 10_000;
     /**
@@ -110,8 +105,8 @@ public class YardPlateLookService {
         int rank = -1;
         /** 全景で見つけたナンバーの枠（左・上・右・下の割合）。次の写りからはここだけを原寸で読む */
         double[] focus;
-        /** この回の位置をもう覚えた（1 回につき 1 件。同じ車を何度も数えない） */
-        boolean learned;
+        /** 分块読みをした写りの数（{@link #MAX_TILED_FRAMES} まで） */
+        int tiled;
     }
 
     private static final class Session {
@@ -129,10 +124,6 @@ public class YardPlateLookService {
         YardPlateLookRules.Base base;
         State finished;
         int pending;
-        /** 先読みの回で、間に合わないと分かっている読みを 1 つ始めた（{@link #worthReading}） */
-        boolean lateTaken;
-        /** 間に合わないので読まなかった回数（ログだけ） */
-        int skipped;
         final Map<Integer, Cam> cams = new LinkedHashMap<>();
         final List<YardPlateLookRules.Read> reads = new ArrayList<>();
         final Map<String, List<YardScaleRules.Detail>> history = new HashMap<>();
@@ -158,8 +149,8 @@ public class YardPlateLookService {
     private UUID prefetched;
     private LocalDate capDay;
     private int readsToday;
-    /** カメラごとの、ナンバーがいつも写る所 */
-    private final YardPlateUsualSpot usualSpot = new YardPlateUsualSpot();
+    /** 分块の 4 枚を同時に読む先（本番は仮想スレッド。試験では呼んだその場で順に） */
+    private Executor tileExecutor = Runnable::run;
 
     @Autowired
     public YardPlateLookService(CameraRelayQueue relay, YardPlateReader reader, YardPlateHistory history,
@@ -167,6 +158,8 @@ public class YardPlateLookService {
                                 @Value("${app.yard.look.enabled:false}") boolean enabled,
                                 @Value("${app.yard.look.daily-cap:1600}") int dailyCap) {
         this(relay, reader, history, executor, enabled, dailyCap, Clock.systemUTC());
+        // 4 枚を順に読むと待ちが 4 倍になる。読みは HTTP を待つだけなので仮想スレッドで足りる
+        this.tileExecutor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
     }
 
     YardPlateLookService(CameraRelayQueue relay, YardPlateReader reader, YardPlateHistory history, Executor executor,
@@ -348,8 +341,7 @@ public class YardPlateLookService {
         try {
             s.pending++;
             readsToday++;
-            boolean first = c.frames == 1;
-            executor.execute(() -> read(s, channel, jpeg, first));
+            executor.execute(() -> read(s, channel, jpeg));
         } catch (RejectedExecutionException e) {
             s.pending--;
             readsToday--;
@@ -388,16 +380,11 @@ public class YardPlateLookService {
         int rank() { return YardPlateLookService.rank(reading, partial); }
         boolean plate() { return reading.serial() != null || partial != null; }
         boolean four() { return rank() == 5; }
-        /** ナンバーが画面に在る（番号が潰れていても枠が出ていれば在る） */
+        /** ナンバーが画面に在る（番号が潰れていても枠が出ていれば在る。AI は写っていないときだけ枠を空にする） */
         boolean seen() { return plate() || box() != null; }
-        /**
-         * 🔴 幅か高さの無い枠は「枠なし」。写っていないとき null を頼んでいるのに、AI は 0,0,0,0 を返す
-         * （本番 12-08〜12-15 の 1,805 行中 752 行）。在ることにすると、何も写らない切り抜きから全景へ戻らない
-         */
         double[] box() {
             Double l = raw.boxLeft(), t = raw.boxTop(), r = raw.boxRight(), b = raw.boxBottom();
-            if (l == null || t == null || r == null || b == null || !(r > l) || !(b > t)) return null;
-            return new double[] {l, t, r, b};
+            return l == null || t == null || r == null || b == null ? null : new double[] {l, t, r, b};
         }
     }
 
@@ -436,39 +423,13 @@ public class YardPlateLookService {
     }
 
     /**
-     * この読みを始める値打ちがあるか（大王 2026-12-16 問答卡「一起省掉（推荐）」）。本番 8 日の AI 費用の 38% は、
-     * 答えが出た後に読み終わって捨てた読みだった。もう答えられる（{@link #answerable}）のに、いちばん速くても
-     * {@link #QUICK} に間に合わない読みは始めない。まだ答えられない回は、遅くても必ず読む。
-     *
-     * <p>人が待っている回は画面が聞きに来るので {@link #QUICK} で必ず締まる。先読みの回は誰も聞きに来ず、
-     * 過ぎてから最初に読み終えた 1 枚まで答えに入る。その 1 枚は残す＝先読みの答えの材料を減らさない。</p>
-     *
-     * @param have 同じ写りでもう読めている分（まだ {@code s.reads} に入れていない）。無ければ null
-     */
-    private synchronized boolean worthReading(Session s, int channel, Attempt have, Duration fastest) {
-        if (Duration.between(s.startedAt, clock.instant()).plus(fastest).compareTo(QUICK) <= 0) return true;
-        boolean primary = !s.channels.isEmpty() && s.channels.get(0) == channel;
-        if (!answerable(s) && !(primary && have != null && have.plate())) return true;
-        if (!s.seen && !s.lateTaken) {
-            s.lateTaken = true;
-            return true;
-        }
-        s.skipped++;
-        return false;
-    }
-
-    /**
      * 1 枚を読む。全景は AI に縮められて字が潰れるので（{@link YardPlateCrop#focus}）、
      * 枠が分かったらそのまわりを原寸で読む: 同じ通道で前に枠を見つけていれば最初から切り抜きだけ、
      * 無ければ全景 → 四要素が揃わず枠が出たらその場で切り抜きをもう 1 回。切り抜きに写っていなければ全景へ戻る。
-     * 答えに入れるのは 1 枚につき 1 つ（同じ写りを 2 票に数えない）。
-     *
-     * <p>カメラごとの 1 枚目（{@code first}）は、いつもの所（{@link YardPlateUsualSpot}）だけを原寸で読む。
-     * 2 枚目はいつも全景なので、いつもの所に居ない車も今までと同じ速さで見つかる（外れてから全景を読み直すと 2 秒遅れる）。</p>
+     * 答えに入れるのは 1 枚につき 1 つ（同じ写りを 2 票に数えない）
      */
-    private void read(Session s, int channel, byte[] jpeg, boolean first) {
+    private void read(Session s, int channel, byte[] jpeg) {
         double[] focus;
-        double[] usual;
         synchronized (this) {
             if (s.finished != null) {
                 s.pending--;
@@ -477,44 +438,12 @@ public class YardPlateLookService {
             }
             Cam c = s.cams.get(channel);
             focus = c == null ? null : c.focus;
-            usual = first && focus == null ? usualSpot.window(channel).orElse(null) : null;
-            if (!worthReading(s, channel, null, focus == null && usual == null ? FASTEST_WHOLE : FASTEST_CUT)) {
-                s.pending--;
-                readsToday--;
-                settle(s, clock.instant());
-                return;
-            }
         }
         Attempt best = null;
         String path = "whole";   // どの道で読めたか（ログだけ。車牌の位置を通道ごとに集める・大王 12-08 問答卡①）
         boolean spent = false;   // この写りでもう 1 回読んだ（3 回目は読まない）
         byte[] focused = focusOf(jpeg, focus);
-        byte[] usualCut = usual == null ? null : YardPlateCrop.tile(jpeg, usual).orElse(null);
-        if (usualCut != null) {
-            best = attempt(s, channel, usualCut);
-            boolean cutOff = best != null && YardPlateUsualSpot.cutOff(usual, best.box());
-            if (best != null && best.seen() && !cutOff) {
-                path = "usual";
-                double[] box = best.box();
-                synchronized (this) {
-                    Cam c = s.cams.get(channel);
-                    if (c != null && box != null) c.focus = YardPlateCrop.toWhole(usual, box);
-                }
-            } else {
-                log.info("yard plate look id={} channel={} usual={}", s.id, channel, cutOff ? "cut" : "miss");
-                if (cutOff) best = null;   // 途中で切れた番号を票にしない
-                boolean alone;
-                synchronized (this) {
-                    Cam c = s.cams.get(channel);
-                    alone = c == null || c.frames < 2;
-                }
-                // 2 枚目が来ていれば、そちらが全景を読んでいる。まだなら自分で読む
-                if (alone && takeExtra(s)) {
-                    spent = true;
-                    best = attempt(s, channel, jpeg);
-                }
-            }
-        } else if (focused != null) {
+        if (focused != null) {
             path = "focus";
             best = attempt(s, channel, focused);
             if (best == null || !best.seen()) {
@@ -530,22 +459,23 @@ public class YardPlateLookService {
         } else {
             best = attempt(s, channel, jpeg);
         }
+        if (focused == null && (best == null || (best.image() == jpeg && !best.seen()))) {
+            Attempt tiled = tiles(s, channel, jpeg);
+            if (tiled != null) {
+                best = tiled;
+                path = "tile";
+            }
+        }
         if (focused == null && best != null && best.image() == jpeg) {
             double[] box = best.box();
             // 番号が投票の門（3 桁）に届かない写りこそ読み直しが要る（Codex 査読 #1917）。枠が在れば切る
             if (box != null) {
                 synchronized (this) {
                     Cam c = s.cams.get(channel);
-                    if (c != null) {
-                        c.focus = box;
-                        if (best.rank() >= 2 && !c.learned) {
-                            c.learned = true;
-                            usualSpot.learn(channel, box);
-                        }
-                    }
+                    if (c != null) c.focus = box;
                 }
                 byte[] cut = best.four() ? null : focusOf(jpeg, box);
-                if (cut != null && !spent && worthReading(s, channel, best, FASTEST_CUT) && takeExtra(s)) {
+                if (cut != null && !spent && takeExtra(s)) {
                     Attempt closer = attempt(s, channel, cut);
                     if (closer != null && closer.seen() && closer.rank() >= best.rank()) {
                         best = closer;
@@ -580,6 +510,66 @@ public class YardPlateLookService {
             }
             settle(s, clock.instant());
         }
+    }
+
+    /**
+     * 分块読み（大王 2026-12-04 問答卡「先做分块」）。全景で何も見えなかった写りを 4 区画に切り、
+     * 区画ごとに原寸で読む。見えた区画があれば、その枠を全景の割合へ直して次の写りの切り抜きに使う。
+     * 場所は決め打ちしない（車の大きさ・ナンバーの高さ・止まる位置は毎回違う）。
+     *
+     * @return 見えた区画のうちいちばん良い読み（区画の絵・区画に対する枠のまま）。どれも見えなければ null
+     */
+    private Attempt tiles(Session s, int channel, byte[] jpeg) {
+        synchronized (this) {
+            Cam c = s.cams.get(channel);
+            if (c == null || c.tiled >= MAX_TILED_FRAMES) return null;
+            c.tiled++;
+        }
+        List<double[]> areas = new ArrayList<>();
+        List<byte[]> cuts = new ArrayList<>();
+        for (double[] area : YardPlateCrop.TILES) {
+            byte[] cut = YardPlateCrop.tile(jpeg, area).orElse(null);
+            if (cut == null || !takeExtra(s)) continue;
+            areas.add(area);
+            cuts.add(cut);
+        }
+        List<java.util.concurrent.CompletableFuture<Attempt>> runs = new ArrayList<>();
+        for (byte[] cut : cuts) {
+            runs.add(java.util.concurrent.CompletableFuture.supplyAsync(() -> attempt(s, channel, cut), tileExecutor));
+        }
+        Attempt best = null;
+        double[] bestArea = null;
+        for (int i = 0; i < runs.size(); i++) {
+            Attempt a;
+            try {
+                a = runs.get(i).join();
+            } catch (RuntimeException e) {
+                a = null;
+            }
+            // 同じ良さなら先の区画（下の段）を採る＝並び順で決まり、終わった順に左右されない
+            if (a != null && a.seen() && (best == null || a.rank() > best.rank())) {
+                best = a;
+                bestArea = areas.get(i);
+            }
+        }
+        if (best == null) return null;
+        double[] box = best.box();
+        if (box != null) {
+            double[] whole = YardPlateCrop.toWhole(bestArea, box);
+            synchronized (this) {
+                Cam c = s.cams.get(channel);
+                if (c != null) c.focus = whole;
+            }
+            // 区画も AI に縮められる。四要素が揃わなければ、枠のまわりを原寸でもう 1 回
+            if (!best.four()) {
+                byte[] cut = focusOf(jpeg, whole);
+                if (cut != null && takeExtra(s)) {
+                    Attempt closer = attempt(s, channel, cut);
+                    if (closer != null && closer.seen() && closer.rank() >= best.rank()) best = closer;
+                }
+            }
+        }
+        return best;
     }
 
     private List<YardScaleRules.Detail> past(Session s, String serial) {
@@ -674,9 +664,9 @@ public class YardPlateLookService {
 
     private void finish(Session s, State state) {
         s.finished = state;
-        log.info("yard plate look id={} state={} frames={} reads={} ms={} skipped={}", s.id, state,
+        log.info("yard plate look id={} state={} frames={} reads={} ms={}", s.id, state,
                 s.cams.values().stream().mapToInt(c -> c.frames).sum(), s.reads.size(),
-                Duration.between(s.startedAt, clock.instant()).toMillis(), s.skipped);
+                Duration.between(s.startedAt, clock.instant()).toMillis());
         bindToScale(s);
     }
 
@@ -760,15 +750,6 @@ public class YardPlateLookService {
         if (cameras != null && !cameras.isBlank() && this.lookCameras == null) {
             log.warn("app.yard.look.cameras ignored (bad format)");
         }
-    }
-
-    /**
-     * 再起動直後に使う「いつもの所」（大王 2026-12-16）。読むうちに覚えた位置へ替わるので、ふだんは触らない。
-     * {@code app.yard.look.cameras} の切り出しを変えたら割合がずれる: 外れても全景が拾うが、空にするか測り直す
-     */
-    @Value("${app.yard.look.usual-spots:}")
-    synchronized void usualSpots(String spots) {
-        if (!usualSpot.seed(spots)) log.warn("app.yard.look.usual-spots ignored (bad format)");
     }
 
     /** 撮る間隔（秒・app.yard.look.gap）。null＝代理の既定（0.5 秒）。旧い代理は "gap=" を知らず断るので、代理を入れ替えてから設定する */

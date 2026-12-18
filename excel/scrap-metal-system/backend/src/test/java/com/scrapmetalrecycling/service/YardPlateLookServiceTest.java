@@ -400,7 +400,9 @@ class YardPlateLookServiceTest {
         for (int i = 1; i < YardPlateLookService.MAX_FRAMES_PER_CHANNEL; i++) assertThat(s.frame(id, 2, JPEG)).as("%d", i).isTrue();
         assertThat(s.frame(id, 2, JPEG)).as("最後の 1 枚は受けて、もう要らないと返す").isFalse();
         assertThat(s.frame(id, 2, JPEG)).isFalse();
-        int expected = YardPlateLookService.MAX_FRAMES_PER_CHANNEL;   // 何も写らない写りは 1 回だけ（分块読みは廃止・2026-12-16）
+        // 何も写らない写りは、はじめの MAX_TILED_FRAMES 枚だけ 4 区画に切って読み直す（分块読み・大王 2026-12-04）
+        int expected = YardPlateLookService.MAX_FRAMES_PER_CHANNEL
+                + YardPlateLookService.MAX_TILED_FRAMES * YardPlateCrop.TILES.size();
         assertThat(calls).isEqualTo(expected);
         assertThat(s.frame(id, 7, JPEG)).as("答えに無い通道").isFalse();
         assertThat(s.frame(id, 6, "<html>".getBytes())).isFalse();
@@ -839,204 +841,77 @@ class YardPlateLookServiceTest {
         answers.add(nothing());   // 切り抜き
         answers.add(nothing());   // 全景（枠も無い）
         s.frame(id, 2, JPEG);
-        assertThat(calls).as("切り抜き＋全景").isEqualTo(4);
+        assertThat(calls).as("切り抜き＋全景＋分块 4").isEqualTo(8);
         answers.add(nothing());
         s.frame(id, 2, JPEG);
-        assertThat(calls).as("全景 1 回だけ").isEqualTo(5);
-        assertThat(seen.get(4)).as("切り抜きではなく全景").isSameAs(JPEG);
+        assertThat(calls).as("全景＋分块 4（分块は 2 写りまで）").isEqualTo(13);
+        assertThat(seen.get(8)).as("切り抜きではなく全景").isSameAs(JPEG);
+        answers.add(nothing());
+        s.frame(id, 2, JPEG);
+        assertThat(calls).as("分块を使い切ったら全景 1 回だけ").isEqualTo(14);
+        assertThat(seen.get(13)).isSameAs(JPEG);
     }
 
-    // ───── AI は写っていないとき 0,0,0,0 の枠を返す（本番 12-08〜12-15・大王 2026-12-16「修毛病」）─────
-
-    /** 頼んだ null ではなく幅も高さも 0 の枠 */
-    private static RawPlate zero() {
-        return new RawPlate("none", null, null, null, null, null, 0.0, 0.0, 0.0, 0.0, null);
-    }
+    // ───── 分块読み（大王 2026-12-04 問答卡「先做分块，同时调研定位模型」）─────
+    // 全景は AI に縮められ、小さいナンバーは「写っていない」と答えられる。場所は決め打ちせず 4 区画を原寸で読む
 
     @Test
-    void 幅の無い枠は写っていない扱い_覚えた枠を外れたら全景へ戻る(CapturedOutput out) {
+    void 全景で何も見えなければ4区画を原寸で読み_見えた区画の読みを答えにする() {
         UUID id = begin(s);
-        answers.add(full("12-34"));
+        answers.add(nothing());          // 全景
+        answers.add(nothing());          // 区画 1（左下）
+        answers.add(full("12-34"));      // 区画 2（右下）で四要素が揃う
+        answers.add(nothing());          // 区画 3
+        answers.add(nothing());          // 区画 4
         s.frame(id, 2, JPEG);
-        answers.add(zero());             // 覚えた枠の切り抜き: 車が動いた
-        answers.add(full("12-34"));      // 全景で見つけ直す
-        s.frame(id, 2, JPEG);
-        assertThat(calls).as("切り抜きが 0 の枠なら全景を読む").isEqualTo(3);
-        assertThat(seen.get(2)).isSameAs(JPEG);
-        assertThat(look(id).single()).as("2 枚で揃った").isFalse();
-        answers.add(zero());
-        s.frame(id, 6, JPEG);
-        assertThat(out.getAll()).as("位置として残さない").doesNotContain("spot=0.00,0.00,0.00,0.00");
-    }
-
-    // ───── いつもの所を先に読む（大王 2026-12-16 問答卡「记住位置＋修毛病（推荐）」）─────
-
-    /** 窓は主（2）だけ。横 0.2〜0.7・縦 0.3〜0.9 */
-    private UUID beginWithUsual() {
-        s.usualSpots("2:0.2,0.3,0.7,0.9");
-        return begin(s);
+        assertThat(calls).as("全景 1＋区画 4（四要素が揃ったので切り直さない）").isEqualTo(5);
+        BufferedImage tile = decode(seen.get(1));
+        assertThat(tile.getWidth()).as("区画は原寸（400 の 60%）").isEqualTo(240);
+        assertThat(tile.getHeight()).isEqualTo(180);
+        assertThat(look(id).plateNo()).as("区画の読みが答え").isEqualTo("1234");
     }
 
     @Test
-    void 一枚目はいつもの所だけを原寸で読み_次の写りはその枠から読む(CapturedOutput out) {
-        UUID id = beginWithUsual();
-        answers.add(full("12-34"));
-        s.frame(id, 2, JPEG);
-        assertThat(calls).as("1 回だけ").isEqualTo(1);
-        BufferedImage cut = decode(seen.get(0));
-        assertThat(cut.getWidth()).as("原寸のまま 400×0.5").isBetween(199, 202);
-        assertThat(cut.getHeight()).as("300×0.6").isBetween(179, 182);
-        assertThat(look(id).plateNo()).isEqualTo("1234");
-        // 窓の中の 0.4〜0.6 ＝ 全景の 横 0.40〜0.50・縦 0.54〜0.66
-        assertThat(out.getAll()).contains("channel=2 spot=0.40,0.54,0.50,0.66 rank=5 path=usual");
+    void 区画で見つけた枠は全景の割合へ直して_同じ回の次の写りは切り抜きから読む() {
+        UUID id = begin(s);
+        answers.add(nothing());          // 全景
+        answers.add(nothing());          // 区画 1
+        answers.add(kanaBoxed("12-34")); // 区画 2: 枠と番号は出たが地名・分類番号が潰れた
         answers.add(nothing());
-        s.frame(id, 6, JPEG);
-        assertThat(seen.get(1)).as("窓を知らない通道は全景").isSameAs(JPEG);
-        answers.add(full("12-34"));
+        answers.add(nothing());
+        answers.add(kanaBoxed("12-34")); // 全景の枠のまわりを原寸で（区画も縮められるので）
         s.frame(id, 2, JPEG);
-        assertThat(calls).isEqualTo(3);
-        assertThat(decode(seen.get(2)).getWidth()).as("全景へ直した枠のまわり 0.32〜0.58").isBetween(103, 106);
+        assertThat(calls).as("全景 1＋区画 4＋切り抜き 1").isEqualTo(6);
+        BufferedImage closer = decode(seen.get(5));
+        // 区画 2 は (0.4,0.4)-(1,1)。その中の 0.4〜0.6 は全景の 0.64〜0.76 → 幅 0.12 に左右の余白 0.8 倍ずつ＝0.312×400≈125
+        assertThat(closer.getWidth()).as("全景の割合へ直した枠のまわり").isBetween(118, 132);
+        answers.add(kanaBoxed("12-34"));
+        s.frame(id, 2, JPEG);
+        assertThat(calls).as("次の写りは切り抜き 1 回だけ").isEqualTo(7);
+        assertThat(seen.get(6)).isNotSameAs(JPEG);
+        assertThat(decode(seen.get(6)).getWidth()).isBetween(118, 132);
     }
 
     @Test
-    void 二枚目が来ていれば_いつもの所で外れても読み足さない_二枚目は全景(CapturedOutput out) {
-        UUID id = beginWithUsual();
-        hold = true;
-        s.frame(id, 2, JPEG);
-        s.frame(id, 2, JPEG);
-        answers.add(zero());
-        answers.add(full("12-34"));
-        queued.forEach(Runnable::run);
-        assertThat(calls).as("写り 2 枚＝読み 2 回（今までと同じ数）").isEqualTo(2);
-        assertThat(seen.get(0)).isNotSameAs(JPEG);
-        assertThat(seen.get(1)).isSameAs(JPEG);
-        assertThat(look(id).plateNo()).isEqualTo("1234");
-        assertThat(out.getAll()).contains("channel=2 usual=miss");
-    }
-
-    @Test
-    void 二枚目がまだ来ていなければ_外れた写りの全景を自分で読む() {
-        UUID id = beginWithUsual();
-        answers.add(zero());
-        answers.add(full("12-34"));
-        s.frame(id, 2, JPEG);
-        assertThat(calls).isEqualTo(2);
-        assertThat(seen.get(1)).isSameAs(JPEG);
-        assertThat(look(id).plateNo()).isEqualTo("1234");
-        assertThat(look(id).single()).as("1 枚の写りは 1 票").isTrue();
-    }
-
-    @Test
-    void 窓の縁で切れたナンバーは答えに入れない(CapturedOutput out) {
-        UUID id = beginWithUsual();
-        hold = true;
-        s.frame(id, 2, JPEG);
-        s.frame(id, 2, JPEG);
-        answers.add(new RawPlate("partial", "湘南", "330", "す", "98-76", null, 0.8, 0.4, 1.0, 0.5, "truck"));   // 右が切れた
-        answers.add(full("12-34"));
-        queued.forEach(Runnable::run);
-        assertThat(look(id).plateNo()).isEqualTo("1234");
-        assertThat(look(id).state()).isNotEqualTo(State.UNSURE);
-        assertThat(out.getAll()).contains("channel=2 usual=cut");
-    }
-
-    @Test
-    void 全景で読めた位置が十件たまれば_覚えた所を先に読む_同じ回は一件() {
-        for (int i = 0; i < 10; i++) {
-            UUID id = begin(s);
-            int from = calls;
-            answers.add(full("12-34"));
+    void どの区画にも見えなければ答えは変わらず_分块は1台2写りまで() {
+        UUID id = begin(s);
+        for (int i = 0; i < 3; i++) {
+            answers.add(nothing());
             s.frame(id, 2, JPEG);
-            assertThat(seen.get(from)).as("%d 回目の 1 枚目はまだ全景", i + 1).isSameAs(JPEG);
-            answers.add(zero());          // 2 枚目は枠を外れて全景へ戻る＝同じ車がもう 1 回全景で読める
-            answers.add(full("12-34"));
-            s.frame(id, 2, JPEG);
-            assertThat(calls).isEqualTo(from + 3);
-            s.stop(id);
         }
-        UUID id = begin(s);
-        answers.add(full("12-34"));
-        s.frame(id, 2, JPEG);
-        // 枠は毎回 横 0.4〜0.6 → 窓は余白 0.02 を足した 0.38〜0.62 ＝ 96 画素
-        assertThat(decode(seen.get(seen.size() - 1)).getWidth()).isBetween(96, 98);
-    }
-
-    // ───── 間に合わない読みは始めない（大王 2026-12-16 問答卡「一起省掉（推荐）」）─────
-
-    @Test
-    void 人が待っている回は_答えられて間に合わない写りを読まない_答えは同じ時刻に同じ中身(CapturedOutput out) {
-        UUID id = begin(s);
-        answers.add(kana("12-34"));
-        s.frame(id, 2, JPEG);
-        clock.advance(YardPlateLookService.QUICK.minus(YardPlateLookService.FASTEST_WHOLE));
-        answers.add(kana("12-34"));
-        s.frame(id, 2, JPEG);
-        assertThat(calls).as("ちょうど間に合うなら読む").isEqualTo(2);
-        clock.advance(Duration.ofMillis(1));
-        assertThat(s.frame(id, 2, JPEG)).isTrue();
-        assertThat(calls).as("1 ミリ秒でも間に合わないなら読まない").isEqualTo(2);
-        assertThat(look(id).state()).as("早く締めもしない（まだ撮っている）").isEqualTo(State.READING);
-        clock.advance(YardPlateLookService.FASTEST_WHOLE);
-        assertThat(look(id).state()).isEqualTo(State.PART);
-        assertThat(look(id).plateNo()).isEqualTo("1234");
-        assertThat(out.getAll()).contains("skipped=1");
+        assertThat(calls).as("3 写り＋分块 2 回×4").isEqualTo(3 + 2 * 4);
+        s.end(id, 2, null);
+        s.end(id, 6, null);
+        assertThat(look(id).state()).isEqualTo(State.NONE);
     }
 
     @Test
-    void まだ答えられない回は_遅くても読む() {
-        UUID id = begin(s);
-        answers.add(kana("12-34"));
-        s.frame(id, 6, JPEG);    // 補助だけでは答えない
+    void 分块も日の上限の内で数える() {
+        YardPlateLookService small = service(true, 3);
+        UUID id = begin(small);
         answers.add(nothing());
-        s.frame(id, 2, JPEG);
-        clock.advance(YardPlateLookService.QUICK.minusMillis(100));
-        answers.add(full("12-34"));
-        s.frame(id, 2, JPEG);
-        assertThat(calls).isEqualTo(3);
-        assertThat(look(id).plateNo()).isEqualTo("1234");
-    }
-
-    @Test
-    void 先読みの回は間に合わない読みを一つだけ残す() {
-        YardPlateLookService pf = service(true, 1000);
-        agentOnline();
-        assertThat(pf.prefetch()).isTrue();
-        UUID id = relay.take().orElseThrow().id();
-        relay.complete(id, true, "2,6", null);
-        answers.add(kana("12-34"));
-        pf.frame(id, 2, JPEG);
-        clock.advance(YardPlateLookService.QUICK.minusMillis(100));
-        answers.add(kana("12-34"));
-        pf.frame(id, 2, JPEG);
-        assertThat(calls).as("誰も聞きに来ない回は、過ぎて最初に読み終えた 1 枚まで答えに入る").isEqualTo(2);
-        pf.frame(id, 2, JPEG);
-        assertThat(calls).as("2 つ目からは捨てる読み").isEqualTo(2);
-    }
-
-    @Test
-    void 間に合わない読み直しはせず_全景の読みをすぐ答えに入れる() {
-        UUID id = begin(s);
-        hold = true;
-        s.frame(id, 2, JPEG);
-        clock.advance(YardPlateLookService.QUICK.minusMillis(500));
-        answers.add(boxed("12-34"));
-        queued.forEach(Runnable::run);
-        assertThat(calls).as("切り抜きの読み直しは始めない").isEqualTo(1);
-        assertThat(look(id).plateNo()).as("読めた分は失わない").isEqualTo("1234");
-    }
-
-    @Test
-    void 読まなかった写りは日の上限に数えない_撮り終えれば締まる() {
-        YardPlateLookService capped = service(true, 2);
-        UUID id = begin(capped);
-        answers.add(kana("12-34"));
-        capped.frame(id, 2, JPEG);
-        clock.advance(YardPlateLookService.QUICK.minusMillis(100));
-        for (int i = 0; i < 3; i++) assertThat(capped.frame(id, 2, JPEG)).as("上限 2 のまま %d", i).isTrue();
-        assertThat(calls).isEqualTo(1);
-        capped.end(id, 2, null);
-        capped.end(id, 6, null);
-        assertThat(capped.look(id).orElseThrow().state()).as("7 秒を待たずに締まる").isEqualTo(State.PART);
+        small.frame(id, 2, JPEG);
+        assertThat(calls).as("全景 1＋上限の残り 2 区画だけ").isEqualTo(3);
     }
 
     @Test
