@@ -133,9 +133,12 @@ describe('vite:preloadError を受ける', () => {
 
 describe('画面の ErrorBoundary が描くもの', () => {
   const chunk = new TypeError('Failed to fetch dynamically imported module');
-  it('読み直し中は何も描かない・読み直しても来ないなら新しい版の案内・関係ない失敗は従来どおり', () => {
-    expect(staleChunkErrorView(chunk, 'reloading')).toBe('none');
-    expect(staleChunkErrorView(new Error('巻き添え'), 'reloading')).toBe('none');
+  it('🔴 読み直し中も白くしない —— 「このページを離れますか」で留まられたら読み直しは起きないので、説明と「再読み込み」を出しておく', () => {
+    expect(staleChunkErrorView(chunk, 'reloading')).toBe('stale');
+    expect(staleChunkErrorView(new Error('巻き添え（import が undefined）'), 'reloading')).toBe('stale');
+  });
+
+  it('読み直しても来ないなら新しい版の案内・関係ない失敗は従来どおり', () => {
     expect(staleChunkErrorView(chunk, 'gave-up')).toBe('stale');
     expect(staleChunkErrorView(new Error('x'), 'not-chunk')).toBe('generic');
   });

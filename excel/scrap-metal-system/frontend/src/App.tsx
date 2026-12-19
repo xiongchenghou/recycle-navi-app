@@ -104,7 +104,6 @@ class ErrorBoundary extends Component<{
   render() {
     if (this.state.hasError) {
       const view = staleChunkErrorView(this.state.error, this.state.chunk);
-      if (view === 'none') return null;
       const stale = view === 'stale';
       return (
         <div className="flex flex-col items-center justify-center h-screen text-content p-8" style={{ backgroundColor: 'rgb(var(--layout-bg))' }} data-testid={stale ? 'app-error-stale' : 'app-error'}>

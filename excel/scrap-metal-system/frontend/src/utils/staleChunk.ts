@@ -70,11 +70,14 @@ export function staleChunkReloadPending(): boolean {
 }
 
 /**
- * 画面の ErrorBoundary が何を描くか。'none' = 読み直し中なので何も描かない（すぐ消える）・
- * 'stale' = 読み直しても塊が来ない（新しい版の案内）・'generic' = 塊と関係ない失敗（従来の画面）。
+ * 画面の ErrorBoundary が何を描くか。'stale' = 新しい版の案内（説明と「再読み込み」）・'generic' = 塊と関係ない失敗（従来の画面）。
+ *
+ * <p>🔴 読み直しを頼んだ後（'reloading'）も 'stale' を描く。何も描かないと、未保存の伝票などで
+ * 「このページを離れますか」に「留まる」を押されたとき読み直しが起きず、出口の無い白画面になる
+ * （A 審査 2026-12-20）。読み直しが通れば、この画面はすぐ消える。</p>
  */
-export function staleChunkErrorView(error: unknown, outcome: StaleChunkOutcome | 'not-chunk'): 'none' | 'stale' | 'generic' {
-  if (outcome === 'reloading') return 'none';
+export function staleChunkErrorView(error: unknown, outcome: StaleChunkOutcome | 'not-chunk'): 'stale' | 'generic' {
+  if (outcome === 'reloading') return 'stale';
   return isStaleChunkError(error) ? 'stale' : 'generic';
 }
 
