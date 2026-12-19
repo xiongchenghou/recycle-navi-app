@@ -8757,6 +8757,8 @@ export const enUS: Messages = {
   'app.notFound.message': 'Page not found',
   'app.notFound.back': 'Back to order entry',
   'app.error.title': 'Something went wrong',
+  'app.error.staleTitle': "Couldn't load the new version of this page",
+  'app.error.staleHint': 'Press "Reload page". If it still fails, press Ctrl+Shift+R (⌘+Shift+R on Mac).',
   'apiError.generic': 'An error occurred',
   'apiError.network': 'Cannot connect to the server',
   'apiError.timeout': 'No response from the server. Check the connection and try again.',

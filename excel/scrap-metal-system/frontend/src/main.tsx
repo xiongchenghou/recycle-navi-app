@@ -7,9 +7,13 @@ import { startLongTaskBreadcrumbs } from './utils/printBreadcrumbs';
 import { LOCALES, loadLocale, resolveLocale } from './i18n';
 import { useLayoutStore } from './stores/useLayoutStore';
 import { startApp } from './boot/startApp';
+import { installStaleChunkRecovery } from './utils/staleChunk';
 
 // 1 秒を超えて主線程が占有されたら、固まりが解けた時点で面包屑へ 1 行残す（2026-09-25 本番の固まり調査）
 startLongTaskBreadcrumbs();
+
+// 発布で消えた塊を古い画面が読みに行ったら一度だけ読み直す（App の塊を読む前に付ける・utils/staleChunk.ts）
+installStaleChunkRecovery(window);
 
 /**
  * B6（2026-11-18）: 言語表は言語ごとの塊。今の言語の表を読んでから描く —— 先に描くと一瞬日本語が出て中文へ跳ぶ。

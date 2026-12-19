@@ -8771,6 +8771,8 @@ export const jaJP = {
   'app.notFound.message': 'ページが見つかりません',
   'app.notFound.back': '伝票入力へ戻る',
   'app.error.title': 'エラーが発生しました',
+  'app.error.staleTitle': '新しい版の画面を読み込めませんでした',
+  'app.error.staleHint': '「ページを再読み込み」を押してください。直らないときは Ctrl＋Shift＋R（Mac は ⌘＋Shift＋R）で読み込み直してください。',
   'apiError.generic': 'エラーが発生しました',
   'apiError.network': 'サーバーに接続できません',
   'apiError.timeout': 'サーバーから応答がありません。通信を確かめて、もう一度押してください',

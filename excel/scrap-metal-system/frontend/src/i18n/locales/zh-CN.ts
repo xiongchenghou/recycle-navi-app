@@ -8757,6 +8757,8 @@ export const zhCN: Messages = {
   'app.notFound.message': '找不到这个页面',
   'app.notFound.back': '返回订单录入',
   'app.error.title': '页面发生错误',
+  'app.error.staleTitle': '新版本的页面没有加载出来',
+  'app.error.staleHint': '请点「重新加载页面」。仍不行请按 Ctrl＋Shift＋R（Mac 为 ⌘＋Shift＋R）强制刷新。',
   'apiError.generic': '发生错误',
   'apiError.network': '无法连接服务器',
   'apiError.timeout': '服务器没有回应。请检查网络后再按一次',
