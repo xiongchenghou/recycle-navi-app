@@ -367,6 +367,18 @@ public class SlipController {
         return ResponseEntity.ok(slip);
     }
 
+    /**
+     * 一键「訂正（編集に戻す）」（大王 2026-12-20 問答卡）: 記入済み・印刷済みを 1 手で SAVED へ。
+     * <b>全員（ADMIN/OPERATOR）</b>・理由なし。body: {@code {version}}（任意）
+     */
+    @PostMapping("/{id}/reopen-for-edit")
+    @RequireRole({"ADMIN", "OPERATOR"})
+    public ResponseEntity<SlipDTO> reopenForEdit(@PathVariable Long id,
+            @RequestBody(required = false) Map<String, Object> body, HttpServletRequest http) {
+        Integer version = body != null && body.get("version") instanceof Number n ? n.intValue() : null;
+        return ResponseEntity.ok(slipService.reopenForEdit(id, version, afterChangeActor(http)));
+    }
+
     @PatchMapping("/{id}/cancel-print")
     public ResponseEntity<SlipDTO> cancelPrint(@PathVariable Long id) {
         return ResponseEntity.ok(slipService.cancelPrint(id));

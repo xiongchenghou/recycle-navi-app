@@ -4304,6 +4304,48 @@ public class SlipService {
         }
     }
 
+    /** 一键訂正で出納帳から外すときの理由（cash_audit_log・日結の「結算後の変更」に出る） */
+    static final String REOPEN_LEDGER_REASON = "訂正のため編集に戻す";
+
+    /**
+     * 一键「訂正（編集に戻す）」（大王 2026-12-20 問答卡）: 記入済み・印刷済みの伝票を 1 手で SAVED へ戻す。
+     * 記入済みは出納帳から外し（在庫・未払の買掛金も戻す・CANCEL の監査は日結の「結算後の変更」に出る）、
+     * 続けて印刷取消と同じ処理。理由は求めない（誰が・いつ・何の状態からは監査 REOPEN_FOR_EDIT に残る）。
+     * 全員（ADMIN/OPERATOR）・日結済の日も止めない・番号と伝票の日時は動かさない・快照は消さない。
+     * 止めるのは: 作廃・本当の支払の配分がある買掛金・請求書／入金のある販売（{@link #cancelPrint} の門）。
+     */
+    public SlipDTO reopenForEdit(Long id, Integer version, String operator) {
+        Slip slip = slipMapper.selectById(id);
+        if (slip == null) throw new ResourceNotFoundException("伝票未找到: " + id);
+        if (version != null && !version.equals(slip.getVersion())) {
+            throw new SlipConflictException(CONFLICT_MSG);
+        }
+        String status = slip.getStatus();
+        if ("SAVED".equals(status)) {
+            loadItems(slip);
+            return toDTO(slip);
+        }
+        if ("VOID".equals(status)) {
+            throw new IllegalStateException("作廃済みの伝票は編集に戻せません。先に復元してください（伝票No." + slip.getSlipNo() + "）");
+        }
+        if (!"PRINTED".equals(status) && !"LEDGER_CONFIRMED".equals(status)) {
+            throw new IllegalStateException("この状態の伝票は編集に戻せません（現状: " + status + "）");
+        }
+        if ("SALE".equals(slip.getSlipType())) receivableEditGuard.assertCanReopen(slip);
+        if ("LEDGER_CONFIRMED".equals(status)) {
+            cashManagementService.assertNoRealPaymentForAfterChange(slip);
+            if (cashLedgerEntryMapper.findBySlipId(id) == null) {
+                throw new IllegalStateException("出納帳の記録が見つからないため編集に戻せません（伝票No." + slip.getSlipNo() + "）");
+            }
+            cashManagementService.cancelLedgerBySlipId(id, operator, REOPEN_LEDGER_REASON);
+        }
+        Slip printed = slipMapper.selectById(id);
+        SlipDTO reopened = cancelPrint(id);
+        slipAuditService.logAction(printed, "REOPEN_FOR_EDIT",
+                Slip.builder().id(slip.getId()).slipNo(slip.getSlipNo()).status(status).build(), operator);
+        return reopened;
+    }
+
     /**
      * 印刷取消: PRINTED → SAVED
      */
