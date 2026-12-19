@@ -294,8 +294,9 @@ function StatusBadge({
       return <span className={`${base} accent-blue-bg accent-blue border accent-blue-border`}>{t('history.status.saved')}</span>;
     case 'PRINTED':
       if (method === 'CASH') {
+        // 現金の印刷済みは「まだ出納帳へ入っていない」。緑の「現金済」は払い終わりに読まれた（大王 2026-12-20 No.105586）
         return (
-          <span className={`${base} accent-green-bg accent-green border accent-green-border`}>{t('history.status.cashPaid')}</span>
+          <span className={`${base} accent-indigo-bg accent-indigo border accent-indigo-border`}>{t('history.status.cashPaid')}</span>
         );
       } else if (method === 'MONTHLY') {
         return (
@@ -3203,7 +3204,8 @@ export default function TransactionHistory() {
               </button>
             )}
             {/* ホバー時のみ: 編集 + コピー + 作廃/復元 */}
-            {slip.status !== 'VOID' && slip.status !== 'LEDGER_CONFIRMED' && (
+            {/* 記入済みも開ける —— 開単の「編集に戻す」が出納帳から外して直せる（大王 2026-12-20） */}
+            {slip.status !== 'VOID' && (
               <button
                 onClick={() => handleEditSlip(slip)}
                 className="system-action p-1 rounded-lg text-content-tertiary hover:text-indigo-600 hover:bg-indigo-500/10 transition-colors opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
@@ -3791,7 +3793,7 @@ export default function TransactionHistory() {
                           {t('history.action.print')}
                         </button>
                       )}
-                      {slip.status !== 'VOID' && slip.status !== 'LEDGER_CONFIRMED' && (
+                      {slip.status !== 'VOID' && (
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -4775,7 +4777,7 @@ export default function TransactionHistory() {
                     {t('history.action.markPrinted')}
                   </button>
                 )}
-                {detailSlip.status !== 'VOID' && detailSlip.status !== 'LEDGER_CONFIRMED' && (
+                {detailSlip.status !== 'VOID' && (
                   <button
                     onClick={() => {
                       handleEditSlip(detailSlip);

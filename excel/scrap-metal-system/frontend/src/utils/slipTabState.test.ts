@@ -377,8 +377,9 @@ describe('getLockedToolbarActions — ロック後の操作行列', () => {
       .toEqual({ primary: null, editReturn: true, voidTransaction: false });
     expect(getActions(locked({ slipType: 'SALE' })))
       .toEqual({ primary: null, editReturn: true, voidTransaction: false });
+    // 記入済みも「編集に戻す」が出る（大王 2026-12-20・08-09「作廃だけ」を覆す）
     expect(getActions(locked({ slipStatus: 'LEDGER_CONFIRMED', slipType: 'PURCHASE' })))
-      .toEqual({ primary: null, editReturn: false, voidTransaction: true });
+      .toEqual({ primary: null, editReturn: true, voidTransaction: true });
     expect(getActions(locked({ slipStatus: 'VOID', slipType: 'SALE', saleRecordState: 'confirmed' })))
       .toEqual({ primary: null, editReturn: false, voidTransaction: false });
   });
@@ -389,7 +390,7 @@ describe('getLockedToolbarActions — ロック後の操作行列', () => {
       .toEqual({ primary: 'payLater', editReturn: true, voidTransaction: false });
     // 払った後（記入済）は他の現金伝票と同じ
     expect(getActions(locked({ slipStatus: 'LEDGER_CONFIRMED', slipType: 'PURCHASE', paymentMethod: 'PAY_LATER' })))
-      .toEqual({ primary: null, editReturn: false, voidTransaction: true });
+      .toEqual({ primary: null, editReturn: true, voidTransaction: true });
   });
 });
 

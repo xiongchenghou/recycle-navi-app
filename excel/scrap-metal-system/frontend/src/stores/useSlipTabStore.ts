@@ -991,7 +991,14 @@ export const useSlipTabStore = create<SlipTabStore>((set, get) => {
 
     addTabFromSlip: (slip: Slip, opts?: { returnTo?: string | null; continuation?: Slip[] }) => {
       // 同一伝票が既にタブで開かれている場合、そのタブをアクティブにする
-      const existing = get().tabs.find(t => t.savedSlipId === slip.id);
+      const found = get().tabs.find(t => t.savedSlipId === slip.id);
+      // 🔴 開いたままのタブが服务器より古い（出納帳の取消・編集に戻す・別 PC の訂正で版数が進んだ）なら、
+      //    手を付けていない限り服务器の今の伝票で作り直す。切り替えるだけだと「記入済」の判子と閲覧モードが
+      //    残り、直せない（大王 2026-12-20 No.105586）。手を入れたタブは従来どおり切り替えるだけ
+      const stale = found != null && !found.isDirty && typeof slip.version === 'number'
+        && found.savedSlipVersion != null && found.savedSlipVersion !== slip.version;
+      const replaceTabId = stale ? found.id : null;
+      const existing = stale ? undefined : found;
       if (existing) {
         const saleRecordState = slip.slipType === 'SALE'
           ? (slip.saleConfirmedAt ? 'confirmed' as const : 'unconfirmed' as const)
@@ -1133,6 +1140,17 @@ export const useSlipTabStore = create<SlipTabStore>((set, get) => {
         newTab.taxAmount = all.reduce((a, x) => a + (x.taxAmount ?? 0), 0);
       }
 
+      if (replaceTabId) {
+        // 同じ位置へ差し替える（タブの並びを動かさない）。帰り道は今回の画面のもの、無ければ元のタブのもの
+        const prev = get().tabs.find(t => t.id === replaceTabId);
+        if (opts?.returnTo === undefined && prev?.returnTo !== undefined) newTab.returnTo = prev.returnTo;
+        set(state => ({
+          tabs: closeInactiveSelectors(state.tabs.map(t => t.id === replaceTabId ? newTab : t), newTab.id),
+          tabOrder: state.tabOrder.map(id => id === replaceTabId ? newTab.id : id),
+          activeTabId: newTab.id,
+        }));
+        return 'new';
+      }
       set(state => ({
         tabs: [...closeInactiveSelectors(state.tabs, newTab.id), newTab],
         tabOrder: [...state.tabOrder, newTab.id],

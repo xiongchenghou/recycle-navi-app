@@ -4195,7 +4195,7 @@ export const enUS: Messages = {
   'history.payment.transfer': 'Bank transfer',
   'history.status.saved': 'Saved',
   'history.status.printed': 'Printed',
-  'history.status.cashPaid': 'Cash paid',
+  'history.status.cashPaid': 'Printed · not in cash book',
   'history.status.accounted': 'Recorded as sale',
   'history.status.printedUnaccounted': 'Printed · not recorded as sale',
   'history.status.ledger': 'In cash ledger',

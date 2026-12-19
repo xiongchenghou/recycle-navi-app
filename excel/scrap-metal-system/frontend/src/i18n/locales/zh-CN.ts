@@ -4195,7 +4195,7 @@ export const zhCN: Messages = {
   'history.payment.transfer': '转账',
   'history.status.saved': '已保存',
   'history.status.printed': '已打印',
-  'history.status.cashPaid': '现金已付',
+  'history.status.cashPaid': '已打印 · 未记账',
   'history.status.accounted': '已计入销售',
   'history.status.printedUnaccounted': '已打印 · 未计入销售',
   'history.status.ledger': '已记入出纳账',

@@ -578,7 +578,8 @@ export function getLockedToolbarActions(tab: SlipTabState): LockedToolbarActions
     return { primary: null, editReturn: false, voidTransaction: false };
   }
   if (state === 'confirmed') {
-    return { primary: null, editReturn: false, voidTransaction: true };
+    // 記入済みでも 1 手で編集に戻せる（大王 2026-12-20 問答卡・08-09「作廃だけ」を覆す）。出納帳から外すのは後端
+    return { primary: null, editReturn: true, voidTransaction: true };
   }
   if (tab.slipStatus === 'PRINTED') {
     return {
@@ -609,6 +610,9 @@ export function confirmsSaleRecordState(status: string | undefined): boolean {
 /** 「編集に戻す」で維持される業務状態を取引区分ごとに明記する。 */
 export function getEditReturnMessage(tab: SlipTabState): string {
   const lead = '伝票のロックを解除して再編集できるようにします。修正後は再度印刷してください。';
+  if (tab.slipStatus === 'LEDGER_CONFIRMED') {
+    return `${lead}出納帳の記録も取り消します（在庫・未払の買掛金も戻ります）。直したら刷り直して、もう一度出納帳へ記入してください。`;
+  }
   if (tab.slipType !== 'SALE') {
     return `${lead}必要に応じて出納帳へ記入してください。`;
   }

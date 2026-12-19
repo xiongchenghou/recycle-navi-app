@@ -4203,7 +4203,7 @@ export const jaJP = {
   'history.payment.transfer': '振込',
   'history.status.saved': '保存済',
   'history.status.printed': '印刷済',
-  'history.status.cashPaid': '現金済',
+  'history.status.cashPaid': '印刷済・未記入',
   'history.status.accounted': '計上済',
   'history.status.printedUnaccounted': '印刷済・未計上',
   'history.status.ledger': '記入済',

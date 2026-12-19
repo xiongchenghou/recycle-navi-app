@@ -6726,11 +6726,12 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
       // ここが「編集に戻す」の入口なので、この直後の保存が通るかはこの1行に懸かっている。
       // 🔴 続き伝票（BOARD #34）は束ごと戻す（0 の 09-26 指示）。続きを先に、1 枚目を最後に ——
       //    途中で失敗したら 1 枚目は印刷済みのまま＝画面も「印刷済み」のままで、食い違いを画面に出さない
+      //    記入済みも同じ口（reopen-for-edit）で 1 手：後端が出納帳から外してから印刷取消する（大王 2026-12-20）
       for (const g of groupSlipsOfTab(tab).filter(x => x.seq > 1)) {
-        const r2 = await slipApi.cancelPrint(g.id);
+        const r2 = await slipApi.reopenForEdit(g.id);
         setContinuationStatus(tabId, g.id, r2.data?.status ?? 'SAVED', r2.data?.version);
       }
-      const res = await slipApi.cancelPrint(tab.savedSlipId);
+      const res = await slipApi.reopenForEdit(tab.savedSlipId);
       syncVersion(tabId, res.data?.version);
       setSlipStatus(tabId, 'SAVED');
       toast.success(t('slip.toast.backToEdit', { no: String(tab.savedSlipNo) }));

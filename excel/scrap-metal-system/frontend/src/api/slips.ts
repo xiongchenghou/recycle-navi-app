@@ -186,6 +186,8 @@ export const slipApi = {
       },
     }),
   cancelPrint: (id: number) => client.patch<Slip>(`/slips/${id}/cancel-print`),
+  /** 一键訂正（大王 2026-12-20）: 記入済み・印刷済みを 1 手で SAVED へ（記入済みは出納帳から外す） */
+  reopenForEdit: (id: number) => client.post<Slip>(`/slips/${id}/reopen-for-edit`, {}),
   /** unprintedOnly: 拆単を元へ戻すときの自動の作廃。紙が出た枚はサーバが 409 で断る */
   delete: (id: number, reason?: string, operator?: string, opts?: { unprintedOnly?: boolean }) =>
     client.delete(`/slips/${id}`, { data: { reason, operator, ...(opts?.unprintedOnly ? { unprintedOnly: 'true' } : {}) } }),
