@@ -56,10 +56,12 @@ class SlipCorrectionSlackCardTest {
         var c = SlipCorrectionSlackCard.build(new Event(Kind.VOID, slip("PURCHASE", "129530", List.of()), null, ORIG,
                 "佐藤", AT, "重量の打ち間違い"), TOTALS, ORIG.toLocalDate());
         JsonNode p = json(c);
-        assertThat(p.at("/blocks/0/type").asText()).isEqualTo("rich_text");
-        assertThat(p.at("/blocks/0/elements/0/elements/0/text").asText()).isEqualTo("2026年10月18日（日） 10:00");
-        assertThat(p.at("/blocks/0/elements/0/elements/1/text").asText()).isEqualTo("　No.101565");
-        assertThat(p.at("/blocks/1/text/text").asText()).isEqualTo("⚠️ 作廃 ¥129,530");
+        // 🔴 top-level に blocks を置かない（在ると手機の通知がその先頭を読む・12-20 問答卡 B）。日付の行は色帯の一番上
+        assertThat(p.has("blocks")).isFalse();
+        assertThat(p.at("/attachments/0/blocks/0/type").asText()).isEqualTo("rich_text");
+        assertThat(p.at("/attachments/0/blocks/0/elements/0/elements/0/text").asText()).isEqualTo("2026年10月18日（日） 10:00");
+        assertThat(p.at("/attachments/0/blocks/0/elements/0/elements/1/text").asText()).isEqualTo("　No.101565");
+        assertThat(p.at("/text").asText()).startsWith("【作廃】買取 ¥129,530 架空 一郎 様");
         assertThat(p.at("/attachments/0/color").asText()).isEqualTo("#e01e3c");
         assertThat(c.route()).isEqualTo(SlipSlackCard.ROUTE_PURCHASE);
         assertThat(p.at("/text").asText()).isEqualTo("【作廃】買取 ¥129,530 架空 一郎 様\nNo.101565・原カード 19:09");
@@ -74,7 +76,7 @@ class SlipCorrectionSlackCardTest {
         var c = SlipCorrectionSlackCard.build(new Event(Kind.DELETE, slip("SALE", "1155000", List.of()), null, ORIG,
                 null, AT, null), TOTALS);
         assertThat(c.route()).isEqualTo(SlipSlackCard.ROUTE_SALE);
-        assertThat(c.payloadJson()).contains("🗑 削除 ¥1,155,000").contains("🟠 販売").doesNotContain("理由");
+        assertThat(c.payloadJson()).contains("【削除】販売 ¥1,155,000").contains("🟠 販売").doesNotContain("理由");
         assertThat(c.fallbackText()).startsWith("【削除】販売 ¥1,155,000 架空 一郎 様\n");
     }
 
@@ -83,7 +85,7 @@ class SlipCorrectionSlackCardTest {
     void cancelPrintCard() {
         var c = SlipCorrectionSlackCard.build(new Event(Kind.CANCEL_PRINT, slip("PURCHASE", "86400", List.of()), null, ORIG,
                 "鈴木", AT, null), TOTALS);
-        assertThat(c.payloadJson()).contains("↩️ 印刷取消 ¥86,400").contains("累計から ¥86,400 を外しました")
+        assertThat(c.payloadJson()).contains("【印刷取消】買取 ¥86,400").contains("累計から ¥86,400 を外しました")
                 .contains("印刷し直したら新しいカードを送ります");
     }
 
@@ -92,7 +94,7 @@ class SlipCorrectionSlackCardTest {
     void restoreCard() throws Exception {
         var c = SlipCorrectionSlackCard.build(new Event(Kind.RESTORE, slip("PURCHASE", "129530", List.of()), null, ORIG,
                 "佐藤", AT, null), TOTALS);
-        assertThat(json(c).at("/blocks/1/text/text").asText()).isEqualTo("♻️ 復元 ¥129,530");
+        assertThat(json(c).at("/text").asText()).startsWith("【復元】買取 ¥129,530 架空 一郎 様");
         assertThat(c.payloadJson()).contains("累計に ¥129,530 を戻しました").contains("有効に戻りました")
                 .contains("🖊 復元：佐藤 19:32").contains("#e01e3c");
     }
@@ -105,7 +107,7 @@ class SlipCorrectionSlackCardTest {
         SlipDTO after = slip("PURCHASE", "118180", List.of(item("一本線", "74.5", "1490", "111005"),
                 item("真鍮", "10", "800", "8000"), item("真鍮 ナマコ", "0.5", "350", "175")));
         var c = SlipCorrectionSlackCard.build(new Event(Kind.EDIT, after, before, ORIG, "佐藤", AT, null), TOTALS, ORIG.toLocalDate());
-        assertThat(json(c).at("/blocks/1/text/text").asText()).isEqualTo("✏️ 訂正 ¥129,530 → ¥118,180");
+        assertThat(json(c).at("/text").asText()).startsWith("【訂正】買取 ¥129,530→¥118,180 架空 一郎 様");
         assertThat(c.payloadJson()).contains("印刷後に内容が変わりました（−¥11,350）")
                 .contains("🔁 一本線").contains("82.0 kg").contains("74.5 kg")
                 .contains("➖ 雑線").contains("（行を削除）").contains("➕ 真鍮 ナマコ").contains("（追加）")
@@ -172,13 +174,15 @@ class SlipCorrectionSlackCardTest {
         var c = SlipCorrectionSlackCard.build(new Event(Kind.VOID, slip("PURCHASE", "129530", List.of()), null, ORIG,
                 "佐藤", AT, "x"), TOTALS, ORIG.toLocalDate());
         JsonNode atts = json(c).at("/attachments/0/blocks");
-        assertThat(atts.get(0).get("type").asText()).isEqualTo("rich_text");
-        assertThat(atts.at("/0/elements/0/elements/0/text").asText()).isEqualTo("🔵 買取　この伝票は無効になりました");
-        assertThat(atts.at("/0/elements/0/elements/0/style/bold").asBoolean()).isTrue();
+        // 色帯の一番上は取引日と番号の行（12-20 問答卡 B）、その次に知らせ
+        assertThat(atts.at("/0/elements/0/elements/0/text").asText()).isEqualTo("2026年10月18日（日） 10:00");
+        assertThat(atts.get(1).get("type").asText()).isEqualTo("rich_text");
+        assertThat(atts.at("/1/elements/0/elements/0/text").asText()).isEqualTo("🔵 買取　この伝票は無効になりました");
+        assertThat(atts.at("/1/elements/0/elements/0/style/bold").asBoolean()).isTrue();
         JsonNode last = atts.get(atts.size() - 1);
         assertThat(last.get("type").asText()).isEqualTo("context");
         assertThat(last.at("/elements/0/text").asText()).isEqualTo("📉 訂正後 本日 第 42 件 ・ ¥1,665,265");
         atts.forEach(b -> assertThat(b.get("type").asText()).isNotEqualTo("header"));
-        assertThat(json(c).at("/blocks/0/elements/0/elements/0/text").asText()).isEqualTo("2026年10月18日（日） 10:00");
+        assertThat(json(c).has("blocks")).isFalse();
     }
 }

@@ -174,16 +174,13 @@ public final class SlipSlackCard {
         String first = (ctx.dayCount() != null ? "第" + ctx.dayCount() + "件 " : "")
                 + kindLabel + " " + yen(total) + " " + nameOf(slip) + " 様";
         String fallback = lockScreenText(first, slip, today, second);
-        // 手機の通知（ロック画面）は message.text しか読まない。text だけ置くとカードの上に同じ行が
-        // 重複して出る（v2 の不具合）ので、大見出しを top-level blocks に置く —— blocks が在ると
-        // text は画面に出ず通知だけに使われる。残りは色帯の attachment の中。
+        // 手機の通知（ロック画面）は message に blocks が在るとその先頭の block を読み、text を読まない
+        // （12-20 本番の画面で実測: ロック画面に日付の行が出た）。だから top-level に blocks を置かず、
+        // 上 2 行は text にする —— 通知も画面もこの 2 行が一番上（12-20 問答卡 B「普通粗体两行」）。
+        // 取引日と番号の行（10-20 v5 B）は色帯の中の一番上へ移した。
         ObjectNode payload = JSON.createObjectNode();
-        payload.put("text", fallback);
-        // 一番上は伝票の取引日と番号（大王 10-20「将来查的时候，根本不知道是哪一天的订单」草稿 v5 B
-        // https://claude.ai/artifact/MX4oLvioCcVUjkkFUeaMbX）。Slack の送信時刻ではなく transaction_date。
-        ArrayNode top = payload.putArray("blocks");
-        top.add(richText(List.of(dateLine(slip))));
-        top.add(header((ctx.dayCount() != null ? "第" + ctx.dayCount() + "件 " : "") + kindLabel + " " + yen(total)));
+        payload.put("text", messageText(fallback));
+        blocks.insert(0, richText(List.of(dateLine(slip))));
         ObjectNode att = payload.putArray("attachments").addObject();
         att.put("color", sale ? SALE_COLOR : PURCHASE_COLOR);
         att.put("fallback", fallback);
@@ -263,6 +260,14 @@ public final class SlipSlackCard {
         }
         for (String t : tail) if (t != null && !t.isBlank()) line.add(t);
         return line.isEmpty() ? first : first + "\n" + String.join("・", line);
+    }
+
+    /**
+     * message の text（通知と画面の一番上の 2 行）。太字の {@code *} は付けない —— 通知には飾りが効かず
+     * 星号がそのまま出る（裁定 97・10-18 本番で露出）。Slack の決まりで {@code & < >} だけ実体参照にする。
+     */
+    static String messageText(String fallback) {
+        return fallback.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     /** 曜日は自前の表で（Locale の短縮名は JDK の版で揺れる）。DayOfWeek は月曜＝1。 */

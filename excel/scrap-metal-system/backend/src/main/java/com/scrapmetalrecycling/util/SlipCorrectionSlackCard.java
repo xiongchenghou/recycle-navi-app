@@ -36,19 +36,17 @@ public final class SlipCorrectionSlackCard {
     static final int MAX_DIFF_LINES = 5;
 
     public enum Kind {
-        VOID("⚠️", "作廃", "この伝票は無効になりました"),
-        CANCEL_PRINT("↩️", "印刷取消", "印刷を取り消しました。印刷し直したら新しいカードを送ります"),
-        DELETE("🗑", "削除", "この伝票は削除されました"),
+        VOID("作廃", "この伝票は無効になりました"),
+        CANCEL_PRINT("印刷取消", "印刷を取り消しました。印刷し直したら新しいカードを送ります"),
+        DELETE("削除", "この伝票は削除されました"),
         /** 作廃を取り消して印刷済みへ戻した（大王 10-19 問答卡・Codex 査読 P1） */
-        RESTORE("♻️", "復元", "作廃を取り消しました。この伝票は有効に戻りました"),
-        EDIT("✏️", "訂正", null);
+        RESTORE("復元", "作廃を取り消しました。この伝票は有効に戻りました"),
+        EDIT("訂正", null);
 
-        final String icon;
         final String label;
         final String note;
 
-        Kind(String icon, String label, String note) {
-            this.icon = icon;
+        Kind(String label, String note) {
             this.label = label;
             this.note = note;
         }
@@ -82,10 +80,6 @@ public final class SlipCorrectionSlackCard {
         String kindLabel = sale ? "販売" : "買取";
         BigDecimal now = SlipSlackCard.nz(slip.getTotalAmount());
         BigDecimal old = e.before() != null ? SlipSlackCard.nz(e.before().getTotalAmount()) : now;
-
-        String title = e.kind() == Kind.EDIT
-                ? e.kind().icon + " " + e.kind().label + " " + SlipSlackCard.yen(old) + " → " + SlipSlackCard.yen(now)
-                : e.kind().icon + " " + e.kind().label + " " + SlipSlackCard.yen(now);
 
         ArrayNode blocks = JSON.createArrayNode();
         String note = e.kind() == Kind.EDIT ? "印刷後に内容が変わりました（" + signedYen(now.subtract(old)) + "）" : e.kind().note;
@@ -147,12 +141,11 @@ public final class SlipCorrectionSlackCard {
                 slip, today, second,
                 e.originalCardAt() == null ? null : "原カード " + HM.format(e.originalCardAt()));
 
+        // 伝票カードと同じ形（12-20 問答卡 B）: top-level に blocks を置くと通知がその先頭を読むので、
+        // 上 2 行は text（1 行目「【作廃】買取 ¥ 名 様」が大見出しの代わり）、取引日と番号の行（10-20 v5 B）は色帯の一番上へ。
         ObjectNode payload = JSON.createObjectNode();
-        payload.put("text", fallback);
-        // 伝票カードと同じく一番上に取引日と番号（10-20 v5 B）。番号は見出しから外した。
-        ArrayNode top = payload.putArray("blocks");
-        top.add(SlipSlackCard.richText(List.of(SlipSlackCard.dateLine(slip))));
-        top.add(SlipSlackCard.header(title));
+        payload.put("text", SlipSlackCard.messageText(fallback));
+        blocks.insert(0, SlipSlackCard.richText(List.of(SlipSlackCard.dateLine(slip))));
         ObjectNode att = payload.putArray("attachments").addObject();
         att.put("color", CORRECTION_COLOR);
         att.put("fallback", fallback);
