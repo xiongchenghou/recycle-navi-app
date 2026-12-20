@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canDemoTestScan, canSeeDemoReset, demoResetLines, parseDemoStatus } from './demoMode';
+import { canDemoTestScan, canSeeDemoReset, demoResetLines, demoSkipsPinPrompt, parseDemoStatus, pinSetupStep } from './demoMode';
 
 describe('演示套件の判断（本番は全部「出さない」）', () => {
   it('公開口は demoMode が true のときだけデモ。形が違えば本番扱い', () => {
@@ -31,5 +31,22 @@ describe('演示套件の判断（本番は全部「出さない」）', () => {
       { key: 'demo.reset.customers', count: 3 },
     ]);
     expect(demoResetLines({ slips: 0, idDocuments: -1, customers: 2.7 }).map(l => l.count)).toEqual([0, 0, 2]);
+  });
+
+  it('PIN の強制設定: 本番は従来どおり /set-pin・デモだけ送らない・答え待ちは描かない', () => {
+    expect(pinSetupStep(false, false, false)).toBe('set-pin');
+    expect(pinSetupStep(false, false, true)).toBe('skip');
+    expect(pinSetupStep(false, false, null)).toBe('wait');
+    // PIN を持つ人・停止中は対象外（デモか否かを待たない）
+    expect(pinSetupStep(true, false, null)).toBeNull();
+    expect(pinSetupStep(true, false, false)).toBeNull();
+    expect(pinSetupStep(false, true, false)).toBeNull();
+  });
+
+  it('デモで PIN を持たない人だけ守る画面でも聞かない・本番は常に聞く', () => {
+    expect(demoSkipsPinPrompt(false, true)).toBe(true);
+    expect(demoSkipsPinPrompt(true, true)).toBe(false);
+    expect(demoSkipsPinPrompt(false, false)).toBe(false);
+    expect(demoSkipsPinPrompt(false, null)).toBe(false);
   });
 });

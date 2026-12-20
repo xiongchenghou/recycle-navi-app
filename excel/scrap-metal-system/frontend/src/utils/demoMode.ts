@@ -28,3 +28,29 @@ export function demoResetLines(p: { slips: number; idDocuments: number; customer
     { key: 'demo.reset.customers', count: Math.max(0, p.customers | 0) },
   ];
 }
+
+/**
+ * PIN の強制設定をどう扱うか（PinGate の ① だけが読む）。
+ *
+ * <p>デモ環境では、PIN を持たないアカウントに <b>/set-pin を強制しない</b>（来訪者が触る前に設定画面で
+ * 足止めされるため・2026-12-20 演示机验收で判明）。本番（demo=false）は従来どおり 'set-pin'。</p>
+ *
+ * <p>デモか否かの答えが<b>まだ来ていない</b>（null）間は 'wait'＝何も描かない。先に /set-pin へ送ると
+ * 答えが来ても戻れない。待つのは PIN の無いアカウントだけ（PIN のある人・停止中は従来どおり素通り）。</p>
+ *
+ * @returns null＝強制設定の対象外 / 'set-pin'＝送る / 'wait'＝答え待ち / 'skip'＝デモなので送らない
+ */
+export function pinSetupStep(hasPin: boolean, paused: boolean, demo: boolean | null):
+  null | 'set-pin' | 'wait' | 'skip' {
+  if (hasPin || paused) return null;
+  if (demo === null) return 'wait';
+  return demo ? 'skip' : 'set-pin';
+}
+
+/**
+ * デモ環境で PIN を持たない人には、守る画面でも PIN を聞かない（聞いても答えられる PIN が無い）。
+ * 自分で PIN を設定した人は本番と同じく聞かれる。本番（demo≠true）は常に false。
+ */
+export function demoSkipsPinPrompt(hasPin: boolean, demo: boolean | null): boolean {
+  return demo === true && !hasPin;
+}

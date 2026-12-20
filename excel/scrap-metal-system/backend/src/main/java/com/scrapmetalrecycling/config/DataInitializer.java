@@ -17,11 +17,15 @@ import com.scrapmetalrecycling.service.AuthService;
 import com.scrapmetalrecycling.service.CustomerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.function.Supplier;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +45,10 @@ public class DataInitializer implements CommandLineRunner {
     private final CustomerService customerService;
     private final JdbcTemplate jdbcTemplate;
     private final AuthService authService;
+
+    /** 空の DB に作る最初の操作員のパスワード（{@link #initialOperatorPassword}）。final にしない＝構築子は 1 つのまま */
+    @Value("${app.initial-operator-password:}")
+    private String initialOperatorPassword;
 
     @Override
     public void run(String... args) {
@@ -317,14 +325,52 @@ public class DataInitializer implements CommandLineRunner {
         productMapper.update(null, uw);
     }
 
-    private void initializeOperators() {
-        String defaultHash = authService.hashPassword("password123");
-        List<Operator> operators = Arrays.asList(
-                Operator.builder().name("四本松 里佳").loginCode("rika").passwordHash(defaultHash).role("OPERATOR").active(true).mustChangePassword(true).build(),
-                Operator.builder().name("塚田 龍偉").loginCode("ryui").passwordHash(defaultHash).role("OPERATOR").active(true).mustChangePassword(true).build(),
-                Operator.builder().name("四本松 誠").loginCode("makoto").passwordHash(defaultHash).role("ADMIN").active(true).mustChangePassword(true).build()
+    /**
+     * 空の DB に入れる最初の操作員。<b>実在の人名を書かない</b>（公開リポジトリ・演示機で来訪者の目に触れる）。
+     * 本番は既に操作員が居るのでここは走らない。
+     */
+    static List<Operator> defaultOperators(String passwordHash) {
+        return Arrays.asList(
+                Operator.builder().name("デモ 管理者").loginCode("demo").passwordHash(passwordHash).role("ADMIN").active(true).mustChangePassword(true).build(),
+                Operator.builder().name("見本 一郎").loginCode("staff1").passwordHash(passwordHash).role("OPERATOR").active(true).mustChangePassword(true).build(),
+                Operator.builder().name("見本 花子").loginCode("staff2").passwordHash(passwordHash).role("OPERATOR").active(true).mustChangePassword(true).build()
         );
+    }
 
+    /** 手元開発の初期パスワード（初回ログインで変更を強制）。デモ機では使わない */
+    static final String LOCAL_DEV_INITIAL_PASSWORD = "password123";
+
+    /**
+     * 最初の操作員に付けるパスワード。
+     * <ol>
+     *   <li>{@code APP_INITIAL_OPERATOR_PASSWORD} が在ればそれ（デモ機は建機スクリプトが機内で生成して .env に置く）</li>
+     *   <li>無くて DEMO_MODE なら<b>公開の既定値を使わず</b>乱数（誰も知らない＝その操作員ではログインできない。
+     *       値はログに出さない）</li>
+     *   <li>それ以外（手元開発）は従来どおり {@link #LOCAL_DEV_INITIAL_PASSWORD}</li>
+     * </ol>
+     */
+    static String initialOperatorPassword(String configured, boolean demo, Supplier<String> random) {
+        if (configured != null && !configured.isBlank()) return configured;
+        return demo ? random.get() : LOCAL_DEV_INITIAL_PASSWORD;
+    }
+
+    private static String randomPassword() {
+        byte[] b = new byte[24];
+        new SecureRandom().nextBytes(b);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+    }
+
+    private String initialPasswordHash() {
+        boolean demo = DemoMode.isOn();
+        if (demo && (initialOperatorPassword == null || initialOperatorPassword.isBlank())) {
+            log.warn("[DEMO_MODE] APP_INITIAL_OPERATOR_PASSWORD が未設定のため、初期操作員には誰も知らない乱数のパスワードを付けた"
+                    + "（公開の既定値は使わない）。ログインするには .env に設定して DB を作り直すか、パスワードを再設定すること");
+        }
+        return authService.hashPassword(initialOperatorPassword(initialOperatorPassword, demo, DataInitializer::randomPassword));
+    }
+
+    private void initializeOperators() {
+        List<Operator> operators = defaultOperators(initialPasswordHash());
         for (Operator op : operators) {
             operatorMapper.insert(op);
         }
@@ -345,7 +391,7 @@ public class DataInitializer implements CommandLineRunner {
         wrapper.and(w -> w.isNull(Operator::getPasswordHash).or().eq(Operator::getPasswordHash, ""));
         List<Operator> noPassword = operatorMapper.selectList(wrapper);
         if (!noPassword.isEmpty()) {
-            String defaultHash = authService.hashPassword("password123");
+            String defaultHash = initialPasswordHash();
             for (Operator op : noPassword) {
                 op.setPasswordHash(defaultHash);
                 op.setMustChangePassword(true);

@@ -44,9 +44,12 @@ public class DemoResetService {
      * （counter_devices・field_terminals・sw_device_bindings）が外部キーで指すので一緒に残す ——
      * 消すと実演で受付を 1 回した後のリセットが外部キー違反で丸ごと巻き戻る（Codex 査読 P1）。
      * 「残す表 → 消す表」の外部キーが新しく生えたら {@code DemoResetPostgresIntegrationTest} が赤くなる。
+     * 郵便番号表 {@code postal_addresses} は起動時に {@code PostalAddressImporter} が<b>空のときだけ</b>取り込む参照表。
+     * 種まきと同じ ApplicationReady で順不同に走るので、種まきが先だと境目が「空」で記録され、リセットで
+     * 12 万行が全部消えていた（2026-12-20 演示機の验收で発見）。実演で増えない参照表なので残す。
      */
     static final Pattern KEEP = Pattern.compile(
-            "^(flyway_schema_history|demo_seed_watermarks|auth_token_epoch|pin_policy|emergency_.*|operator.*"
+            "^(flyway_schema_history|demo_seed_watermarks|auth_token_epoch|pin_policy|emergency_.*|operator.*|postal_addresses"
                     + "|counter_shifts|sw_principals"
                     + "|.*device.*|.*agent.*|.*terminal.*|.*settings.*|.*_config)$");
 

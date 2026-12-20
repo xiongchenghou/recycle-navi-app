@@ -31,6 +31,21 @@ export function useDemoMode(): boolean {
   return demo;
 }
 
+/**
+ * {@link useDemoMode} と同じだが、答えが来るまで null を返す（「まだ分からない」と「本番」を分けたい所用）。
+ * PinGate が使う —— false で始めると、デモでも一瞬 /set-pin へ送ってしまう。
+ */
+export function useDemoModeKnown(): boolean | null {
+  const [demo, setDemo] = useState<boolean | null>(cached);
+  useEffect(() => {
+    if (cached != null) { setDemo(cached); return; }
+    listeners.add(setDemo);
+    void load();
+    return () => { listeners.delete(setDemo); };
+  }, []);
+  return demo;
+}
+
 /** テスト専用 */
 export function resetDemoModeCacheForTest(): void {
   cached = null; inflight = null; listeners.clear();
