@@ -38,7 +38,6 @@ public final class SlipSlackCard {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final DateTimeFormatter MD = DateTimeFormatter.ofPattern("M/d");
-    private static final DateTimeFormatter HMS = DateTimeFormatter.ofPattern(" HH:mm:ss");
     private static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
     /** 高額の目安（草稿の「💰 高額 30 万円以上」） */
     static final BigDecimal HIGH_AMOUNT = new BigDecimal("300000");
@@ -115,27 +114,23 @@ public final class SlipSlackCard {
         List<String> chips = chips(slip);
         List<List<Run>> items = itemLines(slip, sale);
         List<List<Run>> pay = payLines(slip, sale, total);
-        List<String> stats = statLines(ctx, sale);
+        String progress = progressLine(ctx, sale);
 
+        // 裁定 366（大王 12-20 点頭・草稿 https://claude.ai/artifact/VjY43dHdBXQDncpmbLceb8「改进版」）:
+        // 札 → 客の 1 行 → 付け方 → 明細 1 品目 1 行 → 支払 1 行 → 一番下に本日の累計の灰字。
+        // 大きい字は上の「第N件 買取 ¥金額」1 つだけ（本日累計を大見出しにすると、この伝票の金額と打ち合う）。
         ArrayNode blocks = JSON.createArrayNode();
-        // 本日第 N 件・本日累計はカードの一番上に大見出しで（大王 10-18 草稿 v4 A
-        // https://claude.ai/artifact/CoEYwoNYA2QdMYwtrbLkYR 「很重要，要明显」）。Slack で大きい字は header だけ。
-        // 今月累計は 10-20 v5 B で外した（大王「本月总销售额，还是放到营业日报里去吧」・日報の「今月累計」が受け持つ）。
-        for (String h : progressHeaders(ctx)) blocks.add(header(h));
-        String progressSub = progressSub(ctx, sale);
-        if (progressSub != null) blocks.add(context(progressSub));
-        if (blocks.size() > 0) blocks.add(divider());
+        // 要る事（テスト・強制印刷・初めて・高額）は一番上に太字で 1 行。Slack の rich_text は色を付けられないので絵文字＋太字。
+        if (!badges.isEmpty()) blocks.add(richText(List.of(List.of(Run.b(String.join("　", badges))))));
 
-        List<List<Run>> who = new ArrayList<>();
-        who.add(List.of(Run.b(nameOf(slip)), Run.p(" 様")));
-        if (!badges.isEmpty() || sub != null) {
-            List<Run> line = new ArrayList<>();
-            if (!badges.isEmpty()) line.add(Run.b(String.join("　", badges)));
-            if (sub != null) line.add(Run.p((badges.isEmpty() ? "" : "　") + sub));
-            who.add(line);
-        }
-        blocks.add(richText(who));
-        blocks.add(context(String.join("　　", chips)));
+        List<Run> who = new ArrayList<>(List.of(Run.b(nameOf(slip)), Run.p(" 様")));
+        List<String> whoSub = new ArrayList<>();
+        if (sub != null) whoSub.add(sub);
+        String year = yearLabel(ctx);
+        if (year != null) whoSub.add(year);
+        if (!whoSub.isEmpty()) who.add(Run.p("　" + String.join("・", whoSub)));
+        blocks.add(richText(List.of(who)));
+        if (!chips.isEmpty()) blocks.add(context(String.join("　　", chips)));
 
         if (!items.isEmpty()) {
             blocks.add(divider());
@@ -147,9 +142,9 @@ public final class SlipSlackCard {
         }
         String remarks = slip.getRemarks();
         if (remarks != null && !remarks.isBlank()) blocks.add(context("📝 " + remarks.strip()));
-        if (!stats.isEmpty()) {
+        if (progress != null) {
             blocks.add(divider());
-            for (String st : stats) blocks.add(context(st));
+            blocks.add(context(progress));
         }
 
         // 手機のロック画面は text の先頭 2 行しか見えない（通知が重なると 2 行・裁定 365 大王 12-20 問答卡「A 第几件在最前」
@@ -171,19 +166,19 @@ public final class SlipSlackCard {
         // https://claude.ai/artifact/MX4oLvioCcVUjkkFUeaMbX）。Slack の送信時刻ではなく transaction_date。
         ArrayNode top = payload.putArray("blocks");
         top.add(richText(List.of(dateLine(slip))));
-        top.add(header(kindLabel + " " + yen(total)));
+        top.add(header((ctx.dayCount() != null ? "第" + ctx.dayCount() + "件 " : "") + kindLabel + " " + yen(total)));
         ObjectNode att = payload.putArray("attachments").addObject();
         att.put("color", sale ? SALE_COLOR : PURCHASE_COLOR);
         att.put("fallback", fallback);
         att.set("blocks", blocks);
 
         StringBuilder plain = new StringBuilder(fallback);
-        for (String h : progressHeaders(ctx)) plain.append("\n").append(h);
-        if (progressSub != null) plain.append("\n").append(progressSub);
+        if (!badges.isEmpty()) plain.append("\n").append(String.join(" ", badges));
+        plain.append("\n").append(join(who));
         if (!chips.isEmpty()) plain.append("\n").append(String.join(" ", chips));
         for (List<Run> l : items) plain.append("\n").append(join(l));
         for (List<Run> l : pay) plain.append("\n").append(join(l));
-        for (String st : stats) plain.append("\n").append(st);
+        if (progress != null) plain.append("\n").append(progress);
         try {
             return new Card(sale ? ROUTE_SALE : ROUTE_PURCHASE, plain.toString(), JSON.writeValueAsString(payload));
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
@@ -220,8 +215,9 @@ public final class SlipSlackCard {
     }
 
     /**
-     * 一番上の 1 行:「2026年10月20日（火） 10:15:00　No.100245」（日付と時刻だけ太字）。取引日が無ければ番号だけ（日付を偽らない）。
-     * 時刻は取引日時（Web の伝票は最初に保存した時刻・送信時刻ではない）の時分秒（大王 2026-10-27「每条消息都不知道是几点几分」）。
+     * 一番上の 1 行:「2026年10月20日（火） 10:15　No.100245」（日付と時刻だけ太字）。取引日が無ければ番号だけ（日付を偽らない）。
+     * 時刻は取引日時（Web の伝票は最初に保存した時刻・送信時刻ではない・大王 2026-10-27「每条消息都不知道是几点几分」）。
+     * 秒は裁定 366（草稿「改进版」の 09:12）で落とし、時:分にした。
      * 訂正カードも同じ行を使う。番号が無ければ「No.null」を刷らず日付だけ、両方無ければ「No.—」
      * （空の rich_text は Slack が 400 で弾くので必ず 1 字は出す・A 査読 #1004）。
      */
@@ -230,7 +226,7 @@ public final class SlipSlackCard {
         LocalDateTime d = slip.getTransactionDate();
         if (d == null) return List.of(Run.p(no == null ? "No.—" : no));
         String date = d.getYear() + "年" + d.getMonthValue() + "月" + d.getDayOfMonth() + "日（"
-                + WEEKDAYS[d.getDayOfWeek().getValue() - 1] + "）" + HMS.format(d);
+                + WEEKDAYS[d.getDayOfWeek().getValue() - 1] + "） " + HM.format(d);
         return no == null ? List.of(Run.b(date)) : List.of(Run.b(date), Run.p("　" + no));
     }
 
@@ -269,38 +265,39 @@ public final class SlipSlackCard {
     }
 
     /**
-     * 明細: 品目ごとに「品名」1 行＋「82.0 kg × ¥1,490 ＝ ¥122,180」1 行、最後に合計。
-     * 等幅の枠は手機で幅が足りず 1 行が 2 つに折れたのでやめた。調整行は金額だけ。
+     * 明細: 1 品目 1 行「品名 42.5kg×1,180 ＝ ¥50,150」（裁定 366 ⑤・品名と金額だけ太字）。
+     * Slack は右寄せができないので「＝」で金額をつなぐ。調整行（運賃など）は「品名 ¥金額」だけ。
      */
     static List<List<Run>> itemLines(SlipDTO slip, boolean sale) {
         List<List<Run>> lines = new ArrayList<>();
         if (slip.getItems() == null || slip.getItems().isEmpty()) return lines;
         for (SlipItemDTO it : slip.getItems()) {
             String name = it.getProductName() == null || it.getProductName().isBlank() ? "（品名なし）" : it.getProductName().strip();
-            lines.add(List.of(Run.b(name)));
             if (isAdjustmentRow(it)) {
-                lines.add(List.of(Run.b(yen(it.getAmount()))));
+                lines.add(List.of(Run.b(name), Run.p(" "), Run.b(yen(it.getAmount()))));
             } else {
                 String unit = UnitRule.effective(it.getUnit(), it.getProductName());
-                lines.add(List.of(Run.p(qty(it.getNetWeight()) + " " + unit + " × ¥" + price(it.getUnitPrice()) + " ＝ "),
+                lines.add(List.of(Run.b(name), Run.p(" " + qty(it.getNetWeight()) + unit + "×" + price(it.getUnitPrice()) + " ＝ "),
                         Run.b(yen(it.getAmount()))));
             }
         }
-        String totalQty = com.scrapmetalrecycling.service.NotificationService.quantitySummary(slip);
-        String head = (sale ? "小計" : "合計") + (totalQty == null || totalQty.isBlank() ? "" : " " + totalQty) + " ・ ";
-        lines.add(List.of(Run.p(head), Run.b(yen(sale ? subtotal(slip) : nz(slip.getTotalAmount())))));
         return lines;
     }
 
-    /** 税・印紙・支払。最後の 1 行（お支払額／請求額）だけ太字。 */
+    /**
+     * 支払（裁定 366 ⑥）。買取は 1 行「合計 80.5 kg ・ お支払 ¥88,710（印紙 −200 込み）」で内税は書かない（手機では使わない）。
+     * 販売は相手から受け取る金なので「小計」「消費税（外税）」「請求額（税込）」を残す。太字はお支払／請求額だけ。
+     */
     static List<List<Run>> payLines(SlipDTO slip, boolean sale, BigDecimal total) {
         List<List<Run>> l = new ArrayList<>();
-        BigDecimal tax = slip.getTaxAmount();
+        String totalQty = com.scrapmetalrecycling.service.NotificationService.quantitySummary(slip);
+        String qtyPart = totalQty == null || totalQty.isBlank() ? "" : " " + totalQty;
+        boolean hasItems = slip.getItems() != null && !slip.getItems().isEmpty();
         if (sale) {
+            if (hasItems) l.add(List.of(Run.p("小計" + qtyPart + " ・ "), Run.b(yen(subtotal(slip)))));
+            BigDecimal tax = slip.getTaxAmount();
             String rate = slip.getTaxRate() != null ? " " + slip.getTaxRate().stripTrailingZeros().toPlainString() + "%" : "";
             if (tax != null) l.add(List.of(Run.p("消費税（外税" + rate + "） " + yen(tax))));
-        } else if (tax != null) {
-            l.add(List.of(Run.p("うち消費税（内税） " + yen(tax))));
         }
         if (slip.getDeductionAmount() != null && slip.getDeductionAmount() > 0) {
             l.add(List.of(Run.p("情報未提供の差引 −" + yen(BigDecimal.valueOf(slip.getDeductionAmount())))));
@@ -310,51 +307,41 @@ public final class SlipSlackCard {
         } else {
             boolean bundled = slip.getContinuationOfSlipId() != null || slip.getSplitGroupKey() != null;
             boolean cash = "CASH".equals(slip.getPaymentMethod());
+            List<Run> line = new ArrayList<>();
+            line.add(Run.p("合計" + qtyPart + " ・ "));
             if (cash && !bundled && StampDutyRule.required(total)) {
-                l.add(List.of(Run.p("印紙代 −" + yen(StampDutyRule.DEDUCTION))));
-                l.add(List.of(Run.b("お支払額 " + yen(total.subtract(StampDutyRule.DEDUCTION)))));
-            } else if (cash && bundled) {
-                l.add(List.of(Run.b("お支払額 束の合計で判定")));
+                line.add(Run.b("お支払 " + yen(total.subtract(StampDutyRule.DEDUCTION))));
+                line.add(Run.p("（印紙 −" + num0(StampDutyRule.DEDUCTION) + " 込み）"));
+            } else {
+                line.add(Run.b("お支払 " + yen(total)));
+                if (cash && bundled) line.add(Run.p("（印紙は束の合計で判定）"));
             }
+            l.add(line);
         }
         return l;
     }
 
     /**
-     * 金額の下の大見出し:「📈 本日 第 43 件 ・ ¥1,794,795」。
-     * 金額は同じ区分（買取カードは買取だけ・販売カードは販売だけ）で、この伝票を含む。取れなければその行を出さない。
-     * 「🗓 今月」は 10-20 v5 B で外した（日報へ）。
+     * 一番下の灰字 1 行「📈 本日 ¥2,384,500（先週同曜 +12%）・18.6 t」（裁定 366 ②・重量は買取だけ）。
+     * 件数は上の大見出しへ移した。金額は同じ区分でこの伝票を含む。取れなければ出さない（0 と偽らない）。
      */
-    static List<String> progressHeaders(Context ctx) {
-        List<String> out = new ArrayList<>();
-        if (ctx.dayCount() != null || ctx.dayAmount() != null) {
-            StringBuilder sb = new StringBuilder("📈 本日");
-            if (ctx.dayCount() != null) sb.append(" 第 ").append(ctx.dayCount()).append(" 件");
-            if (ctx.dayAmount() != null) sb.append(ctx.dayCount() != null ? " ・ " : " ").append(yen(ctx.dayAmount()));
-            out.add(sb.toString());
-        }
-        return out;
-    }
-
-    /** 大見出しの下の灰字: 先週同曜の比と（買取だけ）本日の重量。 */
-    static String progressSub(Context ctx, boolean sale) {
+    static String progressLine(Context ctx, boolean sale) {
         List<String> p = new ArrayList<>();
-        String cmp = lastWeekComparison(ctx.dayAmount(), ctx.lastWeekAmount());
-        if (cmp != null) p.add("先週同曜 " + cmp);
+        if (ctx.dayAmount() != null) {
+            String cmp = lastWeekComparison(ctx.dayAmount(), ctx.lastWeekAmount());
+            p.add(yen(ctx.dayAmount()) + (cmp == null ? "" : "（先週同曜 " + cmp + "）"));
+        }
         if (!sale && ctx.dayWeightKg() != null && ctx.dayWeightKg().signum() > 0) p.add(weight(ctx.dayWeightKg()));
-        return p.isEmpty() ? null : String.join("　・　", p);
+        return p.isEmpty() ? null : "📈 本日 " + String.join("・", p);
     }
 
-    /**
-     * 底の 1 行: この客の今年だけ。竖线「｜」も太字も使わない（本日の進み具合は一番上へ移した）。
-     * 「新規客 本日・今月」は 10-20 v5 B ④で外した。
-     */
-    static List<String> statLines(Context ctx, boolean sale) {
-        List<String> out = new ArrayList<>();
-        if (ctx.yearAmount() != null && ctx.yearVisits() != null) {
-            out.add("👥 この客 今年 " + ctx.yearVisits() + " 回・" + yen(ctx.yearAmount()));
-        }
-        return out;
+    /** 客の行の後ろ「今年 ¥192万」（1 万未満は円のまま・万は切り捨て）。旧い底の「この客 今年」行を収めた（裁定 366 ④）。 */
+    static String yearLabel(Context ctx) {
+        BigDecimal y = ctx.yearAmount();
+        if (y == null) return null;
+        if (y.abs().compareTo(BigDecimal.valueOf(10000)) < 0) return "今年 " + yen(y);
+        return "今年 " + (y.signum() < 0 ? "−¥" : "¥")
+                + fmt("#,##0").format(y.abs().divide(BigDecimal.valueOf(10000), 0, RoundingMode.DOWN)) + "万";
     }
 
     /** 先週同曜の比。先週が 0 なら比を出せないので「先週 0」と書く。 */
