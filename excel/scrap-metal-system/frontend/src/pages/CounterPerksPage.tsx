@@ -21,6 +21,7 @@ import {
 } from '../utils/counterPerkAdmin';
 import { perkKanbanPosterSrc, perkOpenVideoSrc } from '../utils/counterPerkFlow';
 import { PERK_SPECIAL_PICK_TIMEOUT_MS } from '../utils/counterPerk';
+import { perkIntroVideoView } from '../utils/counterPerkIntroView';
 
 /** K＝看板娘（V225・既定）。A/B/C は残して切り替えられる（大王 2026-11-21） */
 const VIDEOS: PerkOpenVideo[] = ['K', 'A', 'B', 'C'];
@@ -110,6 +111,7 @@ export default function CounterPerksPage() {
     }
   };
 
+  const introView = perkIntroVideoView(state.displayMode);
   const setVideo = async (v: PerkOpenVideo) => {
     if (!isAdmin || v === state.openVideo) return;
     setState({ ...state, openVideo: v });
@@ -167,9 +169,12 @@ export default function CounterPerksPage() {
 
       <Card className="mb-4 p-3">
         <p className="mb-2 text-sm font-bold text-content">{t('counterPerks.video.title')}</p>
-        <div className="grid grid-cols-2 gap-2 md:max-w-3xl md:grid-cols-4">
+        {/* 新版は固定の 1 本しか流さない。4 択の格子は残して高さを保ち、その上に重ねる（裁定 111） */}
+        <div className="relative md:max-w-3xl">
+        <div className={`grid grid-cols-2 gap-2 md:grid-cols-4 ${introView.fixedNew ? 'invisible' : ''}`}
+          aria-hidden={introView.fixedNew || undefined} data-testid="perk-admin-video-choices">
           {VIDEOS.map((v) => (
-            <button key={v} type="button" disabled={!isAdmin} onClick={() => void setVideo(v)}
+            <button key={v} type="button" disabled={!isAdmin || !introView.choicesEnabled} onClick={() => void setVideo(v)}
               title={isAdmin ? undefined : t('counterPerks.video.adminOnly')}
               aria-pressed={state.openVideo === v}
               className={`overflow-hidden rounded-lg border-2 text-left disabled:cursor-default ${state.openVideo === v ? 'border-blue-600' : 'border-line'}`}
@@ -183,7 +188,18 @@ export default function CounterPerksPage() {
             </button>
           ))}
         </div>
-        <p className="mt-2 text-xs text-content-secondary">{t('counterPerks.video.kanbanHint')}</p>
+        {introView.fixedNew && introView.posterSrc && (
+          <div className="absolute inset-0 flex items-center gap-3 overflow-hidden rounded-lg border-2 border-blue-600 bg-surface p-2"
+            data-testid="perk-admin-video-new-fixed">
+            <img src={introView.posterSrc} alt="" draggable={false} className="aspect-video h-full max-w-[55%] shrink-0 rounded bg-black object-cover" />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-content">{t('counterPerks.video.newFixedTitle')}</p>
+              <p className="mt-1 text-xs text-content-secondary">{t('counterPerks.video.newFixedHint')}</p>
+            </div>
+          </div>
+        )}
+        </div>
+        <p className={`mt-2 text-xs text-content-secondary ${introView.fixedNew ? 'invisible' : ''}`}>{t('counterPerks.video.kanbanHint')}</p>
       </Card>
 
       {/* 予約枠: 入りきらない件数の札は高さを先に取っておく（裁定 111） */}

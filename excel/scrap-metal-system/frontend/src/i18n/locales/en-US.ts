@@ -10080,6 +10080,8 @@ export const enUS: Messages = {
   'counterPerks.video.B': 'B',
   'counterPerks.video.K': 'Host video (default)',
   'counterPerks.video.kanbanHint': 'The host video plays only when every item on the tray is a drink; otherwise B plays.',
+  'counterPerks.video.newFixedTitle': 'New-version video ✓ In use',
+  'counterPerks.video.newFixedHint': 'The new version always plays this video. Host, A, B and C apply only to the classic version.',
   'counterPerks.video.C': 'C',
   'counterPerks.video.using': 'In use',
   'counterPerks.video.adminOnly': 'Only admins can choose the video',

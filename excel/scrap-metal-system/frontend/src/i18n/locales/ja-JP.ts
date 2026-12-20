@@ -10093,6 +10093,8 @@ export const jaJP = {
   'counterPerks.video.B': 'B',
   'counterPerks.video.K': '看板娘（既定）',
   'counterPerks.video.kanbanHint': '看板娘は盆が全部飲み物のときに出ます。品が混じるときは B を出します。',
+  'counterPerks.video.newFixedTitle': '新版の動画 ✓ 使用中',
+  'counterPerks.video.newFixedHint': '新版はいつもこの動画を流します。看板娘・A・B・C から選ぶのは旧版のときだけです。',
   'counterPerks.video.C': 'C',
   'counterPerks.video.using': '使用中',
   'counterPerks.video.adminOnly': '動画を選べるのは管理者だけです',
