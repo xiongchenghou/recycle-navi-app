@@ -51,6 +51,8 @@ public class NotificationService {
     private final JavaMailSender defaultMailSender;
     private final SlipMapper slipMapper;
     private final CustomerMapper customerMapper;
+    private final com.scrapmetalrecycling.mapper.ProductMapper productMapper;
+    private final com.scrapmetalrecycling.mapper.PriceHistoryMapper priceHistoryMapper;
     private final NotificationSettingsService notificationSettingsService;
     private final CompanySettingsService companySettingsService;
     private final NotificationDeliveryLedgerService deliveryLedger;
@@ -499,7 +501,38 @@ public class NotificationService {
         boolean forced = slip.getTransactionProfileChoice() != null
                 && CounterTransactionProfileService.isForcedPrint(slip.getTransactionProfileChoice().toString());
         return new SlipSlackCard.Context(dayCount, dayAmount, dayWeight, lastWeek, visits, yearVisits,
-                yearAmount, prev, newToday, newMonth, kind, forced, allVisits, monthAmount);
+                yearAmount, prev, newToday, newMonth, kind, forced, allVisits, monthAmount,
+                shopPrices(slip, "SALE".equals(type), tx));
+    }
+
+    /**
+     * 伝票の時点の店頭価格（裁定 366 ⑦）。買取＝商品の買値・販売＝売値。
+     * 伝票の後で価格を変えていれば、その後で最初の変更の旧い値が伝票の時点の価格（同じ日に変えた場合もこれで伝票の時の値になる）。
+     * 取れない品目は載せない。何が落ちても通知は止めない（印が出ないだけ）。
+     */
+    private Map<Long, BigDecimal> shopPrices(SlipDTO slip, boolean sale, LocalDateTime at) {
+        Map<Long, BigDecimal> out = new java.util.HashMap<>();
+        if (slip.getItems() == null) return out;
+        for (com.scrapmetalrecycling.dto.SlipItemDTO it : slip.getItems()) {
+            Long pid = it.getProductId();
+            if (pid == null || out.containsKey(pid)) continue;
+            try {
+                BigDecimal price;
+                com.scrapmetalrecycling.entity.PriceHistory later = sale
+                        ? priceHistoryMapper.findFirstSalePriceChangeAfter(pid, at)
+                        : priceHistoryMapper.findFirstBuyPriceChangeAfter(pid, at);
+                if (later != null) {
+                    price = sale ? later.getOldSalePrice() : later.getOldPrice();
+                } else {
+                    com.scrapmetalrecycling.entity.Product p = productMapper.selectById(pid);
+                    price = p == null ? null : (sale ? p.getSalePrice() : p.getUnitPrice());
+                }
+                if (price != null && price.signum() > 0) out.put(pid, price);
+            } catch (Exception e) {
+                log.warn("伝票カード: 店頭価格が取れません slipNo={} productId={} {}", slip.getSlipNo(), pid, e.toString());
+            }
+        }
+        return out;
     }
 
     private static Integer intOf(Object o) { return o instanceof Number n ? n.intValue() : null; }

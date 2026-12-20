@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 
 /**
@@ -61,13 +62,29 @@ public final class SlipSlackCard {
      * @param forcedPrint   署名なしの強制印刷か
      * @param allVisits     この客の通算来店回数（買取・販売を問わない。新規客の判定はこれで行う）
      * @param monthAmount   今月・その区分の、この伝票までの金額合計（この伝票を含む・作廃を除く）
+     * @param shopPrices    品目 id → 伝票の時点の店頭価格（買取＝商品の買値・販売＝売値。裁定 366 ⑦）。無い品目は載せない
      */
     public record Context(Integer dayCount, BigDecimal dayAmount, BigDecimal dayWeightKg,
                           BigDecimal lastWeekAmount, Integer visits, Integer yearVisits,
                           BigDecimal yearAmount, LocalDateTime prevVisitAt,
                           Integer newCustomersToday, Integer newCustomersMonth,
                           String customerKind, boolean forcedPrint, Integer allVisits,
-                          BigDecimal monthAmount) {
+                          BigDecimal monthAmount, Map<Long, BigDecimal> shopPrices) {
+        public Context {
+            shopPrices = shopPrices == null ? Map.of() : Map.copyOf(shopPrices);
+        }
+
+        /** 店頭価格を持たない形（店頭の印は出ない）。 */
+        public Context(Integer dayCount, BigDecimal dayAmount, BigDecimal dayWeightKg,
+                       BigDecimal lastWeekAmount, Integer visits, Integer yearVisits,
+                       BigDecimal yearAmount, LocalDateTime prevVisitAt,
+                       Integer newCustomersToday, Integer newCustomersMonth,
+                       String customerKind, boolean forcedPrint, Integer allVisits,
+                       BigDecimal monthAmount) {
+            this(dayCount, dayAmount, dayWeightKg, lastWeekAmount, visits, yearVisits, yearAmount, prevVisitAt,
+                    newCustomersToday, newCustomersMonth, customerKind, forcedPrint, allVisits, monthAmount, Map.of());
+        }
+
         public static Context empty() {
             return new Context(null, null, null, null, null, null, null, null, null, null, null, false, null, null);
         }
@@ -112,7 +129,7 @@ public final class SlipSlackCard {
         List<String> badges = badges(slip, ctx, total);
         String sub = customerSub(slip, ctx);
         List<String> chips = chips(slip);
-        List<List<Run>> items = itemLines(slip, sale);
+        List<List<Run>> items = itemLines(slip, sale, ctx.shopPrices());
         List<List<Run>> pay = payLines(slip, sale, total);
         String progress = progressLine(ctx, sale);
 
@@ -269,6 +286,25 @@ public final class SlipSlackCard {
      * Slack は右寄せができないので「＝」で金額をつなぐ。調整行（運賃など）は「品名 ¥金額」だけ。
      */
     static List<List<Run>> itemLines(SlipDTO slip, boolean sale) {
+        return itemLines(slip, sale, Map.of());
+    }
+
+    /** 店頭価格と 5% 以上離れたら印を付ける（裁定 366 ⑦・上下どちらにも）。 */
+    static final BigDecimal SHOP_PRICE_GAP = new BigDecimal("0.05");
+
+    /**
+     * 店頭価格（伝票の時点の商品マスタの買値／売値）と単価が 5% 以上違えば、その価格を返す。印を出さないなら null。
+     * 店頭価格が無い・0 以下・単価が無い・品目 id が無い行は出さない（裁定 366 ⑦「没有标价的品目不标」）。
+     */
+    static BigDecimal shopPriceMark(SlipItemDTO it, Map<Long, BigDecimal> shopPrices) {
+        if (it.getProductId() == null || it.getUnitPrice() == null || shopPrices == null) return null;
+        BigDecimal shop = shopPrices.get(it.getProductId());
+        if (shop == null || shop.signum() <= 0) return null;
+        BigDecimal gap = it.getUnitPrice().subtract(shop).abs();
+        return gap.compareTo(shop.multiply(SHOP_PRICE_GAP)) >= 0 ? shop : null;
+    }
+
+    static List<List<Run>> itemLines(SlipDTO slip, boolean sale, Map<Long, BigDecimal> shopPrices) {
         List<List<Run>> lines = new ArrayList<>();
         if (slip.getItems() == null || slip.getItems().isEmpty()) return lines;
         for (SlipItemDTO it : slip.getItems()) {
@@ -277,8 +313,15 @@ public final class SlipSlackCard {
                 lines.add(List.of(Run.b(name), Run.p(" "), Run.b(yen(it.getAmount()))));
             } else {
                 String unit = UnitRule.effective(it.getUnit(), it.getProductName());
-                lines.add(List.of(Run.b(name), Run.p(" " + qty(it.getNetWeight()) + unit + "×" + price(it.getUnitPrice()) + " ＝ "),
+                List<Run> line = new ArrayList<>(List.of(Run.b(name),
+                        Run.p(" " + qty(it.getNetWeight()) + unit + "×" + price(it.getUnitPrice()) + " ＝ "),
                         Run.b(yen(it.getAmount()))));
+                BigDecimal shop = shopPriceMark(it, shopPrices);
+                if (shop != null) {
+                    line.add(Run.p("　"));
+                    line.add(Run.b("⚠ 店頭 " + num0(shop)));
+                }
+                lines.add(line);
             }
         }
         return lines;

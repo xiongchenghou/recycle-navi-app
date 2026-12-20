@@ -511,4 +511,61 @@ class SlipSlackCardTest {
         assertThat(visibleLines(SlipSlackCard.build(b, ctx(2), SAME_DAY)))
                 .contains("合計 80.5 kg ・ お支払 ¥88,910（印紙は束の合計で判定）");
     }
+
+    private static SlipSlackCard.Context ctxShop(java.util.Map<Long, BigDecimal> shop) {
+        SlipSlackCard.Context c = ctx(23);
+        return new SlipSlackCard.Context(c.dayCount(), c.dayAmount(), c.dayWeightKg(), c.lastWeekAmount(), c.visits(),
+                c.yearVisits(), c.yearAmount(), c.prevVisitAt(), c.newCustomersToday(), c.newCustomersMonth(),
+                c.customerKind(), c.forcedPrint(), c.allVisits(), c.monthAmount(), shop);
+    }
+
+    private static SlipDTO purchaseWithIds() {
+        SlipDTO s = purchase();
+        s.getItems().get(0).setProductId(11L);
+        s.getItems().get(1).setProductId(12L);
+        return s;
+    }
+
+    @Test
+    @DisplayName("裁定 366 ⑦: 単価が店頭価格と 5% 以上違う品目だけ行末に「⚠ 店頭 価格」（上銅 1,180 vs 1,100 ＝ 7.3%）")
+    void r366ShopPriceMarkWhenFivePercentOff() throws Exception {
+        SlipSlackCard.Card card = SlipSlackCard.build(purchaseWithIds(),
+                ctxShop(java.util.Map.of(11L, new BigDecimal("1100"), 12L, new BigDecimal("1000"))), SAME_DAY);
+        assertThat(visibleLines(card)).contains("上銅 42.5kg×1,180 ＝ ¥50,150　⚠ 店頭 1,100")
+                .contains("込銅 38.0kg×1,020 ＝ ¥38,760");   // 2% は出さない
+        assertThat(boldRuns(card)).contains("⚠ 店頭 1,100");
+    }
+
+    @Test
+    @DisplayName("裁定 366 ⑦: ちょうど 5% は出す・5% 未満は出さない・安く付けた側（−5%）も出す")
+    void r366ShopPriceBoundary() throws Exception {
+        SlipDTO s = purchaseWithIds();
+        s.getItems().get(0).setUnitPrice(new BigDecimal("1050"));   // 店頭 1,000 に +5%
+        s.getItems().get(1).setUnitPrice(new BigDecimal("1049"));   // 店頭 1,100 に −4.6%
+        List<String> lines = visibleLines(SlipSlackCard.build(s,
+                ctxShop(java.util.Map.of(11L, new BigDecimal("1000"), 12L, new BigDecimal("1100"))), SAME_DAY));
+        assertThat(lines).anyMatch(l -> l.startsWith("上銅 ") && l.endsWith("　⚠ 店頭 1,000"));
+        assertThat(lines).anyMatch(l -> l.startsWith("込銅 ") && !l.contains("店頭"));
+        s.getItems().get(1).setUnitPrice(new BigDecimal("1045"));   // −5%
+        lines = visibleLines(SlipSlackCard.build(s,
+                ctxShop(java.util.Map.of(11L, new BigDecimal("1000"), 12L, new BigDecimal("1100"))), SAME_DAY));
+        assertThat(lines).anyMatch(l -> l.startsWith("込銅 ") && l.endsWith("　⚠ 店頭 1,100"));
+    }
+
+    @Test
+    @DisplayName("裁定 366 ⑦: 店頭価格の無い品目・品目 id の無い行・調整行・店頭 0 円には印を出さない")
+    void r366ShopPriceAbsentNoMark() throws Exception {
+        SlipDTO s = purchaseWithIds();
+        s.getItems().get(1).setProductId(null);
+        SlipItemDTO fare = new SlipItemDTO();
+        fare.setProductId(13L);
+        fare.setProductName("運賃");
+        fare.setAmount(new BigDecimal("-200"));
+        s.setItems(List.of(s.getItems().get(0), s.getItems().get(1), fare));
+        String all = String.join("\n", visibleLines(SlipSlackCard.build(s,
+                ctxShop(java.util.Map.of(11L, BigDecimal.ZERO, 13L, new BigDecimal("500"))), SAME_DAY)));
+        assertThat(all).doesNotContain("店頭");
+        assertThat(String.join("\n", visibleLines(SlipSlackCard.build(purchaseWithIds(), ctx(23), SAME_DAY))))
+                .doesNotContain("店頭");
+    }
 }
