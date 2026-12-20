@@ -31,6 +31,8 @@ DB_USERNAME=postgres
 DB_PASSWORD=$DBPW
 JWT_SECRET=$(openssl rand -hex 48)
 APP_COUNTER_CODE_PEPPER=$(openssl rand -hex 32)
+# 最初の操作員（demo・staff1・staff2）の初期パスワード。機内で生成し外へ出さない（見るときは SSM で .env を読む）
+APP_INITIAL_OPERATOR_PASSWORD=$(openssl rand -hex 12)
 AUTH_ENABLED=true
 CORS_ORIGINS=https://demo.recycle-navi.co.jp
 DB_POOL_MAX=10

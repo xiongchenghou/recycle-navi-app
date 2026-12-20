@@ -122,6 +122,26 @@ class DemoResetPostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("起動時に取り込む郵便番号表は、種まきの後に入ってもリセットで消えない（12-20 演示機で 124,496 行が消えた）")
+    void resetKeepsPostalAddressesLoadedAfterSeeding() {
+        DemoMode.setForTest(true);
+        DemoResetService reset = new DemoResetService(jdbc);
+        jdbc.update("DELETE FROM postal_addresses");
+
+        // 種まきと取り込みは同じ ApplicationReady で順不同。種まきが先だと、境目は「空」で記録される
+        reset.recordWatermarks();
+        jdbc.update("INSERT INTO postal_addresses(postal_code,prefecture,city,town) VALUES "
+                + "('1000001','東京都','千代田区','千代田'),('0600000','北海道','札幌市中央区','')");
+        long postalBefore = count("postal_addresses");
+        assertThat(postalBefore).as("母数: 取り込んだ行が在る").isEqualTo(2);
+
+        reset.reset();
+
+        assertThat(count("postal_addresses")).isEqualTo(postalBefore);
+        assertThat(reset.resettableTables()).doesNotContain("postal_addresses");
+    }
+
+    @Test
     void outsideDemoModeItNeitherCountsNorDeletes() {
         DemoResetService reset = new DemoResetService(jdbc);
         long before = count("slips");

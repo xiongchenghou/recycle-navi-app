@@ -202,6 +202,10 @@ describe('PinGate — 方針で守る対象が決まる', () => {
  * PinPromptModal を差し替えて「通った」を作る。判定したいのは
  * 「通ったあと時間が経つと閉まるか」であって、PIN 照合そのものではない。
  */
+// デモか否かの答えは本番と同じ「デモではない」に固定する（ここは本番の関所の振る舞いを守るテスト。
+// 素の hook だと fetch の答え待ち＝'wait' の間は何も描かず、/set-pin への遷移が遅れる）。
+vi.mock('../hooks/useDemoMode', () => ({ useDemoModeKnown: () => false, useDemoMode: () => false }));
+
 vi.mock('./PinPromptModal', () => ({
   default: ({ onSuccess, onCancel }: { onSuccess: () => void; onCancel: () => void }) => (
     <>

@@ -6,6 +6,8 @@ import { isPinProtected, ALWAYS_PIN_PROTECTED } from '../pinProtectedRoutes';
 import { isPaused } from '../utils/pinPause';
 import { safeExitPath } from '../utils/pinExit';
 import PinPromptModal from './PinPromptModal';
+import { useDemoModeKnown } from '../hooks/useDemoMode';
+import { pinSetupStep, demoSkipsPinPrompt } from '../utils/demoMode';
 
 /** 「人がまだそこに居る」と見なす操作。passive で拾えるものだけ */
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
@@ -40,6 +42,7 @@ export default function PinGate({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const demo = useDemoModeKnown();
   const policy = usePinPolicyStore(s => s.policy);
   const loadPolicy = usePinPolicyStore(s => s.load);
 
@@ -167,7 +170,10 @@ export default function PinGate({ children }: { children: React.ReactNode }) {
   // ① PIN 未設定 — 全員必須（ADMIN も例外にしない。大王裁定）
   // ⚠️ 停止中は強制設定もしない。止めた目的が「検証で手を止めない」ことなので、
   //    新しく作った検証用アカウントが設定画面で足止めされては意味がない。
-  if (!hasPin && !pausedNow) return <Navigate to="/set-pin" replace />;
+  // ⚠️ デモ環境だけは送らない（判断は utils/demoMode.ts の pinSetupStep・本番は従来どおり 'set-pin'）
+  const setupStep = pinSetupStep(hasPin, pausedNow, demo);
+  if (setupStep === 'set-pin') return <Navigate to="/set-pin" replace />;
+  if (setupStep === 'wait') return null;
 
   // ② 期限切れ（既定 10 日）— 受保護画面かどうかに関係なく、まず変えてもらう
   if (pinExpired && !pausedNow && !location.pathname.toLowerCase().startsWith('/settings/pin')) {
@@ -176,6 +182,9 @@ export default function PinGate({ children }: { children: React.ReactNode }) {
 
   // ③ 守る対象でなければ素通し
   if (!protectedNow) return <>{children}</>;
+
+  // ③' デモ環境で PIN を持たない人は聞かない（答えられる PIN が無い。本番では常に false）
+  if (demoSkipsPinPrompt(hasPin, demo)) return <>{children}</>;
 
   // ④ 停止中は素通し。ただし<b>方針画面だけは別</b>（上のコメント参照）
   if (pausedNow && !isPolicyScreen) return <>{children}</>;
