@@ -12,7 +12,7 @@ class SlipSlackCardMutationTest {
     void 件数が無ければ見出しに第0件と書かない() {
         SlipSlackCard.Context ctx = new SlipSlackCard.Context(null, new BigDecimal("1794795"), null, null, null, null,
                 null, null, null, null, null, false, null, null);
-        assertThat(String.join("\n", SlipSlackCard.progressHeaders(ctx))).doesNotContain("第").contains("1,794,795");
+        assertThat(SlipSlackCard.progressLine(ctx, false)).doesNotContain("第").contains("1,794,795");
     }
 
     @Test

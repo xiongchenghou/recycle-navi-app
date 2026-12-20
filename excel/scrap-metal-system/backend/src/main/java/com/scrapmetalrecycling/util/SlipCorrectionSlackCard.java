@@ -89,9 +89,8 @@ public final class SlipCorrectionSlackCard {
 
         ArrayNode blocks = JSON.createArrayNode();
         String note = e.kind() == Kind.EDIT ? "印刷後に内容が変わりました（" + signedYen(now.subtract(old)) + "）" : e.kind().note;
-        blocks.add(SlipSlackCard.context((sale ? "🟠 販売" : "🔵 買取") + "　" + note));
-        for (String h : totalHeaders(totals)) blocks.add(SlipSlackCard.header(h));
-        blocks.add(SlipSlackCard.divider());
+        // 裁定 366 ⑧: 伝票カードと同じ並び。何が起きたかは色帯の一番上に太字・訂正後の累計は一番下の灰字。
+        blocks.add(SlipSlackCard.richText(List.of(List.of(Run.b((sale ? "🟠 販売" : "🔵 買取") + "　" + note)))));
 
         List<List<Run>> body = new ArrayList<>();
         body.add(List.of(Run.b(SlipSlackCard.nameOf(slip)), Run.p(" 様")));
@@ -131,6 +130,11 @@ public final class SlipCorrectionSlackCard {
         who.add(List.of(Run.p(byLine.strip())));
         if (e.reason() != null && !e.reason().isBlank()) who.add(List.of(Run.p("理由：" + e.reason().strip())));
         blocks.add(SlipSlackCard.richText(who));
+        List<String> totalLines = totalHeaders(totals);
+        if (!totalLines.isEmpty()) {
+            blocks.add(SlipSlackCard.divider());
+            for (String h : totalLines) blocks.add(SlipSlackCard.context(h));
+        }
 
         String amountPart = e.kind() == Kind.EDIT
                 ? SlipSlackCard.yen(old) + "→" + SlipSlackCard.yen(now) : SlipSlackCard.yen(now);
@@ -164,7 +168,7 @@ public final class SlipCorrectionSlackCard {
         }
     }
 
-    /** 大見出し:「📉 訂正後 本日 第 42 件 ・ ¥1,665,265」（「🗓 今月」は 10-20 v5 B で外した）。 */
+    /** 一番下の灰字:「📉 訂正後 本日 第 42 件 ・ ¥1,665,265」（裁定 366 で大見出しから降ろした・「🗓 今月」は 10-20 v5 B で外した）。 */
     static List<String> totalHeaders(Totals t) {
         List<String> out = new ArrayList<>();
         if (t.dayCount() != null || t.dayAmount() != null) {

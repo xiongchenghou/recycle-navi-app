@@ -57,7 +57,7 @@ class SlipCorrectionSlackCardTest {
                 "佐藤", AT, "重量の打ち間違い"), TOTALS, ORIG.toLocalDate());
         JsonNode p = json(c);
         assertThat(p.at("/blocks/0/type").asText()).isEqualTo("rich_text");
-        assertThat(p.at("/blocks/0/elements/0/elements/0/text").asText()).isEqualTo("2026年10月18日（日） 10:00:00");
+        assertThat(p.at("/blocks/0/elements/0/elements/0/text").asText()).isEqualTo("2026年10月18日（日） 10:00");
         assertThat(p.at("/blocks/0/elements/0/elements/1/text").asText()).isEqualTo("　No.101565");
         assertThat(p.at("/blocks/1/text/text").asText()).isEqualTo("⚠️ 作廃 ¥129,530");
         assertThat(p.at("/attachments/0/color").asText()).isEqualTo("#e01e3c");
@@ -164,5 +164,21 @@ class SlipCorrectionSlackCardTest {
                 slip("SALE", "129530", List.of()), ORIG, "佐藤", AT, null), TOTALS, day.plusDays(1));
         assertThat(json(e).at("/text").asText())
                 .isEqualTo("【訂正】販売 ¥129,530→¥118,180 架空 一郎 様\n⚠ 10/18（日）の伝票・No.101565・原カード 19:09");
+    }
+
+    @Test
+    @DisplayName("裁定 366 ⑧: 訂正カードも同じ並び——知らせは色帯の一番上に太字・訂正後の累計は一番下の灰字")
+    void r366SameStructure() throws Exception {
+        var c = SlipCorrectionSlackCard.build(new Event(Kind.VOID, slip("PURCHASE", "129530", List.of()), null, ORIG,
+                "佐藤", AT, "x"), TOTALS, ORIG.toLocalDate());
+        JsonNode atts = json(c).at("/attachments/0/blocks");
+        assertThat(atts.get(0).get("type").asText()).isEqualTo("rich_text");
+        assertThat(atts.at("/0/elements/0/elements/0/text").asText()).isEqualTo("🔵 買取　この伝票は無効になりました");
+        assertThat(atts.at("/0/elements/0/elements/0/style/bold").asBoolean()).isTrue();
+        JsonNode last = atts.get(atts.size() - 1);
+        assertThat(last.get("type").asText()).isEqualTo("context");
+        assertThat(last.at("/elements/0/text").asText()).isEqualTo("📉 訂正後 本日 第 42 件 ・ ¥1,665,265");
+        atts.forEach(b -> assertThat(b.get("type").asText()).isNotEqualTo("header"));
+        assertThat(json(c).at("/blocks/0/elements/0/elements/0/text").asText()).isEqualTo("2026年10月18日（日） 10:00");
     }
 }
