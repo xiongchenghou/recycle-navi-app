@@ -98,6 +98,12 @@ public class SlipPrintDTO {
      */
     private java.math.BigDecimal groupTotalAmount;
     /**
+     * 本票（第2区画・客へ渡す紙）に印紙代の注記（会社設定の備考1）を刷るか。裁定〔仮番・印紙注記〕（大王 2026-12-20 問答卡「只在满5万的单上印」）。
+     * 仕入・現金・束の税込合計が印紙の要る額のときだけ TRUE、他は null（控えの JSON を変えない・古い控えは刷らないまま）。
+     * 判定は {@code CashSpentService.stampDeduction} と同じ口径（現金・束合計）。
+     */
+    private Boolean stampNoticeOnCustomerCopy;
+    /**
      * 法人の便: 実際に取引に来た担当者の氏名（{@code CounterSessionService.contactForSlip}＝本人確認書の「法人来店者」と同じ出所）。
      * 大王 2026-09-26 15:3x: 社名の後ろ・同じ行に小字「担当：○○ 様」。個人・受付を使わなかった便は null。
      */

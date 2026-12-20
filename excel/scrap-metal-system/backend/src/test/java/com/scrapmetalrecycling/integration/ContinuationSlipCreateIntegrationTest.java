@@ -173,6 +173,43 @@ class ContinuationSlipCreateIntegrationTest {
         return id;
     }
 
+    private CreateSlipRequest priced(Customer c, Long continuationOf, String unitPrice, String payment) {
+        CreateSlipRequest req = request(c, continuationOf);
+        req.getItems().get(0).setUnitPrice(new BigDecimal(unitPrice));
+        req.setPaymentMethod(payment);
+        return req;
+    }
+
+    @Test
+    @DisplayName("本票の印紙注記の旗（裁定〔仮番・印紙注記〕）: 現金の仕入で束合計 5 万以上だけ・束のどの枚にも")
+    void stampNoticeFlagFollowsCashAndBundleTotal() {
+        Customer c = customer("架空 印紙六郎");
+        // 10kg × 3,000 = 30,000 円／枚
+        SlipDTO lone = slipService.create(priced(c, null, "3000", "CASH"));
+        assertThat(slipService.getPrintData(lone.getId()).getStampNoticeOnCustomerCopy())
+                .as("1 枚 3 万は対象外").isNull();
+
+        SlipDTO first = slipService.create(priced(c, null, "3000", "CASH"));
+        SlipDTO second = slipService.create(priced(c, first.getId(), "3000", "CASH"));
+        assertThat(slipService.getPrintData(first.getId()).getStampNoticeOnCustomerCopy())
+                .as("束 6 万の 1 枚目").isTrue();
+        assertThat(slipService.getPrintData(second.getId()).getStampNoticeOnCustomerCopy())
+                .as("束 6 万の 2 枚目").isTrue();
+
+        SlipDTO big = slipService.create(priced(c, null, "6000", "CASH"));
+        assertThat(slipService.getPrintData(big.getId()).getStampNoticeOnCustomerCopy()).isTrue();
+
+        SlipDTO transfer = slipService.create(priced(c, null, "6000", "TRANSFER"));
+        assertThat(slipService.getPrintData(transfer.getId()).getStampNoticeOnCustomerCopy())
+                .as("現金でなければ印紙代は差し引かない＝刷らない").isNull();
+
+        CreateSlipRequest sale = priced(c, null, "6000", "CASH");
+        sale.setSlipType("SALE");
+        SlipDTO saleSlip = slipService.create(sale);
+        assertThat(slipService.getPrintData(saleSlip.getId()).getStampNoticeOnCustomerCopy())
+                .as("販売は刷らない").isNull();
+    }
+
     private void link(UUID session, long slipId, int seq) {
         jdbc.update("INSERT INTO counter_session_slips (session_id, slip_id, seq, attached_at) VALUES (?, ?, ?, now())",
                 session, slipId, seq);

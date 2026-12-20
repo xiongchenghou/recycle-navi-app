@@ -563,7 +563,7 @@ public class PdfService {
             //    売り先(業者)の紙に刷ると「高いなら negotiate できます」と言っているのと同じで、
             //    こちらが不利になる（2026-08-17 大王裁定）。販売では出さない。
             renderPurchaseSlip(pdfCanvas, pdfDoc, font, bold, stampData, data, cs,
-                    label2, false, false, isSale ? null : cs.getFooterNote2(), SECTION_H, isSale, 0f);
+                    label2, false, false, isSale ? null : customerCopyNote(data, cs), SECTION_H, isSale, 0f);
 
             // セクション3: 計量票 — bottom (y = 0〜99mm)
             renderWeightTicket(pdfCanvas, pdfDoc, font, bold, stampData, data, cs, 0, isSale);
@@ -683,6 +683,18 @@ public class PdfService {
      * <p>⚠️ 戻すときはここを {@code !isSale && StampDutyRule.required(...)} へ戻すだけでよいが、
      * 枠のぶんの高さは明細の行高へ回してある（{@link #DETAIL_BLOCK_PT}）ので、そちらも戻すこと。</p>
      */
+    /**
+     * 本票（第2区画）の脚注。裁定〔仮番・印紙注記〕（大王 2026-12-20 問答卡 2 問）:
+     * 現金の仕入で束合計が 5 万以上（{@code stampNoticeOnCustomerCopy}）なら、備考2（価格の注記）の<b>代わりに</b>
+     * 会社設定の備考1（印紙代の注記）を刷る。それ以外は今までどおり備考2。控え（第1区画）は 09-18 裁定のまま刷らない。
+     * 🔴 2 行並べない: 本票の下端は 1 行ぶんしか空いておらず、足すと価格の注記が 99mm の崖から黙って落ちる
+     * （2026-12-20 実測・明細 1 行の伝票でも落ちた）。大王は「満5万なら印紙の句と入れ替え」を選んだ。
+     */
+    static String customerCopyNote(SlipPrintDTO data, CompanySettings cs) {
+        String stamp = Boolean.TRUE.equals(data.getStampNoticeOnCustomerCopy()) ? cs.getFooterNote1() : null;
+        return stamp == null || stamp.isBlank() ? cs.getFooterNote2() : stamp.strip();
+    }
+
     private static boolean stampDutyBoxApplies(SlipPrintDTO data) {
         return false;
     }

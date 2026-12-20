@@ -6769,7 +6769,7 @@ export const enUS: Messages = {
   'companySettings.slipTitles.copy2': 'Second copy title',
   'companySettings.slipTitles.copy3': 'Third copy title (weight ticket)',
   'companySettings.footer.title': 'Footer notes (printed at the bottom)',
-  'companySettings.footer.memo1': 'Note 1 (first copy)',
+  'companySettings.footer.memo1': 'Note 1 (on the second copy instead of Note 2 for cash slips of ¥50,000+)',
   'companySettings.footer.memo2': 'Note 2 (second copy)',
   'companySettings.unsaved': 'You have unsaved changes',
   'companySettings.cancel': 'Cancel',

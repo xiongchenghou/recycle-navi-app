@@ -349,4 +349,44 @@ class PdfServiceFooterNoteSurvivalTest {
                 .as("どの伝票か分かること")
                 .contains("50765");
     }
+
+    // ---- 裁定〔仮番・印紙注記〕（大王 2026-12-20「客人那一联要有，只在满5万的单上印」） ----
+
+    private static SlipPrintDTO withStampNotice(SlipPrintDTO d) {
+        d.setStampNoticeOnCustomerCopy(Boolean.TRUE);
+        return d;
+    }
+
+    private static int count(String text, String needle) {
+        int n = 0;
+        for (int i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + 1)) n++;
+        return n;
+    }
+
+    @Test
+    @DisplayName("印紙の注記: 旗が立った伝票は本票にだけ 1 回刷り、価格の注記と入れ替わる")
+    void stampNoticeOnCustomerCopyOnly() throws Exception {
+        byte[] pdf = pdfService.buildPdf(withStampNotice(lightSlip()), prodSettings().build());
+        String text = paperText(pdf);
+        assertThat(count(text, "印紙代")).as("本票だけ（控え・計量票には刷らない）").isEqualTo(1);
+        assertThat(text).as("満5万は価格の注記と入れ替え（大王 2026-12-20）").doesNotContain("価格に疑問");
+        assertThat(overflowErrors()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("印紙の注記: 最悪ケース（明細7行＋長い備考＋登録番号）でも崖から落ちない")
+    void stampNoticeSurvivesWorstCase() throws Exception {
+        byte[] pdf = pdfService.buildPdf(withStampNotice(worstCaseSlip()),
+                prodSettings().registrationNumber("T1234567890123").build());
+        String text = paperText(pdf);
+        assertThat(text).contains("印紙代");
+        assertThat(overflowErrors()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("印紙の注記: 旗の無い伝票（5万未満・現金でない・古い控え）は今までどおり刷らない")
+    void noStampNoticeWithoutFlag() throws Exception {
+        String text = paperText(pdfService.buildPdf(lightSlip(), prodSettings().build()));
+        assertThat(text).doesNotContain("印紙代").contains("価格に疑問");
+    }
 }

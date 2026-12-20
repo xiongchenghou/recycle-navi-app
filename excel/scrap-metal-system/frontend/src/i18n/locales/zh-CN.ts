@@ -6769,7 +6769,7 @@ export const zhCN: Messages = {
   'companySettings.slipTitles.copy2': '第二联标题',
   'companySettings.slipTitles.copy3': '第三联标题（称重单）',
   'companySettings.footer.title': '页脚备注（打印在订单底部）',
-  'companySettings.footer.memo1': '备注1（显示在第一联）',
+  'companySettings.footer.memo1': '备注1（满5万的现金单印在第二联，替换备注2）',
   'companySettings.footer.memo2': '备注2（显示在第二联）',
   'companySettings.unsaved': '有尚未保存的更改',
   'companySettings.cancel': '取消',

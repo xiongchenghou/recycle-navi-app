@@ -6783,7 +6783,7 @@ export const jaJP = {
   'companySettings.slipTitles.copy2': '2枚目タイトル',
   'companySettings.slipTitles.copy3': '3枚目タイトル（重量票）',
   'companySettings.footer.title': 'フッターメモ（伝票下部に印刷）',
-  'companySettings.footer.memo1': 'メモ1（1枚目に表示）',
+  'companySettings.footer.memo1': 'メモ1（現金で5万円以上の伝票は2枚目にメモ2の代わりに表示）',
   'companySettings.footer.memo2': 'メモ2（2枚目に表示）',
   'companySettings.unsaved': '未保存の変更があります',
   'companySettings.cancel': '取消',

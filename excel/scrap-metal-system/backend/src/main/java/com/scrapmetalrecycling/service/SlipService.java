@@ -4743,6 +4743,13 @@ public class SlipService {
                 .continuationOfSlipNo(sheet.map(SlipContinuationService.Sheet::continuationOfSlipNo).orElse(null))
                 .groupTotalAmount(sheet.filter(SlipContinuationService.Sheet::isLast)
                         .map(SlipContinuationService.Sheet::groupTotal).orElse(null))
+                // 裁定〔仮番・印紙注記〕: 現金の仕入で束合計が 5 万以上なら本票に印紙代の注記（束のどの枚にも）
+                .stampNoticeOnCustomerCopy(!SlipPrintLabels.isSale(slip.getSlipType())
+                        && "CASH".equals(slip.getPaymentMethod())
+                        && com.scrapmetalrecycling.util.StampDutyRule.required(sheet
+                                .map(SlipContinuationService.Sheet::groupTotal)
+                                .orElse(slip.getTotalAmount() == null ? BigDecimal.ZERO : slip.getTotalAmount()))
+                        ? Boolean.TRUE : null)
                 .contactName(isCorporateSlip(slip)
                         ? counterSessions.contactForSlip(slip.getId()).map(CounterSessionService.SlipContact::name).orElse(null)
                         : null)
