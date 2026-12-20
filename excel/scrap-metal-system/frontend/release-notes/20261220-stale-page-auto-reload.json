@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-20",
+  "area": "other",
+  "visible": true,
+  "ja": "新しい版が出た後、開いたままの画面で読み込みに失敗したら、自動で 1 回読み込み直します",
+  "zh": "新版本上线后，开着的旧页面如果加载失败，会自动刷新一次",
+  "en": "After an update, a page left open reloads itself once if it fails to load part of the screen."
+}

@@ -17,6 +17,7 @@ import LoginPage from './pages/LoginPage';
 import { useAuthStore } from './stores/useAuthStore';
 import { useI18n } from './i18n/useI18n';
 import { fieldDemoRouteEnabled } from './field/fieldRouteGate';
+import { recoverFromStaleChunk, staleChunkErrorView, type StaleChunkOutcome } from './utils/staleChunk';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const NewSlip = lazy(() => import('./pages/NewSlip'));
@@ -86,27 +87,32 @@ function NotFound() {
 }
 
 // Error Boundary to prevent white screen on runtime errors
+// 発布で消えた塊（古い画面が読みに行った assets の JS）なら一度だけ自動で読み直す（utils/staleChunk.ts）
+type ErrorBoundaryLabels = { title: string; reload: string; staleTitle: string; staleHint: string };
 class ErrorBoundary extends Component<{
   children: ReactNode;
-  labels: { title: string; reload: string };
-}, { hasError: boolean; error: Error | null }> {
-  constructor(props: { children: ReactNode; labels: { title: string; reload: string } }) {
+  labels: ErrorBoundaryLabels;
+}, { hasError: boolean; error: Error | null; chunk: StaleChunkOutcome | 'not-chunk' }> {
+  constructor(props: { children: ReactNode; labels: ErrorBoundaryLabels }) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, chunk: 'not-chunk' };
   }
   static getDerivedStateFromError(error: Error) {
-    return { hasError: true, error };
+    // 2 回呼ばれても読み直しは 1 回だけ（staleChunk 側が覚えている）
+    return { hasError: true, error, chunk: recoverFromStaleChunk(error) };
   }
   render() {
     if (this.state.hasError) {
+      const view = staleChunkErrorView(this.state.error, this.state.chunk);
+      const stale = view === 'stale';
       return (
-        <div className="flex flex-col items-center justify-center h-screen text-content p-8" style={{ backgroundColor: 'rgb(var(--layout-bg))' }}>
-          <h1 className="text-2xl font-bold mb-4">{this.props.labels.title}</h1>
+        <div className="flex flex-col items-center justify-center h-screen text-content p-8" style={{ backgroundColor: 'rgb(var(--layout-bg))' }} data-testid={stale ? 'app-error-stale' : 'app-error'}>
+          <h1 className="text-2xl font-bold mb-4">{stale ? this.props.labels.staleTitle : this.props.labels.title}</h1>
           <p className="text-content-secondary mb-2 text-sm max-w-lg text-center">
-            {this.state.error?.message || 'Unknown error'}
+            {stale ? this.props.labels.staleHint : (this.state.error?.message || 'Unknown error')}
           </p>
           <button
-            onClick={() => { this.setState({ hasError: false, error: null }); window.location.reload(); }}
+            onClick={() => { this.setState({ hasError: false, error: null, chunk: 'not-chunk' }); window.location.reload(); }}
             className="mt-4 px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
           >
             {this.props.labels.reload}
@@ -121,7 +127,7 @@ class ErrorBoundary extends Component<{
 function LocalizedErrorBoundary({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   return (
-    <ErrorBoundary labels={{ title: t('app.error.title'), reload: t('app.error.reload') }}>
+    <ErrorBoundary labels={{ title: t('app.error.title'), reload: t('app.error.reload'), staleTitle: t('app.error.staleTitle'), staleHint: t('app.error.staleHint') }}>
       {children}
     </ErrorBoundary>
   );
