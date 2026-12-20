@@ -60,17 +60,17 @@ class SlipSlackCardTest {
         return JSON.readTree(card.payloadJson());
     }
 
-    /** 画面に出る順: top-level blocks（大見出し）→ attachment の blocks。 */
+    /** 色帯の中の blocks（12-20 問答卡 B から top-level の blocks は置かない）。 */
     private static List<JsonNode> blocks(SlipSlackCard.Card card) throws Exception {
         List<JsonNode> out = new ArrayList<>();
-        payload(card).get("blocks").forEach(out::add);
+        payload(card).path("blocks").forEach(out::add);
         payload(card).at("/attachments/0/blocks").forEach(out::add);
         return out;
     }
 
     /** 画面に出る文字を全部集める（rich_text は片を連結し、改行で行に分ける）。 */
     private static List<String> visibleLines(SlipSlackCard.Card card) throws Exception {
-        List<String> out = new ArrayList<>();
+        List<String> out = new ArrayList<>(textLines(card));
         for (JsonNode b : blocks(card)) {
             switch (b.get("type").asText()) {
                 case "header" -> out.add(b.at("/text/text").asText());
@@ -84,6 +84,19 @@ class SlipSlackCardTest {
             }
         }
         return out;
+    }
+
+    /** 一番上の 2 行（message の text・Slack が実体参照を戻して見せる）。 */
+    private static List<String> textLines(SlipSlackCard.Card card) throws Exception {
+        String t = payload(card).path("text").asText("");
+        if (t.isEmpty()) return List.of();
+        return List.of(t.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").split("\n"));
+    }
+
+    /** 色帯の中だけの行（一番上の 2 行を除く）。先頭は取引日と番号の行。 */
+    private static List<String> cardLines(SlipSlackCard.Card card) throws Exception {
+        List<String> all = visibleLines(card);
+        return all.subList(textLines(card).size(), all.size());
     }
 
     /** rich_text 中で太字になっている片。 */
@@ -135,32 +148,31 @@ class SlipSlackCardTest {
     }
 
     @Test
-    @DisplayName("手機の通知用に text を置き、blocks を併せて置くので text は画面に重複して出ない")
+    @DisplayName("🔴 top-level に blocks を置かない: 在ると手機の通知はその先頭（日付の行）を読み text を読まない（12-20 本番で実測・問答卡 B）")
     void notificationTextWithoutDuplicateLine() throws Exception {
         JsonNode p = payload(SlipSlackCard.build(purchase(), ctx(23), SAME_DAY));
         assertThat(p.get("text").asText()).isEqualTo("第37件 買取 ¥88,910 サンプル 太郎 様\n本日累計 ¥2,384,500・No.101523・10:15");
-        assertThat(p.get("blocks")).hasSize(2);
-        assertThat(p.at("/blocks/0/type").asText()).isEqualTo("rich_text");
-        assertThat(p.at("/blocks/1/type").asText()).isEqualTo("header");
+        assertThat(p.has("blocks")).as("top-level blocks は置かない").isFalse();
+        assertThat(p.at("/attachments/0/blocks/0/type").asText()).isEqualTo("rich_text");
         assertThat(p.at("/attachments/0/fallback").asText()).isEqualTo(p.get("text").asText());
     }
 
     @Test
-    @DisplayName("買取は #買取伝票 へ・青の帯・一番上に取引日と番号、その下に大見出し「買取 ¥金額」")
+    @DisplayName("買取は #買取伝票 へ・青の帯・一番上に「第N件 買取 ¥ 名 様」と累計の 2 行、色帯の一番上に取引日と番号")
     void purchaseRouteAndHeader() throws Exception {
         SlipSlackCard.Card card = SlipSlackCard.build(purchase(), ctx(23));
         assertThat(card.route()).isEqualTo("買取伝票");
         JsonNode p = payload(card);
         assertThat(p.at("/attachments/0/color").asText()).isEqualTo(SlipSlackCard.PURCHASE_COLOR);
-        assertThat(blocks(card).get(1).get("type").asText()).isEqualTo("header");
+        assertThat(blocks(card)).noneMatch(b -> "header".equals(b.get("type").asText()));
         List<String> types = new ArrayList<>();
         p.at("/attachments/0/blocks").forEach(b -> types.add(b.get("type").asText()));
-        assertThat(types.subList(0, 4)).containsExactly("rich_text", "context", "divider", "rich_text");
-        List<String> lines = visibleLines(card);
+        assertThat(types.subList(0, 5)).containsExactly("rich_text", "rich_text", "context", "divider", "rich_text");
+        assertThat(visibleLines(card).get(0)).isEqualTo("第37件 買取 ¥88,910 サンプル 太郎 様");
+        List<String> lines = cardLines(card);
         assertThat(lines.get(0)).isEqualTo("2026年10月20日（火） 10:15　No.101523");
-        assertThat(lines.get(1)).isEqualTo("第37件 買取 ¥88,910");
-        assertThat(lines.get(2)).isEqualTo("サンプル 太郎 様　個人・常連 23 回目（前回 10/11）・今年 ¥192万");
-        assertThat(lines.get(3)).isEqualTo("💴 現金　　🚚 1234 品川 400 あ　　👤 田中");
+        assertThat(lines.get(1)).isEqualTo("サンプル 太郎 様　個人・常連 23 回目（前回 10/11）・今年 ¥192万");
+        assertThat(lines.get(2)).isEqualTo("💴 現金　　🚚 1234 品川 400 あ　　👤 田中");
         assertThat(lines.stream().filter(l -> l.contains("No.101523"))).hasSize(1);
         assertThat(boldRuns(card)).contains("サンプル 太郎", "2026年10月20日（火） 10:15").doesNotContain("　No.101523");
     }
@@ -220,7 +232,8 @@ class SlipSlackCardTest {
     void progressIsProminentAtTop() throws Exception {
         SlipSlackCard.Card card = SlipSlackCard.build(purchase(), ctx(23));
         List<String> lines = visibleLines(card);
-        assertThat(lines.subList(0, 2)).containsExactly("2026年10月20日（火） 10:15　No.101523", "第37件 買取 ¥88,910");
+        assertThat(lines.get(0)).isEqualTo("第37件 買取 ¥88,910 サンプル 太郎 様");
+        assertThat(cardLines(card).get(0)).isEqualTo("2026年10月20日（火） 10:15　No.101523");
         assertThat(lines.get(lines.size() - 1)).isEqualTo("📈 本日 ¥2,384,500（先週同曜 +12%）・18.6 t");
         assertThat(lines.stream().filter(l -> l.contains("第37件"))).hasSize(1);
         assertThat(lines).noneMatch(l -> l.contains("｜"));
@@ -241,13 +254,13 @@ class SlipSlackCardTest {
         SlipDTO s = purchase();
         s.setSlipNo(null);
         SlipSlackCard.Card card = SlipSlackCard.build(s, ctx(2));
-        assertThat(visibleLines(card).get(0)).isEqualTo("2026年10月20日（火） 10:15");
+        assertThat(cardLines(card).get(0)).isEqualTo("2026年10月20日（火） 10:15");
         assertThat(card.payloadJson()).doesNotContain("null");
         assertThat(payload(card).get("text").asText()).as("番号が無ければ 2 行目に出さない").doesNotContain("No.");
 
         s.setTransactionDate(null);
         SlipSlackCard.Card bare = SlipSlackCard.build(s, ctx(2));
-        assertThat(visibleLines(bare).get(0)).isEqualTo("No.—");
+        assertThat(cardLines(bare).get(0)).isEqualTo("No.—");
         assertThat(bare.payloadJson()).doesNotContain("null");
     }
 
@@ -257,7 +270,7 @@ class SlipSlackCardTest {
         SlipDTO s = purchase();
         s.setTransactionDate(LocalDateTime.of(2026, 10, 27, 9, 5, 7));
         SlipSlackCard.Card card = SlipSlackCard.build(s, ctx(2));
-        assertThat(visibleLines(card).get(0)).isEqualTo("2026年10月27日（火） 09:05　No.101523");
+        assertThat(cardLines(card).get(0)).isEqualTo("2026年10月27日（火） 09:05　No.101523");
         assertThat(boldRuns(card)).contains("2026年10月27日（火） 09:05");
         assertThat(payload(SlipSlackCard.build(s, ctx(2), s.getTransactionDate().toLocalDate())).get("text").asText())
                 .as("通知は時:分まで（裁定 365）").endsWith("・No.101523・09:05");
@@ -269,7 +282,7 @@ class SlipSlackCardTest {
         SlipDTO s = purchase();
         s.setTransactionDate(null);
         SlipSlackCard.Card card = SlipSlackCard.build(s, ctx(2));
-        assertThat(visibleLines(card).subList(0, 2)).containsExactly("No.101523", "第37件 買取 ¥88,910");
+        assertThat(visibleLines(card).subList(1, 3)).containsExactly("本日累計 ¥2,384,500・No.101523", "No.101523");
         assertThat(card.fallbackText()).contains("No.101523");
         // 🔴 実際に送る payload の text（手機の通知はここしか読まない）にも番号が在る（Codex P2 #1004）
         assertThat(payload(card).get("text").asText()).isEqualTo("第37件 買取 ¥88,910 サンプル 太郎 様\n本日累計 ¥2,384,500・No.101523");
@@ -314,7 +327,8 @@ class SlipSlackCardTest {
         assertThat(card.route()).isEqualTo("販売伝票");
         assertThat(card.payloadJson()).contains(SlipSlackCard.SALE_COLOR);
         List<String> lines = visibleLines(card);
-        assertThat(lines.subList(0, 2)).containsExactly("2026年10月20日（火） 10:15　No.101523", "第37件 販売 ¥97,801");
+        assertThat(lines.get(0)).isEqualTo("第37件 販売 ¥97,801 サンプル 太郎 様");
+        assertThat(lines.get(2)).isEqualTo("2026年10月20日（火） 10:15　No.101523");
         assertThat(lines).contains("小計 80.5 kg ・ ¥88,910", "消費税（外税 10%） ¥8,891", "請求額（税込） ¥97,801",
                 "サンプル 太郎 様　個人・販売 3 回目（前回 10/11）・今年 ¥192万").noneMatch(l -> l.contains("印紙"));
         assertThat(String.join("\n", lines)).doesNotContain("🗓 今月");
@@ -352,7 +366,8 @@ class SlipSlackCardTest {
         String t = String.join("\n", visibleLines(card));
         assertThat(t).doesNotContain("📈", "🗓", "本日 第", "第0件", "今月", "今年", "先週同曜", "この客", "新規客", "常連", "初めて");
         assertThat(payload(card).at("/attachments/0/blocks/0/type").asText()).isEqualTo("rich_text");
-        assertThat(visibleLines(card).subList(0, 2)).containsExactly("2026年10月20日（火） 10:15　No.101523", "買取 ¥88,910");
+        assertThat(visibleLines(card).get(0)).isEqualTo("買取 ¥88,910 サンプル 太郎 様");
+        assertThat(cardLines(card).get(0)).isEqualTo("2026年10月20日（火） 10:15　No.101523");
     }
 
     @Test
@@ -381,7 +396,9 @@ class SlipSlackCardTest {
         s.setCustomerName("A&B <株>");
         SlipSlackCard.Card card = SlipSlackCard.build(s, ctx(2));
         assertThat(visibleLines(card)).anyMatch(l -> l.startsWith("A&B <株> 様　"));
-        assertThat(card.payloadJson()).doesNotContain("&amp;");
+        // 色帯の中（rich_text）は逃がさない。message の text だけは Slack の決まりで & < > を実体参照にする
+        assertThat(payload(card).at("/attachments/0/blocks").toString()).doesNotContain("&amp;");
+        assertThat(payload(card).get("text").asText()).startsWith("第37件 買取 ¥88,910 A&amp;B &lt;株&gt; 様");
     }
 
     // ── 裁定 365（大王 2026-12-20 問答卡「A 第几件在最前」）: 手機のロック画面は text の先頭 2 行しか見えない ──
@@ -428,9 +445,7 @@ class SlipSlackCardTest {
 
     private static List<String> attachmentLines(SlipSlackCard.Card card) throws Exception {
         List<String> all = visibleLines(card);
-        int top = 0;
-        for (JsonNode b : payload(card).get("blocks")) top += "rich_text".equals(b.get("type").asText())
-                ? b.at("/elements/0/elements").size() == 0 ? 0 : 1 : 1;
+        int top = textLines(card).size() + 1; // 一番上の 2 行と、色帯の一番上の日付の行
         return all.subList(top, all.size());
     }
 
@@ -438,9 +453,10 @@ class SlipSlackCardTest {
     @DisplayName("裁定 366 ①: 大見出しは「第N件 買取 ¥金額」・件数が無ければ「買取 ¥金額」・日付の行は分まで")
     void r366HeaderCarriesDayCount() throws Exception {
         List<String> lines = visibleLines(SlipSlackCard.build(purchase(), ctx(23), SAME_DAY));
-        assertThat(lines.subList(0, 2)).containsExactly("2026年10月20日（火） 10:15　No.101523", "第37件 買取 ¥88,910");
-        assertThat(visibleLines(SlipSlackCard.build(purchase(), SlipSlackCard.Context.empty(), SAME_DAY)).get(1))
-                .isEqualTo("買取 ¥88,910");
+        assertThat(lines.get(0)).isEqualTo("第37件 買取 ¥88,910 サンプル 太郎 様");
+        assertThat(lines.get(2)).isEqualTo("2026年10月20日（火） 10:15　No.101523");
+        assertThat(visibleLines(SlipSlackCard.build(purchase(), SlipSlackCard.Context.empty(), SAME_DAY)).get(0))
+                .isEqualTo("買取 ¥88,910 サンプル 太郎 様");
     }
 
     @Test

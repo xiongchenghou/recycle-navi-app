@@ -132,7 +132,7 @@ class NotificationServiceSlipCorrectionTest {
         assertThat(service.deliverSlipCorrection(Kind.VOID, slip("129530"), "佐藤", AT, "重量の打ち間違い")).isTrue();
 
         String html = claimed("SLIP_CORRECTION:VOID:42:0", "SLIP_CORRECTION").getValue();
-        assertThat(html).contains("⚠️ 作廃 ¥129,530").contains("#e01e3c").contains("理由：重量の打ち間違い")
+        assertThat(html).contains("【作廃】買取 ¥129,530").contains("#e01e3c").contains("理由：重量の打ち間違い")
                 .contains("佐藤").contains("訂正後 本日 第 42 件");
     }
 
@@ -153,7 +153,7 @@ class NotificationServiceSlipCorrectionTest {
         service.deliverSlipCorrection(Kind.CANCEL_PRINT, slip("86400"), "鈴木", AT, null);
 
         assertThat(claimed("SLIP_CORRECTION:CANCEL_PRINT:42:0", "SLIP_CORRECTION").getValue())
-                .contains("↩️ 印刷取消 ¥86,400").contains("累計から ¥86,400 を外しました");
+                .contains("【印刷取消】買取 ¥86,400").contains("累計から ¥86,400 を外しました");
     }
 
     @Test
@@ -186,7 +186,7 @@ class NotificationServiceSlipCorrectionTest {
 
         service.deliverSlipCorrection(Kind.DELETE, slip("129530"), "管理者", AT, "二重入力");
 
-        assertThat(claimed("SLIP_CORRECTION:DELETE:42:0", "SLIP_CORRECTION").getValue()).contains("🗑 削除 ¥129,530");
+        assertThat(claimed("SLIP_CORRECTION:DELETE:42:0", "SLIP_CORRECTION").getValue()).contains("【削除】買取 ¥129,530");
     }
 
     @Test
@@ -196,7 +196,7 @@ class NotificationServiceSlipCorrectionTest {
         cardSent("SLIP_CREATED:42");
 
         service.deliverSlipCorrection(Kind.VOID, slip("129530"), "佐藤", AT, "二重入力");
-        assertThat(claimed("SLIP_CORRECTION:VOID:42:1", "SLIP_CORRECTION").getValue()).contains("⚠️ 作廃");
+        assertThat(claimed("SLIP_CORRECTION:VOID:42:1", "SLIP_CORRECTION").getValue()).contains("【作廃】");
 
         cardSent("SLIP_CORRECTION:VOID:42:1");
         service.deliverSlipCorrection(Kind.DELETE, slip("129530"), "管理者", AT, null);
@@ -212,7 +212,7 @@ class NotificationServiceSlipCorrectionTest {
 
         service.deliverSlipCorrection(Kind.RESTORE, slip("129530"), "佐藤", AT, null);
         assertThat(claimed("SLIP_CORRECTION:RESTORE:42:0:R1", "SLIP_CORRECTION").getValue())
-                .contains("♻️ 復元 ¥129,530").contains("累計に ¥129,530 を戻しました");
+                .contains("【復元】買取 ¥129,530").contains("累計に ¥129,530 を戻しました");
 
         service.deliverSlipCorrection(Kind.VOID, slip("129530"), "佐藤", AT, null);
         claimed("SLIP_CORRECTION:VOID:42:0:R1", "SLIP_CORRECTION");
@@ -268,7 +268,7 @@ class NotificationServiceSlipCorrectionTest {
         service.notifySlipPrinted(now);
 
         assertThat(claimed("SLIP_CREATED:42:P1", "SLIP_CREATED").getValue())
-                .contains("✏️ 訂正 ¥129,530 → ¥118,180").contains("🔁 一本線").contains("➖ 雑線").contains("➕ 真鍮 ナマコ")
+                .contains("【訂正】買取 ¥129,530→¥118,180").contains("🔁 一本線").contains("➖ 雑線").contains("➕ 真鍮 ナマコ")
                 .contains("原カード 10/19 11:20");
     }
 
