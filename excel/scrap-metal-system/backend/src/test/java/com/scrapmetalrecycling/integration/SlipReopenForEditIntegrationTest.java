@@ -182,6 +182,51 @@ class SlipReopenForEditIntegrationTest {
     }
 
     @Test
+    @DisplayName("束で戻す: 1 枚目が本当に払った買掛金で断られたら、先に処理した続きの枚の出納帳・入庫も巻き戻る（半分記入を残さない）")
+    void groupRollsBackWhole() {
+        SlipDTO head = slip("MONTHLY", "100", true);
+        SlipDTO rest = slip("CASH", "45", true);
+        PurchasePayable p = payableMapper.findBySlipId(head.getId());
+        Long paymentId = jdbc.queryForObject(
+                "INSERT INTO purchase_payments (customer_id, customer_name, payment_date, method, amount, status) "
+                        + "VALUES (?, ?, ?, 'CASH', ?, 'ACTIVE') RETURNING id",
+                Long.class, p.getCustomerId(), p.getCustomerName(), LocalDate.now(), p.getAmount());
+        jdbc.update("INSERT INTO purchase_payment_allocations (payment_id, payable_id, amount) VALUES (?, ?, ?)",
+                paymentId, p.getId(), p.getAmount());
+        jdbc.update("UPDATE purchase_payables SET status='PAID', paid_amount=amount WHERE id = ?", p.getId());
+        long restInbound = inboundRows(rest.getId());
+
+        java.util.LinkedHashMap<Long, Integer> group = new java.util.LinkedHashMap<>();
+        group.put(rest.getId(), version(rest.getId()));
+        assertThatThrownBy(() -> slipService.reopenGroupForEdit(head.getId(), version(head.getId()), group, "操作員甲"))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(slipMapper.selectById(rest.getId()).getStatus()).isEqualTo("LEDGER_CONFIRMED");
+        assertThat(ledgerMapper.findBySlipId(rest.getId())).isNotNull();
+        assertThat(inboundRows(rest.getId())).isEqualTo(restInbound);
+        assertThat(slipMapper.selectById(head.getId()).getStatus()).isEqualTo("LEDGER_CONFIRMED");
+    }
+
+    @Test
+    @DisplayName("束で戻す: 続きの枚の版がずれていたら束ごと止める・どの枚も変わらない")
+    void groupStaleVersionBlocksWhole() {
+        SlipDTO head = slip("CASH", "45", true);
+        SlipDTO rest = slip("CASH", "45", true);
+        java.util.LinkedHashMap<Long, Integer> group = new java.util.LinkedHashMap<>();
+        group.put(rest.getId(), version(rest.getId()) - 1);
+        assertThatThrownBy(() -> slipService.reopenGroupForEdit(head.getId(), version(head.getId()), group, "操作員甲"))
+                .isInstanceOf(com.scrapmetalrecycling.exception.SlipConflictException.class);
+        assertThat(slipMapper.selectById(rest.getId()).getStatus()).isEqualTo("LEDGER_CONFIRMED");
+        assertThat(slipMapper.selectById(head.getId()).getStatus()).isEqualTo("LEDGER_CONFIRMED");
+
+        group.put(rest.getId(), version(rest.getId()));
+        slipService.reopenGroupForEdit(head.getId(), version(head.getId()), group, "操作員甲");
+        assertThat(slipMapper.selectById(rest.getId()).getStatus()).isEqualTo("SAVED");
+        assertThat(slipMapper.selectById(head.getId()).getStatus()).isEqualTo("SAVED");
+        assertThat(ledgerMapper.findBySlipId(rest.getId())).isNull();
+    }
+
+    @Test
     @DisplayName("本当に払った買掛金がある記入済みは止める・何も変わらない")
     void realPaymentBlocks() {
         SlipDTO s = slip("MONTHLY", "100", true);

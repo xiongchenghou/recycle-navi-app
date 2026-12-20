@@ -6727,11 +6727,17 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
       // 🔴 続き伝票（BOARD #34）は束ごと戻す（0 の 09-26 指示）。続きを先に、1 枚目を最後に ——
       //    途中で失敗したら 1 枚目は印刷済みのまま＝画面も「印刷済み」のままで、食い違いを画面に出さない
       //    記入済みも同じ口（reopen-for-edit）で 1 手：後端が出納帳から外してから印刷取消する（大王 2026-12-20）
+      //    束は 1 つの要求・後端の 1 つの取引で戻す：どれか 1 枚が断られたら束全体が元のまま（半分だけ出納帳から外れない）
+      //    版は画面が持つ版を送る：別の PC が先に直していたら 409 —— 古い明細に新しい版を付けて上書きさせない
+      const rest = (tab.continuationSlips ?? []).filter(c => c.slipId !== tab.savedSlipId)
+        .sort((a, b) => b.seq - a.seq)
+        .map(c => ({ id: c.slipId, ...(c.version != null ? { version: c.version } : {}) }));
+      const res = await slipApi.reopenForEdit(tab.savedSlipId, tab.savedSlipVersion ?? undefined, rest);
+      // 束の各枚は戻すと版が進む：次の保存が 409 にならないよう、戻った後の版を読み直して持つ
       for (const g of groupSlipsOfTab(tab).filter(x => x.seq > 1)) {
-        const r2 = await slipApi.reopenForEdit(g.id);
-        setContinuationStatus(tabId, g.id, r2.data?.status ?? 'SAVED', r2.data?.version);
+        const r2 = await slipApi.getById(g.id).catch(() => null);
+        setContinuationStatus(tabId, g.id, r2?.data?.status ?? 'SAVED', r2?.data?.version);
       }
-      const res = await slipApi.reopenForEdit(tab.savedSlipId);
       syncVersion(tabId, res.data?.version);
       setSlipStatus(tabId, 'SAVED');
       toast.success(t('slip.toast.backToEdit', { no: String(tab.savedSlipNo) }));

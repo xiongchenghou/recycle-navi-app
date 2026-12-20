@@ -376,7 +376,16 @@ public class SlipController {
     public ResponseEntity<SlipDTO> reopenForEdit(@PathVariable Long id,
             @RequestBody(required = false) Map<String, Object> body, HttpServletRequest http) {
         Integer version = body != null && body.get("version") instanceof Number n ? n.intValue() : null;
-        return ResponseEntity.ok(slipService.reopenForEdit(id, version, afterChangeActor(http)));
+        // 続き伝票の束は 1 つの取引で戻す（途中で断られたら束全体を巻き戻す）: group = [{id, version}, ...]
+        java.util.LinkedHashMap<Long, Integer> rest = new java.util.LinkedHashMap<>();
+        if (body != null && body.get("group") instanceof java.util.List<?> list) {
+            for (Object o : list) {
+                if (o instanceof Map<?, ?> m && m.get("id") instanceof Number gid) {
+                    rest.put(gid.longValue(), m.get("version") instanceof Number gv ? gv.intValue() : null);
+                }
+            }
+        }
+        return ResponseEntity.ok(slipService.reopenGroupForEdit(id, version, rest, afterChangeActor(http)));
     }
 
     @PatchMapping("/{id}/cancel-print")

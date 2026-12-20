@@ -4347,6 +4347,25 @@ public class SlipService {
     }
 
     /**
+     * 続き伝票の束を 1 つの取引で編集に戻す（#91 レビュー）。続きを先に・1 枚目を最後に。
+     * どれか 1 枚でも断られたら（本当の支払の配分・作廃・版ずれ等）束全体を巻き戻す ——
+     * 1 枚ずつ別の要求にすると、先に戻した枚の出納帳・在庫・買掛金だけが消えて束が半分記入のまま残る。
+     *
+     * @param id      1 枚目の伝票 id
+     * @param version 1 枚目の画面が持つ版（null なら照合しない）
+     * @param rest    続きの枚の id → 画面が持つ版（版が null なら照合しない）
+     */
+    public SlipDTO reopenGroupForEdit(Long id, Integer version, java.util.LinkedHashMap<Long, Integer> rest, String operator) {
+        if (rest != null) {
+            for (var e : rest.entrySet()) {
+                if (e.getKey() == null || e.getKey().equals(id)) continue;
+                reopenForEdit(e.getKey(), e.getValue(), operator);
+            }
+        }
+        return reopenForEdit(id, version, operator);
+    }
+
+    /**
      * 印刷取消: PRINTED → SAVED
      */
     public SlipDTO cancelPrint(Long id) {
