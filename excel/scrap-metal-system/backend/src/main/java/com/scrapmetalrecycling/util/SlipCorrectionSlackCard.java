@@ -71,13 +71,17 @@ public final class SlipCorrectionSlackCard {
                         String operator, LocalDateTime at, String reason) {}
 
     public static SlipSlackCard.Card build(Event e, Totals totals) {
+        return build(e, totals, JstBusinessDate.today());
+    }
+
+    /** {@code today} は「送る日」（JST）。試験から日を固定するため分けてある。 */
+    static SlipSlackCard.Card build(Event e, Totals totals, java.time.LocalDate today) {
         if (totals == null) totals = Totals.empty();
         SlipDTO slip = e.slip();
         boolean sale = SlipSlackCard.isSale(slip);
         String kindLabel = sale ? "販売" : "買取";
         BigDecimal now = SlipSlackCard.nz(slip.getTotalAmount());
         BigDecimal old = e.before() != null ? SlipSlackCard.nz(e.before().getTotalAmount()) : now;
-        String no = slip.getSlipNo() == null ? "" : "No." + slip.getSlipNo();
 
         String title = e.kind() == Kind.EDIT
                 ? e.kind().icon + " " + e.kind().label + " " + SlipSlackCard.yen(old) + " → " + SlipSlackCard.yen(now)
@@ -130,9 +134,14 @@ public final class SlipCorrectionSlackCard {
 
         String amountPart = e.kind() == Kind.EDIT
                 ? SlipSlackCard.yen(old) + "→" + SlipSlackCard.yen(now) : SlipSlackCard.yen(now);
-        String fallback = e.kind().icon + " " + e.kind().label + " " + kindLabel + " " + no + " " + amountPart + " "
-                + SlipSlackCard.nameOf(slip) + " 様"
-                + (e.originalCardAt() == null ? "" : "（原カード " + HM.format(e.originalCardAt()) + "）");
+        // 通知（ロック画面）の本文は伝票カードと同じ並び（裁定 365）: 1 行目「【作廃】買取 ¥ 名 様」・2 行目に番号と原カードの時刻。
+        // 「第N件」は付けない —— Totals の件数は訂正した後の本日の件数で、この伝票が何件目かではない。
+        List<String> second = new ArrayList<>();
+        if (slip.getSlipNo() != null) second.add("No." + slip.getSlipNo());
+        String fallback = SlipSlackCard.lockScreenText(
+                "【" + e.kind().label + "】" + kindLabel + " " + amountPart + " " + SlipSlackCard.nameOf(slip) + " 様",
+                slip, today, second,
+                e.originalCardAt() == null ? null : "原カード " + HM.format(e.originalCardAt()));
 
         ObjectNode payload = JSON.createObjectNode();
         payload.put("text", fallback);

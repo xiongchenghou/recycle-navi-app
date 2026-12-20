@@ -39,6 +39,7 @@ public final class SlipSlackCard {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final DateTimeFormatter MD = DateTimeFormatter.ofPattern("M/d");
     private static final DateTimeFormatter HMS = DateTimeFormatter.ofPattern(" HH:mm:ss");
+    private static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
     /** 高額の目安（草稿の「💰 高額 30 万円以上」） */
     static final BigDecimal HIGH_AMOUNT = new BigDecimal("300000");
     static final String PURCHASE_COLOR = "#0071e3";
@@ -99,6 +100,11 @@ public final class SlipSlackCard {
     }
 
     public static Card build(SlipDTO slip, Context ctx) {
+        return build(slip, ctx, JstBusinessDate.today());
+    }
+
+    /** {@code today} は「送る日」（JST）。取引日と比べて通知の 2 行目を決める。試験から日を固定するため分けてある。 */
+    static Card build(SlipDTO slip, Context ctx, java.time.LocalDate today) {
         if (ctx == null) ctx = Context.empty();
         boolean sale = isSale(slip);
         String kindLabel = sale ? "販売" : "買取";
@@ -146,11 +152,16 @@ public final class SlipSlackCard {
             for (String st : stats) blocks.add(context(st));
         }
 
-        List<String> fb = new ArrayList<>();
-        if (ctx.dayCount() != null) fb.add("本日 第" + ctx.dayCount() + "件");
-        // 手機の通知（ロック画面）は text しか読まないので、取引日と番号もここへ入れる（v5 B・Codex P2 #1004）
-        String fallback = join(dateLine(slip)).replace("　", " ") + " " + kindLabel + " " + yen(total) + " " + nameOf(slip) + " 様"
-                + (fb.isEmpty() ? "" : "（" + String.join("・", fb) + "）");
+        // 手機のロック画面は text の先頭 2 行しか見えない（通知が重なると 2 行・裁定 365 大王 12-20 問答卡「A 第几件在最前」
+        // 草稿 https://claude.ai/artifact/DFyCoEftKv1sCf9ReoU4rU）。1 行目「第N件 買取 ¥ 名 様」・2 行目「本日累計・No.・時:分」。
+        // 取引日（v5 B）はカードの一番上に残る。送る日と違う伝票だけ 2 行目を「⚠ M/d（曜）の伝票・No.」にする。
+        List<String> second = new ArrayList<>();
+        if (ctx.dayAmount() != null) second.add("本日累計 " + yen(ctx.dayAmount()));
+        if (slip.getSlipNo() != null) second.add("No." + slip.getSlipNo());
+        if (slip.getTransactionDate() != null) second.add(HM.format(slip.getTransactionDate()));
+        String first = (ctx.dayCount() != null ? "第" + ctx.dayCount() + "件 " : "")
+                + kindLabel + " " + yen(total) + " " + nameOf(slip) + " 様";
+        String fallback = lockScreenText(first, slip, today, second);
         // 手機の通知（ロック画面）は message.text しか読まない。text だけ置くとカードの上に同じ行が
         // 重複して出る（v2 の不具合）ので、大見出しを top-level blocks に置く —— blocks が在ると
         // text は画面に出ず通知だけに使われる。残りは色帯の attachment の中。
@@ -221,6 +232,24 @@ public final class SlipSlackCard {
         String date = d.getYear() + "年" + d.getMonthValue() + "月" + d.getDayOfMonth() + "日（"
                 + WEEKDAYS[d.getDayOfWeek().getValue() - 1] + "）" + HMS.format(d);
         return no == null ? List.of(Run.b(date)) : List.of(Run.b(date), Run.p("　" + no));
+    }
+
+    /**
+     * 通知（ロック画面）の本文 2 行（裁定 365）。{@code second} は当日の 2 行目の項目（欠けた項目は入れない）。
+     * 取引日が {@code today} と違えば 2 行目を「⚠ M/d（曜）の伝票・No.…」に替え、{@code tail} を後ろに足す。
+     * 2 行目に何も無ければ 1 行だけ（空の行や「・」だけを残さない）。
+     */
+    static String lockScreenText(String first, SlipDTO slip, java.time.LocalDate today, List<String> second, String... tail) {
+        LocalDateTime d = slip.getTransactionDate();
+        List<String> line = new ArrayList<>();
+        if (d != null && today != null && !d.toLocalDate().equals(today)) {
+            line.add("⚠ " + MD.format(d) + "（" + WEEKDAYS[d.getDayOfWeek().getValue() - 1] + "）の伝票");
+            if (slip.getSlipNo() != null) line.add("No." + slip.getSlipNo());
+        } else {
+            line.addAll(second);
+        }
+        for (String t : tail) if (t != null && !t.isBlank()) line.add(t);
+        return line.isEmpty() ? first : first + "\n" + String.join("・", line);
     }
 
     /** 曜日は自前の表で（Locale の短縮名は JDK の版で揺れる）。DayOfWeek は月曜＝1。 */
