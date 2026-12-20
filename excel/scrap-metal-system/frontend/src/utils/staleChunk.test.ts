@@ -4,7 +4,6 @@ import {
   STALE_CHUNK_RELOAD_KEY,
   STALE_CHUNK_RETRY_WINDOW_MS,
   __resetStaleChunkForTest,
-  installStaleChunkRecovery,
   isStaleChunkError,
   recoverFromStaleChunk,
   reloadOnceForStaleChunk,
@@ -107,27 +106,20 @@ describe('🔴 一度だけ自動で読み直す（輪にしない）', () => {
   });
 });
 
-describe('vite:preloadError を受ける', () => {
-  const fire = (target: EventTarget) => {
-    const e = new Event('vite:preloadError', { cancelable: true }) as Event & { payload?: unknown };
-    e.payload = new TypeError('Failed to fetch dynamically imported module');
-    target.dispatchEvent(e);
-    return e;
-  };
+const mainSrc = Object.values(import.meta.glob('../main.tsx', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>);
+const staleSrc = Object.values(import.meta.glob('./staleChunk.ts', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>);
 
-  it('初めては読み直して例外を止める。読み直した後にまた来たら止めずに画面の出口へ流す', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const target = new EventTarget();
-    const storage = memory();
-    const reload = vi.fn();
-    installStaleChunkRecovery(target as unknown as Window, () => ({ storage, reload }));
-
-    expect(fire(target).defaultPrevented).toBe(true);
-    expect(reload).toHaveBeenCalledTimes(1);
-
-    __resetStaleChunkForTest();
-    expect(fire(target).defaultPrevented).toBe(false);
-    expect(reload).toHaveBeenCalledTimes(1);
+describe('🔴 後ろで動く塊（録画など）の失敗では画面ごと読み直さない', () => {
+  // vite:preloadError を全体で受けて読み直すと、受付端末の接客中でも rrweb の失敗 1 回で客の入力が消える。
+  // 失敗は呼んだ所へ返し、読み直すのは「画面が出ない」所（起動・ErrorBoundary）だけ
+  it('main.tsx と staleChunk.ts に vite:preloadError の受け手が無い', () => {
+    expect(mainSrc.length).toBe(1);
+    expect(staleSrc.length).toBe(1);
+    expect(mainSrc[0]).toContain('startApp(');
+    expect(staleSrc[0]).toContain('export function recoverFromStaleChunk');
+    const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(code(mainSrc[0])).not.toMatch(/preloadError|installStaleChunkRecovery/);
+    expect(code(staleSrc[0])).not.toMatch(/addEventListener\(\s*['"]vite:preloadError/);
   });
 });
 

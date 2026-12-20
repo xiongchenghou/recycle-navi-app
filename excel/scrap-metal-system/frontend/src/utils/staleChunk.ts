@@ -5,8 +5,13 @@
  * 再読み込みしても同じ失敗が 2 分以内にまた起きたら、もう自動では読み直さない（読み直しの輪にしない）。
  * そのときは呼んだ側が「読み込めませんでした」と出口を出す。</p>
  *
- * <p>判断はこの 1 か所だけ。呼ぶのは 3 か所: 起動（boot/startApp.ts）・Vite の
- * vite:preloadError（main.tsx）・画面の ErrorBoundary（App.tsx）。</p>
+ * <p>判断はこの 1 か所だけ。呼ぶのは 2 か所: 起動（boot/startApp.ts）・画面の ErrorBoundary（App.tsx）。
+ * どちらも「その塊が無いと画面が出ない」所だけ。</p>
+ *
+ * <p>🔴 <b>vite:preloadError を全体で受けて読み直さない。</b> 録画（rrweb）のような後ろで動く塊の失敗まで
+ * 拾うと、受付端末が接客中でも画面ごと読み直して客の入力を消す（Codex 審査 2026-12-20）。後ろの塊は
+ * 呼んだ所が自分で受けて後でやり直し、受付の換版は接客中を避ける（CounterTabletPage の
+ * shouldSwapCounterBuild）—— その守りを素通りさせないため、失敗はふつうに呼んだ所へ返す。</p>
  */
 
 export const STALE_CHUNK_RELOAD_KEY = 'jinwa.staleChunkReloadAt';
@@ -59,7 +64,7 @@ export function browserStaleChunkDeps(): StaleChunkDeps {
 
 /** 失敗が塊の読み込みなら一度だけ読み直す。塊でない失敗は 'not-chunk' */
 export function recoverFromStaleChunk(err: unknown, deps: StaleChunkDeps = browserStaleChunkDeps()): StaleChunkOutcome | 'not-chunk' {
-  // 読み直しを頼んだ後の失敗は、その巻き添え（vite:preloadError を止めると import は undefined を返す）
+  // 読み直しを頼んだ後（「このページを離れますか」で留まられた場合も）の失敗は、同じ案内を出すだけ
   if (reloadPending) return 'reloading';
   return isStaleChunkError(err) ? reloadOnceForStaleChunk(deps) : 'not-chunk';
 }
@@ -79,15 +84,6 @@ export function staleChunkReloadPending(): boolean {
 export function staleChunkErrorView(error: unknown, outcome: StaleChunkOutcome | 'not-chunk'): 'stale' | 'generic' {
   if (outcome === 'reloading') return 'stale';
   return isStaleChunkError(error) ? 'stale' : 'generic';
-}
-
-/** Vite が動的 import の失敗を知らせる vite:preloadError を受ける。読み直すときだけ例外を止める */
-export function installStaleChunkRecovery(target: Pick<Window, 'addEventListener'>, deps: () => StaleChunkDeps = browserStaleChunkDeps): void {
-  target.addEventListener('vite:preloadError', (event: Event) => {
-    const payload = (event as Event & { payload?: unknown }).payload;
-    if (reloadOnceForStaleChunk(deps()) === 'reloading') event.preventDefault();
-    else console.error('[stale-chunk] 読み直しても塊を読めませんでした', payload);
-  });
 }
 
 /** テスト専用 */
