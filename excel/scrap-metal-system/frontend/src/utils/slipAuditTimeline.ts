@@ -26,6 +26,8 @@ const FACES: Readonly<Record<string, AuditFace>> = {
   UPDATE: { label: '修正', tone: 'neutral' },
   PRINT: { label: '印刷', tone: 'neutral' },
   CANCEL_PRINT: { label: '印刷取消', tone: 'danger' },
+  // 訂正のため編集に戻す（裁定 362・記入済みなら出納帳の取消も同時）
+  REOPEN_FOR_EDIT: { label: '編集に戻す（訂正）', tone: 'danger' },
   // 受け取る前に刷った伝票へ、後から受け取った署名を足した新しい印刷の版（Q-20260927-10）
   SIGNATURE_ADDED: { label: '署名追加', tone: 'neutral' },
   LEDGER_CONFIRM: { label: PAYMENT_CONFIRM_ACTION_LABEL, tone: 'neutral' },
@@ -75,6 +77,7 @@ export const AUDIT_ACTION_LABEL_KEYS: Readonly<Record<string, TranslationKey>> =
   UPDATE: 'history.audit.update',
   PRINT: 'history.audit.print',
   CANCEL_PRINT: 'history.audit.cancelPrint',
+  REOPEN_FOR_EDIT: 'history.audit.reopenForEdit',
   SIGNATURE_ADDED: 'history.audit.signatureAdded',
   LEDGER_CONFIRM: 'history.audit.ledgerConfirm',
   CANCEL_LEDGER: 'history.audit.cancelLedger',

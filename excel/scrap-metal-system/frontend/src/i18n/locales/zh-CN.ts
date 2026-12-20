@@ -4350,6 +4350,7 @@ export const zhCN: Messages = {
   'history.audit.update': '修改',
   'history.audit.print': '打印',
   'history.audit.cancelPrint': '取消打印状态',
+  'history.audit.reopenForEdit': '回到编辑（订正）',
   'history.audit.ledgerConfirm': '记入出纳账',
   'history.audit.cancelLedger': '撤销记账',
   'history.audit.void': '作废',

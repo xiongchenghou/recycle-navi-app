@@ -12,6 +12,7 @@ import com.scrapmetalrecycling.mapper.PurchasePayableMapper;
 import com.scrapmetalrecycling.mapper.SlipMapper;
 import com.scrapmetalrecycling.service.CashChangeTimelineService;
 import com.scrapmetalrecycling.service.SlipService;
+import com.scrapmetalrecycling.service.SlipPrintService;
 import com.scrapmetalrecycling.support.SharedPostgresContainer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,7 @@ class SlipReopenForEditIntegrationTest {
     @Autowired CashLedgerEntryMapper ledgerMapper;
     @Autowired PurchasePayableMapper payableMapper;
     @Autowired JdbcTemplate jdbc;
+    @Autowired SlipPrintService printService;
 
     private static final AtomicInteger SEQ = new AtomicInteger(0);
     private static final LocalDate DAY = LocalDate.now().minusDays(3);
@@ -211,5 +213,43 @@ class SlipReopenForEditIntegrationTest {
         assertThatThrownBy(() -> slipService.reopenForEdit(t.getId(), version(t.getId()) - 1, "操作員甲"))
                 .isInstanceOf(com.scrapmetalrecycling.exception.SlipConflictException.class);
         assertThat(v).isNotNull();
+    }
+
+    @Test
+    @DisplayName("🔴 日結済みの日でも照改・日結の変更一覧に「結算後」の取消が番号と差額つきで出る（大王卡「日结页标出差额」）")
+    void afterCloseShowsDifference() {
+        SlipDTO s = slip("CASH", "45", true); // 4,500 の現金の出
+        jdbc.update("INSERT INTO daily_cash_counts (count_date, counted_total, closed_by, closed_at) VALUES (?, 0, '締めた人', ?) "
+                + "ON CONFLICT (count_date) DO NOTHING", DAY, DAY.atTime(18, 0));
+
+        slipService.reopenForEdit(s.getId(), null, "操作員甲");
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items = (List<Map<String, Object>>) timeline.timeline(DAY).get("items");
+        Map<String, Object> cancel = items.stream()
+                .filter(m -> "LEDGER_CANCEL".equals(m.get("kind")) && String.valueOf(s.getSlipNo()).equals(m.get("slipNo")))
+                .findFirst().orElseThrow();
+        assertThat(cancel).containsEntry("afterClose", true);
+        // 現金の出 4,500 が無くなった＝あるべき残高は +4,500（取消と同じ向き）
+        assertThat(new BigDecimal(String.valueOf(cancel.get("expectedDelta")))).isEqualByComparingTo("4500");
+    }
+
+    @Test
+    @DisplayName("同じ番号で刷り直すと快照は新しい版（旧版は残る・中身が変わらなければ版は増えない）")
+    void reprintAddsSnapshotVersion() {
+        SlipDTO s = slip("CASH", "45", true);
+        printService.renderPrintPdf(s.getId(), false, "操作員甲");
+        String v1 = jdbc.queryForObject("SELECT snapshot_json FROM slip_print_snapshots WHERE slip_id=? AND version=1", String.class, s.getId());
+
+        slipService.reopenForEdit(s.getId(), null, "操作員甲");
+        jdbc.update("UPDATE slips SET remarks='二回目の分を足した' WHERE id=?", s.getId());
+        // 編集に戻すと SAVED → 画面は初回印刷（reprint=false）として刷る（SlipForm の isReprint は状態で判ずる）
+        printService.renderPrintPdf(s.getId(), false, "操作員甲");
+
+        assertThat(jdbc.queryForList("SELECT version FROM slip_print_snapshots WHERE slip_id=? ORDER BY version", Integer.class, s.getId()))
+                .containsExactly(1, 2);
+        assertThat(jdbc.queryForObject("SELECT snapshot_json FROM slip_print_snapshots WHERE slip_id=? AND version=1", String.class, s.getId()))
+                .isEqualTo(v1);
+        assertThat(jdbc.queryForObject("SELECT slip_no FROM slips WHERE id=?", Integer.class, s.getId())).isEqualTo(s.getSlipNo());
     }
 }

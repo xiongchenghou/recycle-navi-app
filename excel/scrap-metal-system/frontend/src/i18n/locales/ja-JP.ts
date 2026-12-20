@@ -4358,6 +4358,7 @@ export const jaJP = {
   'history.audit.update': '修正',
   'history.audit.print': '印刷',
   'history.audit.cancelPrint': '印刷取消',
+  'history.audit.reopenForEdit': '編集に戻す（訂正）',
   'history.audit.ledgerConfirm': '出納帳へ記入',
   'history.audit.cancelLedger': '出納帳記入取消',
   'history.audit.void': '取消（作廃）',

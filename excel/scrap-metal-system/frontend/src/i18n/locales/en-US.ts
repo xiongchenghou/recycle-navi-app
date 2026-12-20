@@ -4350,6 +4350,7 @@ export const enUS: Messages = {
   'history.audit.update': 'Updated',
   'history.audit.print': 'Printed',
   'history.audit.cancelPrint': 'Print cancelled',
+  'history.audit.reopenForEdit': 'Reopened for correction',
   'history.audit.ledgerConfirm': 'Added to ledger',
   'history.audit.cancelLedger': 'Removed from ledger',
   'history.audit.void': 'Voided',
