@@ -25,6 +25,24 @@ public interface PriceHistoryMapper extends BaseMapper<PriceHistory> {
             "WHERE product_id = #{productId} AND old_price IS DISTINCT FROM new_price")
     LocalDateTime findLatestPriceChangeTime(@Param("productId") Long productId);
 
+    /**
+     * 指定時刻より後で最初に買値が動いた行（Slack カードの店頭価格・裁定 366 ⑦）。この行の old_price が、その時刻の買値。
+     * 無ければ（null）その時刻から今まで買値は動いていない＝商品マスタの今の買値。値動きの判定は ProductService の衝突検出と同じ。
+     */
+    @Select("SELECT * FROM price_history WHERE product_id = #{productId} AND created_at > #{at} " +
+            "AND COALESCE(change_type, '') NOT IN ('SALE_PRICE','RENAME','CATEGORY','DEACTIVATE','ACTIVATE','MERGE','UNMERGE') " +
+            "AND old_price IS DISTINCT FROM new_price ORDER BY created_at, id LIMIT 1")
+    PriceHistory findFirstBuyPriceChangeAfter(@Param("productId") Long productId, @Param("at") LocalDateTime at);
+
+    /**
+     * 指定時刻より後で最初に売値が動いた SALE_PRICE 行（同上）。この行の old_sale_price が、その時刻の売値（null＝未設定）。
+     * 旧い・新いとも null の行は読めなかった旧い行なので飛ばす。
+     */
+    @Select("SELECT * FROM price_history WHERE product_id = #{productId} AND created_at > #{at} " +
+            "AND change_type = 'SALE_PRICE' AND (old_sale_price IS NOT NULL OR new_sale_price IS NOT NULL) " +
+            "ORDER BY created_at, id LIMIT 1")
+    PriceHistory findFirstSalePriceChangeAfter(@Param("productId") Long productId, @Param("at") LocalDateTime at);
+
     @Select("SELECT * FROM price_history WHERE product_id = #{productId} " +
             "ORDER BY created_at DESC, id DESC LIMIT #{limit}")
     List<PriceHistory> findByProductId(@Param("productId") Long productId,
