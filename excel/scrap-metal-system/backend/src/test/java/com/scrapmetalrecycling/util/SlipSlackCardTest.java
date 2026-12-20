@@ -137,8 +137,8 @@ class SlipSlackCardTest {
     @Test
     @DisplayName("手機の通知用に text を置き、blocks を併せて置くので text は画面に重複して出ない")
     void notificationTextWithoutDuplicateLine() throws Exception {
-        JsonNode p = payload(SlipSlackCard.build(purchase(), ctx(23)));
-        assertThat(p.get("text").asText()).isEqualTo("2026年10月20日（火） 10:15:00 No.101523 買取 ¥88,910 サンプル 太郎 様（本日 第37件）");
+        JsonNode p = payload(SlipSlackCard.build(purchase(), ctx(23), SAME_DAY));
+        assertThat(p.get("text").asText()).isEqualTo("第37件 買取 ¥88,910 サンプル 太郎 様\n本日累計 ¥2,384,500・No.101523・10:15");
         assertThat(p.get("blocks")).hasSize(2);
         assertThat(p.at("/blocks/0/type").asText()).isEqualTo("rich_text");
         assertThat(p.at("/blocks/1/type").asText()).isEqualTo("header");
@@ -245,7 +245,7 @@ class SlipSlackCardTest {
         SlipSlackCard.Card card = SlipSlackCard.build(s, ctx(2));
         assertThat(visibleLines(card).get(0)).isEqualTo("2026年10月20日（火） 10:15:00");
         assertThat(card.payloadJson()).doesNotContain("null");
-        assertThat(payload(card).get("text").asText()).startsWith("2026年10月20日（火） 10:15:00 買取 ¥88,910");
+        assertThat(payload(card).get("text").asText()).as("番号が無ければ 2 行目に出さない").doesNotContain("No.");
 
         s.setTransactionDate(null);
         SlipSlackCard.Card bare = SlipSlackCard.build(s, ctx(2));
@@ -261,7 +261,8 @@ class SlipSlackCardTest {
         SlipSlackCard.Card card = SlipSlackCard.build(s, ctx(2));
         assertThat(visibleLines(card).get(0)).isEqualTo("2026年10月27日（火） 09:05:07　No.101523");
         assertThat(boldRuns(card)).contains("2026年10月27日（火） 09:05:07");
-        assertThat(payload(card).get("text").asText()).startsWith("2026年10月27日（火） 09:05:07 No.101523 買取");
+        assertThat(payload(SlipSlackCard.build(s, ctx(2), s.getTransactionDate().toLocalDate())).get("text").asText())
+                .as("通知は時:分まで（裁定 365）").endsWith("・No.101523・09:05");
     }
 
     @Test
@@ -273,14 +274,14 @@ class SlipSlackCardTest {
         assertThat(visibleLines(card).subList(0, 2)).containsExactly("No.101523", "買取 ¥88,910");
         assertThat(card.fallbackText()).contains("No.101523");
         // 🔴 実際に送る payload の text（手機の通知はここしか読まない）にも番号が在る（Codex P2 #1004）
-        assertThat(payload(card).get("text").asText()).startsWith("No.101523 買取 ¥88,910");
+        assertThat(payload(card).get("text").asText()).isEqualTo("第37件 買取 ¥88,910 サンプル 太郎 様\n本日累計 ¥2,384,500・No.101523");
     }
 
     @Test
-    @DisplayName("通知の本文（plain）にも取引日と番号が在る")
+    @DisplayName("通知の本文（plain）にも番号と時刻が在る（取引日は送る日と違うときだけ ⚠ で出す・裁定 365）")
     void plainTextCarriesDate() throws Exception {
-        SlipSlackCard.Card card = SlipSlackCard.build(purchase(), ctx(23));
-        assertThat(card.fallbackText()).contains("2026年10月20日（火） 10:15:00 No.101523").doesNotContain("新規客");
+        SlipSlackCard.Card card = SlipSlackCard.build(purchase(), ctx(23), SAME_DAY);
+        assertThat(card.fallbackText()).contains("No.101523・10:15").doesNotContain("新規客");
         assertThat(card.fallbackText().split("No.101523", -1)).as("番号は 1 回だけ").hasSize(2);
     }
 
@@ -383,5 +384,45 @@ class SlipSlackCardTest {
         SlipSlackCard.Card card = SlipSlackCard.build(s, ctx(2));
         assertThat(visibleLines(card)).contains("A&B <株> 様");
         assertThat(card.payloadJson()).doesNotContain("&amp;");
+    }
+
+    // ── 裁定 365（大王 2026-12-20 問答卡「A 第几件在最前」）: 手機のロック画面は text の先頭 2 行しか見えない ──
+
+    private static final java.time.LocalDate SAME_DAY = java.time.LocalDate.of(2026, 10, 20);
+
+    @Test
+    @DisplayName("裁定 365: 当日の伝票は 1 行目「第N件 買取 ¥ 名 様」・2 行目「本日累計・No.・時:分」")
+    void lockScreenTextSameDay() throws Exception {
+        SlipSlackCard.Card card = SlipSlackCard.build(purchase(), ctx(23), SAME_DAY);
+        JsonNode p = payload(card);
+        assertThat(p.get("text").asText()).isEqualTo("第37件 買取 ¥88,910 サンプル 太郎 様\n本日累計 ¥2,384,500・No.101523・10:15");
+        assertThat(p.at("/attachments/0/fallback").asText()).isEqualTo(p.get("text").asText());
+        assertThat(card.fallbackText()).startsWith(p.get("text").asText() + "\n");
+        // 販売も同じ並び
+        SlipDTO sale = purchase();
+        sale.setSlipType("SALE");
+        assertThat(payload(SlipSlackCard.build(sale, ctx(3), SAME_DAY)).get("text").asText())
+                .startsWith("第37件 販売 ¥88,910 サンプル 太郎 様\n");
+    }
+
+    @Test
+    @DisplayName("裁定 365: 取引日が送る日と違えば 2 行目は「⚠ M/d（曜）の伝票・No.」")
+    void lockScreenTextPastDay() throws Exception {
+        SlipSlackCard.Card card = SlipSlackCard.build(purchase(), ctx(23), SAME_DAY.plusDays(1));
+        assertThat(payload(card).get("text").asText()).isEqualTo("第37件 買取 ¥88,910 サンプル 太郎 様\n⚠ 10/20（火）の伝票・No.101523");
+    }
+
+    @Test
+    @DisplayName("裁定 365: 件数が取れなければ「第N件 」を省く・欠けた項目は「・」ごと省く")
+    void lockScreenTextWithoutDayCount() throws Exception {
+        SlipSlackCard.Card card = SlipSlackCard.build(purchase(), SlipSlackCard.Context.empty(), SAME_DAY);
+        assertThat(payload(card).get("text").asText()).isEqualTo("買取 ¥88,910 サンプル 太郎 様\nNo.101523・10:15");
+        SlipDTO s = purchase();
+        s.setSlipNo(null);
+        assertThat(payload(SlipSlackCard.build(s, SlipSlackCard.Context.empty(), SAME_DAY)).get("text").asText())
+                .isEqualTo("買取 ¥88,910 サンプル 太郎 様\n10:15");
+        s.setTransactionDate(null);
+        assertThat(payload(SlipSlackCard.build(s, SlipSlackCard.Context.empty(), SAME_DAY)).get("text").asText())
+                .as("何も無ければ 1 行だけ（空の 2 行目を作らない）").isEqualTo("買取 ¥88,910 サンプル 太郎 様");
     }
 }

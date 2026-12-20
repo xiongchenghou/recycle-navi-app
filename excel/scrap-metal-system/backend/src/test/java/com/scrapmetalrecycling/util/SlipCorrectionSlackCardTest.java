@@ -54,7 +54,7 @@ class SlipCorrectionSlackCardTest {
     @DisplayName("作廃: 大見出し・赤い色帯・訂正後の累計・金額 旧→¥0（取り消し線）・操作人と理由・通知の 1 行")
     void voidCard() throws Exception {
         var c = SlipCorrectionSlackCard.build(new Event(Kind.VOID, slip("PURCHASE", "129530", List.of()), null, ORIG,
-                "佐藤", AT, "重量の打ち間違い"), TOTALS);
+                "佐藤", AT, "重量の打ち間違い"), TOTALS, ORIG.toLocalDate());
         JsonNode p = json(c);
         assertThat(p.at("/blocks/0/type").asText()).isEqualTo("rich_text");
         assertThat(p.at("/blocks/0/elements/0/elements/0/text").asText()).isEqualTo("2026年10月18日（日） 10:00:00");
@@ -62,7 +62,7 @@ class SlipCorrectionSlackCardTest {
         assertThat(p.at("/blocks/1/text/text").asText()).isEqualTo("⚠️ 作廃 ¥129,530");
         assertThat(p.at("/attachments/0/color").asText()).isEqualTo("#e01e3c");
         assertThat(c.route()).isEqualTo(SlipSlackCard.ROUTE_PURCHASE);
-        assertThat(p.at("/text").asText()).isEqualTo("⚠️ 作廃 買取 No.101565 ¥129,530 架空 一郎 様（原カード 19:09）");
+        assertThat(p.at("/text").asText()).isEqualTo("【作廃】買取 ¥129,530 架空 一郎 様\nNo.101565・原カード 19:09");
         assertThat(c.payloadJson()).contains("📉 訂正後 本日 第 42 件 ・ ¥1,665,265").doesNotContain("今月", "🗓", "38,291,070")
                 .contains("原カード 10/18 19:09").contains("\"strike\":true").contains("🖊 作廃：佐藤 19:32")
                 .contains("理由：重量の打ち間違い").contains("この伝票は無効になりました");
@@ -75,7 +75,7 @@ class SlipCorrectionSlackCardTest {
                 null, AT, null), TOTALS);
         assertThat(c.route()).isEqualTo(SlipSlackCard.ROUTE_SALE);
         assertThat(c.payloadJson()).contains("🗑 削除 ¥1,155,000").contains("🟠 販売").doesNotContain("理由");
-        assertThat(c.fallbackText()).startsWith("🗑 削除 販売");
+        assertThat(c.fallbackText()).startsWith("【削除】販売 ¥1,155,000 架空 一郎 様\n");
     }
 
     @Test
@@ -104,13 +104,13 @@ class SlipCorrectionSlackCardTest {
                 item("雑線", "7.5", "980", "7350"), item("真鍮", "10", "800", "8000")));
         SlipDTO after = slip("PURCHASE", "118180", List.of(item("一本線", "74.5", "1490", "111005"),
                 item("真鍮", "10", "800", "8000"), item("真鍮 ナマコ", "0.5", "350", "175")));
-        var c = SlipCorrectionSlackCard.build(new Event(Kind.EDIT, after, before, ORIG, "佐藤", AT, null), TOTALS);
+        var c = SlipCorrectionSlackCard.build(new Event(Kind.EDIT, after, before, ORIG, "佐藤", AT, null), TOTALS, ORIG.toLocalDate());
         assertThat(json(c).at("/blocks/1/text/text").asText()).isEqualTo("✏️ 訂正 ¥129,530 → ¥118,180");
         assertThat(c.payloadJson()).contains("印刷後に内容が変わりました（−¥11,350）")
                 .contains("🔁 一本線").contains("82.0 kg").contains("74.5 kg")
                 .contains("➖ 雑線").contains("（行を削除）").contains("➕ 真鍮 ナマコ").contains("（追加）")
                 .contains("変わっていない明細 1 行は省略").contains("お支払額 ").contains("¥129,330").contains("¥117,980");
-        assertThat(json(c).at("/text").asText()).isEqualTo("✏️ 訂正 買取 No.101565 ¥129,530→¥118,180 架空 一郎 様（原カード 19:09）");
+        assertThat(json(c).at("/text").asText()).isEqualTo("【訂正】買取 ¥129,530→¥118,180 架空 一郎 様\nNo.101565・原カード 19:09");
     }
 
     @Test
@@ -148,5 +148,21 @@ class SlipCorrectionSlackCardTest {
                     ORIG, "佐藤", AT, "x"), TOTALS);
             assertThat(c.payloadJson()).doesNotContain("*").doesNotContain("Web-Prod").doesNotContain("mrkdwn");
         }
+    }
+
+    @Test
+    @DisplayName("裁定 365: 訂正カードの通知も 1 行目「【種類】買取 ¥ 名 様」・2 行目に番号（過去日は ⚠ 日付）")
+    void lockScreenText() throws Exception {
+        java.time.LocalDate day = java.time.LocalDate.of(2026, 10, 18);
+        var v = SlipCorrectionSlackCard.build(new Event(Kind.VOID, slip("PURCHASE", "129530", List.of()), null, ORIG,
+                "佐藤", AT, "x"), TOTALS, day);
+        assertThat(json(v).at("/text").asText()).isEqualTo("【作廃】買取 ¥129,530 架空 一郎 様\nNo.101565・原カード 19:09");
+        assertThat(json(v).at("/attachments/0/fallback").asText()).isEqualTo(json(v).at("/text").asText());
+        assertThat(v.fallbackText()).startsWith(json(v).at("/text").asText());
+
+        var e = SlipCorrectionSlackCard.build(new Event(Kind.EDIT, slip("SALE", "118180", List.of()),
+                slip("SALE", "129530", List.of()), ORIG, "佐藤", AT, null), TOTALS, day.plusDays(1));
+        assertThat(json(e).at("/text").asText())
+                .isEqualTo("【訂正】販売 ¥129,530→¥118,180 架空 一郎 様\n⚠ 10/18（日）の伝票・No.101565・原カード 19:09");
     }
 }
