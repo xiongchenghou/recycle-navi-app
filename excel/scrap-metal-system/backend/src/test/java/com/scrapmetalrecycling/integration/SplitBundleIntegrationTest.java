@@ -186,6 +186,22 @@ class SplitBundleIntegrationTest {
     }
 
     @Test
+    @DisplayName("本票の印紙注記（裁定〔仮番・印紙注記〕）: 拆単は束合計で判定・両方の枚に刷る・作廃で外れる")
+    void stampNoticeOnCustomerCopyFollowsTheSplitBundleTotal() {
+        Customer c = customer("拆単印紙");
+        UUID key = UUID.randomUUID();
+        // 10kg × 3,000 = 30,000 円／枚 → 束 60,000
+        SlipDTO first = slipService.create(purchase(c, 3000, key));
+        SlipDTO second = slipService.create(purchase(c, 3000, key));
+        assertThat(slipService.getPrintData(first.getId()).getStampNoticeOnCustomerCopy()).isTrue();
+        assertThat(slipService.getPrintData(second.getId()).getStampNoticeOnCustomerCopy()).isTrue();
+
+        jdbc.update("UPDATE slips SET status = 'VOID' WHERE id = ?", second.getId());
+        assertThat(slipService.getPrintData(first.getId()).getStampNoticeOnCustomerCopy())
+                .as("片方を作廃したら束 3 万＝対象外").isNull();
+    }
+
+    @Test
     @DisplayName("束の紙は 1 枚ずつ: groupOf は 1 枚の束・n/N なし（7 行の続単の仕組みへ混ざらない）")
     void sheetsAreNotPrintedAsAContinuationBundle() {
         Customer c = customer("拆単F");
