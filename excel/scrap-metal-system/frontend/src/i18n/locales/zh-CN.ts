@@ -10080,6 +10080,8 @@ export const zhCN: Messages = {
   'counterPerks.video.B': 'B',
   'counterPerks.video.K': '看板娘（默认）',
   'counterPerks.video.kanbanHint': '看板娘只在托盘全是饮料时出现；混有其他礼品时改放 B。',
+  'counterPerks.video.newFixedTitle': '新版视频 ✓ 使用中',
+  'counterPerks.video.newFixedHint': '新版固定播放这段视频；看板娘、A、B、C 只在旧版时选择。',
   'counterPerks.video.C': 'C',
   'counterPerks.video.using': '使用中',
   'counterPerks.video.adminOnly': '只有管理员能选动画',
