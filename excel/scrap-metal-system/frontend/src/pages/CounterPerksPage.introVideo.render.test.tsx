@@ -31,7 +31,7 @@ describe('開場の動画欄と表示の版', () => {
     expect(fixed.querySelector('img')?.getAttribute('src')).toBe('/perk/perk-new-1.jpg');
     const choices = screen.getByTestId('perk-admin-video-choices');
     expect(choices.className).toContain('invisible');
-    const buttons = screen.getAllByTestId('perk-admin-video', { hidden: true }) as HTMLButtonElement[];
+    const buttons = screen.getAllByTestId('perk-admin-video') as HTMLButtonElement[];
     expect(buttons).toHaveLength(4);
     expect(buttons.every((b) => b.disabled)).toBe(true);
   });
