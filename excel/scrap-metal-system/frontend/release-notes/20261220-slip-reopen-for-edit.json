@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-20",
+  "area": "slip",
+  "visible": true,
+  "ja": "出納帳へ記入した伝票も「編集に戻す」で直せます（記入は自動で取り消し）",
+  "zh": "已记入出纳账的单也能按「回到编辑」修改（记账自动撤销）",
+  "en": "Slips already in the cash book can be reopened with “Back to edit”; the entry is undone for you."
+}
