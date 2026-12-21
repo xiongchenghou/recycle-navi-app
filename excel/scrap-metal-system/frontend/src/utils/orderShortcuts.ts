@@ -46,6 +46,8 @@ export const SHORTCUT_ACTIONS = [
   'psTpl1', 'psTpl2', 'psTpl3', 'psTplSave', 'psTplLock', 'psTplRevert', 'psTplDiff', 'psTplLibrary', 'psTplLog',
   // 受付のお客様が削除されたときの「取消して受付をやり直す」（大王 2026-11-18 卡答 C）。知らせが出ている伝票にだけ効き、既定は持たない（裁定 234）
   'counterGoneRestart',
+  // 渡した後にお客様・区分・司機を選び直したとき、取り消さずに iPad を切り替える（大王 2026-12-21）。切替の釦が出ている伝票にだけ効き、既定は持たない（裁定 234）
+  'counterSwapCustomer',
   // 新しい配置で取数が終わり灰に退いた大秤の格を、もう一度出す（大王 2026-11-19 問答卡「取数结束后退场」）。灰の間だけ効き、既定は持たない（裁定 234）
   'scaleWake',
   // 会社ロゴの席の小窓（新しい版の更新内容／更新済み／最近 30 日の更新）を開け閉めする（大王 2026-11-19）。既定は持たない（裁定 234）
@@ -134,6 +136,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBindings = {
   psTplLibrary: null,
   psTplLog: null,
   counterGoneRestart: null,
+  counterSwapCustomer: null,
   withdrawDetails: null,
   voidTransaction: null,
   demoTestScan: null,
@@ -210,6 +213,7 @@ export const SHORTCUT_LABEL_KEY: Record<ShortcutActionId, TranslationKey> = {
   psTplLibrary: 'shortcutSettings.action.psTplLibrary',
   psTplLog: 'shortcutSettings.action.psTplLog',
   counterGoneRestart: 'shortcutSettings.action.counterGoneRestart',
+  counterSwapCustomer: 'shortcutSettings.action.counterSwapCustomer',
   withdrawDetails: 'shortcutSettings.action.withdrawDetails',
   voidTransaction: 'shortcutSettings.action.voidTransaction',
   demoTestScan: 'shortcutSettings.action.demoTestScan',

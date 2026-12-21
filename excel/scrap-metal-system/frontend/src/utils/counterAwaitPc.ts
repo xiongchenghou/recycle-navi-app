@@ -18,6 +18,15 @@ export function endedAction(ended: string | null | undefined, awaitingPc: boolea
 }
 
 /**
+ * 受付が終わったときに統計へ残す語。REPLACED＝店員が PC で客を直して渡し替えた（大王 2026-12-21）——
+ * 数え方は取消と同じ事象のまま（誰が終えたかは後端が cancel_reason で分ける）、客の画面には「取り消されました」を出さない。
+ */
+export function endedUxEvent(ended: string): 'CANCEL' | 'TIMEOUT' | null {
+  if (ended === 'CANCELLED' || ended === 'REPLACED') return 'CANCEL';
+  return ended === 'EXPIRED' ? 'TIMEOUT' : null;
+}
+
+/**
  * 待っている間の問い合わせ間隔。PC の「出納帳へ記入」「印刷」は受付の版を動かさない（後端の待ち手を起こさない）ので、
  * 長ポーリングで待つと最長 25 秒遅れる。待っている間は版を名乗らずに 2 秒おきに聞く。null＝従来の決め方に任せる。
  */

@@ -42,6 +42,7 @@ import type { IpadBypassReason } from '../../utils/counterIpadBypass';
 import type { Customer } from '../../types';
 import EntryStatusDetails from './EntryStatusDetails';
 import ReservedSlot from '../ui/ReservedSlot';
+import { counterSwapFace, type CounterCustomerSwap } from '../../utils/counterCustomerSwap';
 
 /** 区（zoneLayout）の主釦に載せる知らせの短い字（T3a）。文と出口は詳細の中 */
 const NOTICE_SHORT = {
@@ -107,6 +108,15 @@ function ZoneStatusReporter({ text, attention, onText }: { text: string; attenti
   return null;
 }
 
+/** 名前だけを省略し、「換成」「様に切替」は必ず残す */
+function SwapLabel({ face }: { face: { head: string; name: string; tail: string } }) {
+  return <>
+    {face.head && <span className="shrink-0 whitespace-pre">{face.head}</span>}
+    <span className="min-w-0 truncate">{face.name}</span>
+    {face.tail && <span className="shrink-0 whitespace-pre">{face.tail}</span>}
+  </>;
+}
+
 export default function CounterSessionStrip({
   sessionId,
   who,
@@ -131,6 +141,7 @@ export default function CounterSessionStrip({
   masterAddressBlank,
   onAddressRegistered,
   onResendAfterNotMe,
+  swap,
   compact = false,
   actionsHost,
   zoneLayout = false,
@@ -230,6 +241,12 @@ export default function CounterSessionStrip({
   onAddressRegistered?: (address: string) => void;
   /** ② 「私ではありません」の後の送り直し。PICK＝別のお客様を選んでから／NONE＝お客様を選ばずにすぐ */
   onResendAfterNotMe?: (mode: 'PICK' | 'NONE') => void;
+  /**
+   * 署名の前に PC のお客様・区分・司機が変わった（大王 2026-12-21「換客人不用取消重来」）。
+   * 出ている間は主釦の位置が「○○ 様に切り替える」の 1 つになり、押すと取り消さずに iPad が切り替わる。
+   * 勧めるかの判断は開単頁（`utils/counterCustomerSwap`）。勧めるだけで、他の操作は止めない。
+   */
+  swap?: (CounterCustomerSwap & { busy: boolean; onSwap: () => void }) | null;
 }) {
   const { t } = useI18n();
   /* 身分証が出せない便の道（裁定 2026-09-18）。読み取り機の生死は<b>窓を開けた時だけ</b>
@@ -510,9 +527,16 @@ export default function CounterSessionStrip({
   /* 🔴 受付中の主釦の位置（D 草稿 v6・大王 2026-10-23「按第 6 版改」）: 主釦の枠を<b>同じ大きさのまま</b>
      「看 iPad 画面」「暂停」「取消」の 3 つの大きい釦に置き換える（10-25 大王: 3 つとも SVG の絵＋1 行・2 段目の小字なし）。枠に釦を<b>足して</b>主釦を潰さない（最高指示 111）。
      主釦が別の役（詳細・受け取り・接着上次）のときはそちらが優先で、暂停・取消は「更多」に残る（更多の中身は減らさない） */
-  const showTrio = zoneLayout && primaryHost != null && zonePrimary == null && directReviewId == null
+  const zoneFree = zoneLayout && primaryHost != null && zonePrimary == null && directReviewId == null
     && !face.canResume && face.canCancel && !managementOnly;
-  const zoneStatusText = zoneSay ? (zoneSay.summary ? `${zoneSay.title}：${zoneSay.summary}` : zoneSay.title)
+  /* 切り替えを勧めている間は、3 つの釦と同じ枠・同じ大きさの 1 つに置き換える（暂停・取消・看屏は「更多」に残っている） */
+  const swapFace = swap && session?.id === sessionId ? counterSwapFace(swap, t) : null;
+  const showTrio = zoneFree && !swapFace;
+  const statusFolded = zoneLayout || compactCounterDetails({ compact, managementOnly, stranded, candidateCount: candidateIds.length + documentCandidates.length,
+    legacyCount: legacyIds.length, identityTone: identity?.tone, noticeCount: shownNotices.length });
+  /** 手機（区の外）の切り替え。状態の釦と<b>同じ枠</b>に入れ替える（行を足すと下の釦が動く・裁定 111） */
+  const stripSwap = swapFace && swap && !zoneLayout && face.canCancel ? { face: swapFace, disabled: busy || swap.busy, onSwap: swap.onSwap } : null;
+  const zoneStatusText = zoneFree && swapFace ? swapFace.status : zoneSay ? (zoneSay.summary ? `${zoneSay.title}：${zoneSay.summary}` : zoneSay.title)
     : `${t(face.titleKey)}${stepKey ? ` — ${t(stepKey)}` : ''}`;
 
   return (
@@ -531,8 +555,8 @@ export default function CounterSessionStrip({
           （1280px 幅の PC）で実測 1px・高さ 864px。基準幅と最小幅を持たせれば、置けないときは
           箱ごと次の行へ回る。守衛は `CounterSessionStrip.layout.guard.test.ts`。 */}
       {/* 区（zoneLayout）の中では、状態の文字は<b>帯の中（状態文字框）</b>に出す。操作釦だけが「更多」へ行く */}
-      {(zoneLayout ? (node: ReactNode) => (zonePrimary === 'details' && directReviewId == null && primaryHost ? createPortal(node, primaryHost) : null) : place)(<EntryStatusDetails key={sessionId} buttonClassName={zoneLayout ? 'entry-zone-c__primary-btn entry-zone-c__primary-btn--attention' : undefined} hideSummary={zoneLayout} buttonLabel={zoneSay?.label} compact={zoneLayout ? true : compactCounterDetails({ compact, managementOnly, stranded,
-        candidateCount: candidateIds.length + documentCandidates.length, legacyCount: legacyIds.length, identityTone: identity?.tone, noticeCount: shownNotices.length })}
+      {(zoneLayout ? (node: ReactNode) => (zonePrimary === 'details' && directReviewId == null && primaryHost ? createPortal(node, primaryHost) : null) : place)(<EntryStatusDetails key={sessionId} buttonClassName={zoneLayout ? 'entry-zone-c__primary-btn entry-zone-c__primary-btn--attention' : undefined} hideSummary={zoneLayout} buttonLabel={zoneSay?.label} compact={statusFolded}
+        takeover={stripSwap && { label: <SwapLabel face={stripSwap.face} />, title: stripSwap.face.title, testId: 'counter-strip-swap', disabled: stripSwap.disabled, onClick: stripSwap.onSwap }}
         title={zoneSay ? zoneSay.title : t(face.titleKey)}
         /* 区の中は、手を動かす状態だけ具体的に言う（zoneSay）。それ以外は従来の段の名前 */
         summary={zoneSay ? zoneSay.summary : stepKey ? t(stepKey) : undefined}
@@ -771,6 +795,20 @@ export default function CounterSessionStrip({
           </button>
         )}
 
+        {/* 帯の中身を広げている場面（証件の候補など）には入れ替える枠が無いので、並びの最後に出す */}
+        {stripSwap && !statusFolded && (
+          <button
+            type="button"
+            disabled={stripSwap.disabled}
+            onClick={stripSwap.onSwap}
+            title={stripSwap.face.title}
+            className="order-last col-span-full flex min-h-8 w-full items-center justify-center rounded bg-[#0071e3] px-3 py-1 text-sm font-bold text-white max-md:min-h-touch disabled:opacity-50"
+            data-testid="counter-strip-swap"
+          >
+            <SwapLabel face={stripSwap.face} />
+          </button>
+        )}
+
         {/* 🔴 「我们代为输入」を選んだ受付だけ。署名・収下の後は readOperatorInputState が閉じる（置き換えられない） */}
         {operatorInput.active && !managementOnly && !slipFinished && (
           <button
@@ -866,6 +904,12 @@ export default function CounterSessionStrip({
         </div>
       )}
 
+
+      {zoneFree && swapFace && swap && primaryHost && createPortal(
+        <button type="button" data-testid="zone-swap" disabled={busy || swap.busy} title={swapFace.title}
+          onClick={swap.onSwap} className="entry-zone-c__primary-btn">
+          <SwapLabel face={swapFace} />
+        </button>, primaryHost)}
 
       {showTrio && primaryHost && createPortal(
         <div className="entry-zone-c__trio" data-testid="zone-trio">

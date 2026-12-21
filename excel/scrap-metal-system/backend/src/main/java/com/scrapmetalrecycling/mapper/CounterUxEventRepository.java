@@ -90,6 +90,7 @@ public class CounterUxEventRepository {
      * 来源の畳み方。店員に理由を選ばせず、押した釦（PC が送る {@code PC_CANCEL_*}）と既存の印から決める。
      * 🔴 前端 {@code utils/counterCancelSource.ts} の語と完全一致で対になる（語を変えるなら両端同時に）。
      * {@code UNKNOWN} は 11-02 より前の PC 取消（理由を送っていなかった）の受け皿で、推測で振り分けない（裁定 181）。
+     * {@code PC_SWITCH}＝署名前に PC で客・区分・担当者を直し、取り消さずに渡し替えた便（大王 2026-12-21）。頁の表と推移では送り直しに数える。
      * {@code RESEND}＝PC の取消の後、同じ開単タブが 10 分内に iPad へ渡し直した便（保存値は変えず、数える時に判定する）。
      * 時刻は取消の {@code updated_at} から測る —— 中断中の古い受付を後から取り消すことがあり、作成の順では取消より前の受付を拾う。
      */
@@ -110,6 +111,7 @@ public class CounterUxEventRepository {
               WHEN s.cancel_reason = 'FORCED_PRINT' THEN 'FORCED_PRINT'
               WHEN s.cancel_reason LIKE 'FORCE_RELEASE:%' THEN 'FORCE_RELEASE'
               WHEN s.cancel_reason = 'REPLACED_BY_CORPORATE_QUICK' THEN 'REPLACED'
+              WHEN s.cancel_reason = 'REPLACED_BY_PC' THEN 'PC_SWITCH'
               ELSE 'OTHER'
             END""";
 
@@ -255,7 +257,7 @@ public class CounterUxEventRepository {
                        COUNT(*) FILTER (WHERE event_type = 'PAGE_LEAVE') AS dwell_samples,
                        COUNT(DISTINCT session_id) FILTER (WHERE event_type = 'TIMEOUT') AS timeouts,
                        COUNT(DISTINCT session_id) FILTER (WHERE event_type = 'CANCEL') AS cancels,
-                       COUNT(DISTINCT session_id) FILTER (WHERE event_type = 'CANCEL' AND ended_by = 'RESEND') AS resends,
+                       COUNT(DISTINCT session_id) FILTER (WHERE event_type = 'CANCEL' AND ended_by IN ('RESEND', 'PC_SWITCH')) AS resends,
                        COUNT(DISTINCT session_id) FILTER (WHERE event_type = 'CANCEL' AND ended_by = 'NOT_ME') AS not_me
                 FROM (SELECT ev.*, en.ended_by FROM ev LEFT JOIN ended en ON en.id = ev.session_id) e
                 GROUP BY page ORDER BY page
@@ -303,7 +305,7 @@ public class CounterUxEventRepository {
                 ), per AS (
                   SELECT s.session_id, s.first_at, COALESCE(s.done_at, od.done_at) AS done_at, s.dropped,
                          s.timed_out OR COALESCE(en.ended_by = 'NOT_ME', FALSE) AS by_customer,
-                         COALESCE(en.ended_by = 'RESEND', FALSE) AS resent
+                         COALESCE(en.ended_by IN ('RESEND', 'PC_SWITCH'), FALSE) AS resent
                   FROM (
                     SELECT session_id,
                            MIN(occurred_at) AS first_at,

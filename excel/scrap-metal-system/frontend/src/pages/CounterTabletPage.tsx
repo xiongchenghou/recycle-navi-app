@@ -108,7 +108,7 @@ import type { CounterPartyKind, CounterRegistrationKind } from '../utils/counter
 import { counterRescanManualForSelection, type CounterRescanManual } from '../utils/counterRescanManual';
 import { ID_DOCUMENT_IS_FAKE, readIdDocument as readFakeIdDocument } from '../utils/counterFakeIdDocument';
 import { buildCounterDeclared, counterShownName } from '../utils/counterDeclared';
-import { autoCloseOverdue, autoCloseSecondsLeft, nextAutoCloseDeadline, awaitPollDelayMs, endedAction, idleStateWhileServing, ignoreClearedSession, nextIdleMs, reopenedForReconfirm, shouldClearForIdle } from '../utils/counterAwaitPc';
+import { autoCloseOverdue, autoCloseSecondsLeft, nextAutoCloseDeadline, awaitPollDelayMs, endedAction, endedUxEvent, idleStateWhileServing, ignoreClearedSession, nextIdleMs, reopenedForReconfirm, shouldClearForIdle } from '../utils/counterAwaitPc';
 import { canConfirmSale, saleConfirmState } from '../utils/counterSaleConfirm';
 import { counterBackDestination } from '../utils/counterBack';
 import { currentVisitPlate, readingBelongsToScan, returningPhone } from '../utils/counterReturningPrefill';
@@ -1290,8 +1290,8 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
             }
             if (action === 'END') {
               // 使用統計: どの頁で取消／期限切れになったか（頁が替わる前に今の頁へ付ける）
-              if (ended === 'CANCELLED') trackCounterUx('CANCEL');
-              else if (ended === 'EXPIRED') trackCounterUx('TIMEOUT');
+              const endedEvent = endedUxEvent(ended);
+              if (endedEvent) trackCounterUx(endedEvent);
               if (ended === 'CANCELLED') setJustCancelled(true);   // 裁定 4-3: 名乗って 3 秒
               setSplitHold(false);
               if (splitDrinkDropsOnEnd(ended)) setSplitDrink(null);

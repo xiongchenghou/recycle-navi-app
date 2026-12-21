@@ -205,6 +205,9 @@
 .entry-status-button[data-tone='paused'] { border-color: #c59852; background: #fff8e9; color: #80521a; }
 /* 暗色でも「終わった」は灰色。下の .dark .entry-status-button（同じ詳細度・後）に青へ戻されていた（同形の CSS 掃除・10-10） */
 .entry-status-button[data-tone='ended'], .dark .entry-status-button[data-tone='ended'] { border-color: rgb(var(--border-strong)); background: rgb(var(--card-alt)); color: rgb(var(--text-secondary)); }
+/* 状態の枠に「○○ 様に切替」を入れ替えて出す間（枠の大きさは同じ・裁定 111） */
+.entry-status-button[data-tone='action'], .dark .entry-status-button[data-tone='action'] { justify-content: center; border-color: #0071e3; background: #0071e3; color: #fff; font-weight: 700; }
+.entry-status-button[data-tone='action']:disabled { opacity: .5; }
 .entry-status-button:focus-visible { outline: 2px solid #245bca; outline-offset: 2px; }
 .dark .entry-status-button { border-color: #6088c0; background: #243d60; color: #bfdbfe; }
 .dark .entry-status-button[data-tone='paused'] { border-color: #bd9459; background: #3d321e; color: #f5cf79; }

@@ -407,6 +407,24 @@ class CounterUxEventIntegrationTest {
         assertThat(out.daily()).singleElement().satisfies(d -> assertThat(d.customerDropped()).isEqualTo(2));
     }
 
+    @Test
+    @DisplayName("🔴 大王 12-21: 取り消さずに客を切り替えた便は、送り直しに数える（来源は別の語で残す）")
+    void switchedByPcCountsAsResend() {
+        jdbc.update("DELETE FROM counter_sessions");
+        UUID switched = tabSession("tab-9", "CANCELLED", "PROFILE", "REPLACED_BY_PC", false, D1.plusMinutes(1));
+        add(switched, "PAGE_ENTER", "p09", null, null, D1.plusMinutes(1), "v1");
+        add(switched, "CANCEL", "p09", null, null, D1.plusMinutes(2), "v1");
+        repo.insertAll(rows);
+
+        CounterUxEventService.StatsOut out = service.stats(D1.toLocalDate(), D1.toLocalDate(), false);
+        assertThat(out.pages()).filteredOn(p -> p.page().equals("p09")).singleElement()
+                .satisfies(p -> assertThat(p.resends()).isEqualTo(1));
+        assertThat(out.total().resent()).isEqualTo(1);
+        assertThat(out.total().customerDropped()).isZero();
+        assertThat(repo.restartStats(D1.toLocalDate().atStartOfDay(), D1.toLocalDate().plusDays(1).atStartOfDay(), false))
+                .containsExactly(new CounterUxEventRepository.RestartStat("PC_SWITCH", "PROFILE", 1));
+    }
+
     /**
      * 明細を確認した受付。{@code before}＝この受付より前に来たことがある客（前の伝票がある）・null＝顧客が付かなかった受付。秒は始まりからの刻。
      * printedAt は係員が「印刷成功」を押した刻（null＝まだ）、p18At は完了の頁が出た刻。

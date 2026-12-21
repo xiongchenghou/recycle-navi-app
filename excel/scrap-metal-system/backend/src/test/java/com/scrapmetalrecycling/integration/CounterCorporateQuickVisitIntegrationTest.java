@@ -105,6 +105,61 @@ class CounterCorporateQuickVisitIntegrationTest {
         assertThatThrownBy(()->quick(9999L,oldSession)).hasMessageContaining("署名済み");
         assertThat(sessions.find(oldSession).orElseThrow().status()).isEqualTo("IN_PROGRESS");
     }
+    /* ── 大王 2026-12-21「换客人不用取消重来」: 署名の前なら通常の受付どうしも、取り消さずに別の客へ渡し替えられる ── */
+    UUID standard(Long customer,UUID previous,String tab,UUID on) {
+        return tx.execute(t->sessions.request(on,1L,"試験",tab,"1234",customer,null,"{\"name\":\"渡し替え\"}","v",
+                "STANDARD",null,null,previous));
+    }
+    Long person(String name) {
+        return jdbc.queryForObject("INSERT INTO customers(name,customer_kind,plate_no) VALUES (?,'INDIVIDUAL','8888') RETURNING id",Long.class,name);
+    }
+    @Test void unsignedReceptionSwitchesToAnotherCustomerInOneStepAndDropsThePreviousDeclaration() {
+        UUID first=standard(person("前の人"),null,"tab",device);sessions.claimPending(device);
+        jdbc.update("UPDATE counter_sessions SET submitted_json='{\"name\":\"前の人\"}' WHERE id=?",first);
+        Long next=person("次の人");
+        UUID second=standard(next,first,"tab",device);
+        var closed=jdbc.queryForMap("SELECT status,cancel_reason,submitted_json FROM counter_sessions WHERE id=?",first);
+        assertThat(closed).containsEntry("status","CANCELLED").containsEntry("cancel_reason","REPLACED_BY_PC").containsEntry("submitted_json",null);
+        assertThat(sessions.outcomeOf(first,device)).as("客に「取り消されました」と言わない").contains("REPLACED");
+        var claimed=sessions.claimPending(device).orElseThrow();
+        assertThat(claimed.id()).isEqualTo(second);assertThat(claimed.step()).as("最初の頁から").isEqualTo("PROFILE");
+        assertThat(jdbc.queryForObject("SELECT customer_id FROM counter_sessions WHERE id=?",Long.class,second)).isEqualTo(next);
+    }
+    @Test void switchingCustomersIsRefusedOnceASignatureOrCollectionExists() {
+        UUID first=standard(person("署名した人"),null,"tab",device);sessions.claimPending(device);signature(first);
+        assertThatThrownBy(()->standard(person("別人"),first,"tab",device)).hasMessageContaining("署名済み");
+        assertThat(sessions.find(first).orElseThrow().status()).isEqualTo("IN_PROGRESS");
+        jdbc.update("DELETE FROM counter_signatures WHERE session_id=?",first);
+        jdbc.update("UPDATE counter_sessions SET collected_at=? WHERE id=?",LocalDateTime.now(JST),first);
+        assertThatThrownBy(()->standard(person("別人二"),first,"tab",device)).hasMessageContaining("署名済み");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM counter_sessions WHERE device_id=?",Integer.class,device)).isEqualTo(1);
+    }
+    @Test void switchingCustomersNeverTouchesAnotherTabOrAnotherIpad() {
+        UUID first=standard(person("隣のタブの人"),null,"tab",device);
+        assertThatThrownBy(()->standard(person("別人"),first,"other-tab",device)).hasMessageContaining("別の受付");
+        UUID here=device; fixture();
+        assertThatThrownBy(()->standard(person("別の端末の人"),first,"tab",device)).hasMessageContaining("別の受付");
+        assertThat(sessions.find(first).orElseThrow().status()).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM counter_sessions WHERE device_id IN (?,?)",Integer.class,here,device)).isEqualTo(1);
+    }
+    @Test void failedSwitchLeavesThePreviousReceptionAlive() {
+        // 中断した受付を渡し替えようとしたら、iPad は隣のタブの客が使っていた —— 畳んだことも一緒に巻き戻る
+        UUID first=standard(person("中断した人"),null,"tab",device);sessions.claimPending(device);
+        jdbc.update("UPDATE counter_sessions SET status='SUSPENDED' WHERE id=?",first);
+        UUID neighbor=standard(person("隣の客"),null,"other-tab",device);
+        assertThatThrownBy(()->standard(person("別人"),first,"tab",device)).hasMessageContaining("接客中");
+        assertThat(sessions.find(first).orElseThrow().status()).isEqualTo("SUSPENDED");
+        assertThat(jdbc.queryForObject("SELECT cancel_reason FROM counter_sessions WHERE id=?",String.class,first)).isNull();
+        assertThat(sessions.find(neighbor).orElseThrow().status()).isEqualTo("PENDING");
+    }
+    @Test void saleReceptionIsNeverSwitched() {
+        UUID sale=tx.execute(t->sessions.request(device,1L,"試験","tab","1234",company,null,"{\"mode\":\"SALE\"}","v"));
+        assertThatThrownBy(()->standard(person("買取の人"),sale,"tab",device)).hasMessageContaining("別の受付");
+        UUID other=sale;
+        assertThatThrownBy(()->tx.execute(t->sessions.request(device,1L,"試験","tab","1234",company,null,"{\"mode\":\"SALE\"}","v","STANDARD",null,null,other)))
+                .hasMessageContaining("販売");
+        assertThat(sessions.find(sale).orElseThrow().status()).isIn("PENDING","IN_PROGRESS");
+    }
     @Test void sameVisitPaperVerificationFreezesLedgerAndSurvivesSessionCleanup() {
         var visit=new CounterQuickVisitService(jdbc);var now=LocalDateTime.now(JST);
         var paper=new CounterQuickVisitService.Evidence("PAPER_RECORD_REF",null,null,"試験保管庫","TEST-001",true);

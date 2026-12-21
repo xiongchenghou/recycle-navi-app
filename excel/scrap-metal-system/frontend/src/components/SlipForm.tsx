@@ -278,6 +278,7 @@ import {
 } from '../stores/useIdScanStore';
 import { resolveCustomerKind, type CustomerKind } from '../utils/customerKind';
 import { counterCustomerKind, counterKindChoice, counterKindGate } from '../utils/counterCustomerKind';
+import { counterCustomerSwap, counterKindSwitchable, type CounterSentParty } from '../utils/counterCustomerSwap';
 import {
   firstUnreviewedSide,
   idDocumentNeedsReview,
@@ -385,6 +386,9 @@ function noteCounterDispatched(counterSessionId: string, traceKey: string): void
     getPcTrace(traceKey)?.milestone('OCR_DISPATCHED');
   } catch { /* 記録は営業を止めない */ }
 }
+
+/** 取り消さずに切り替えるとき、同じ処理の中で畳む前の受付（大王 2026-12-21） */
+interface CounterReplace { sessionId: string; deviceId?: string; kind?: CustomerKind | null }
 
 interface Props {
   tabId: string;
@@ -764,7 +768,9 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
   /* `holdsDevice` は<b>帯が読み直すたびに</b>入る（状態を持っているのは帯だけ）。
      未定義＝まだ読めていない＝「占めている」側へ倒す（`counterSessionHoldsDevice` と同じ向き）。 */
   const [counterSession, setCounterSession] = useState<
-    { id: string; who: string; holdsDevice?: boolean; onDevice?: boolean; managementOnly?: boolean; receptionMode?: CounterSession['receptionMode'] } | null>(null);
+    { id: string; who: string; holdsDevice?: boolean; onDevice?: boolean; managementOnly?: boolean; receptionMode?: CounterSession['receptionMode'];
+      /** 渡した瞬間の客・区分・司機。いまの伝票と食い違ったら「取り消さずに切り替える」を勧める元 */
+      sent?: CounterSentParty } | null>(null);
   /** 受付条が最後に読んだ受付そのもの（受付の中身を持っているのは受付条だけ・onSessionRead で受け取る） */
   const [counterLiveSession, setCounterLiveSession] = useState<CounterSession | null>(null);
   // 表示専用。保存後の再読込で旧受付を活性化し直さず、現在の伝票の確認だけを読む。
@@ -841,6 +847,8 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
   const pickedContactRef = useRef<CustomerContact | null>(null);
   /** 候補行で PC が選んだ司機（Q-21）。選んだ客と一致するときだけ、受付を出すときに iPad へ渡す */
   const driverPickRef = useRef<{ customerId: number; contact: CustomerContact } | null>(null);
+  /** 同じ司機の写し（釦を出すかの描画用。送る中身は上の ref） */
+  const [driverPick, setDriverPick] = useState<{ customerId: number; id: number; name: string } | null>(null);
   /** 車号の候補から選んだ客の「前回この車で来た司機」（★の印だけ・裁定 175）。選んだ客が変われば使わない。再読込で消える（★なしで最近の順に並ぶだけ） */
   const [plateLastDriver, setPlateLastDriver] = useState<{ customerId: number; contactId: number | null } | null>(null);
   /* 写しを「この担当者の物」として引き渡すための id（便5・V109）。
@@ -1048,6 +1056,39 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
   const counterKindCheck = counterKindGate(counterKind, tab?.customerName, currentNameGuess,
     { choice: counterKindChoice(tab), customerId: tab?.customerId });
 
+  /* ── 署名の前なら、取り消さずにお客様を切り替える（大王 2026-12-21）。勧めるかの判断は utils/counterCustomerSwap ──
+     渡した後に押した「個人／法人」は、切り替えが済むまで伝票へ書かない —— 先に書くと、iPad が前の区分のまま
+     「明細を送る」と保存だけが新しい区分で走る。受付・客・新しいお客様のどれかが変われば捨てる */
+  const [waitingKind, setWaitingKind] = useState<{ kind: CustomerKind; sessionId: string; customerId: number | null; resetAt: number | undefined } | null>(null);
+  const counterSwapBase = {
+    slipType: tab?.slipType, slipFinished: tab ? counterSlipFinished(getVisualState(tab)) : true,
+    managementOnly: !!counterSession && !!counterSession.managementOnly,
+    live: counterLiveSession, sessionId: counterSession?.id, sent: counterSession?.sent, customerId: tab?.customerId,
+  };
+  const kindSwitchable = counterKindSwitchable(counterSwapBase);
+  const counterKindLocked = counterSession != null && (counterSession.holdsDevice ?? true) && !kindSwitchable;
+  const kindWaiting = kindSwitchable && waitingKind && waitingKind.sessionId === counterSession?.id
+    && waitingKind.customerId === (tab?.customerId ?? null) && waitingKind.resetAt === tab?.counterResetAt ? waitingKind.kind : null;
+  const shownKind = kindWaiting ?? counterKind;
+  const shownKindHint = kindWaiting ? counterKindGate(kindWaiting, tab?.customerName, currentNameGuess).hint : counterKindCheck.hint;
+  const counterSwapInput = { ...counterSwapBase, who: counterSession?.who ?? '', customerName: tab?.customerName,
+    operatorPickedCustomerId: tab?.operatorPickedCustomerId, pendingKind: kindWaiting, driver: driverPick };
+  const counterSwap = counterCustomerSwap(counterSwapInput);
+  /** 受付条の読込（描画の外）からも同じ材料で判断する */
+  const counterSwapInputRef = useRef(counterSwapInput);
+  counterSwapInputRef.current = counterSwapInput;
+  const changeCounterKind = (kind: CustomerKind) => {
+    if (!tab) return;
+    const customerId = tab.customerId ?? null;
+    // iPad が見ているのは「法人かどうか」だけ。そこが変わらない押し方はその場で伝票へ書いてよい
+    if (kindSwitchable && counterSession?.sent && (kind === 'CORPORATE') !== counterSession.sent.corporate) {
+      setWaitingKind({ kind, sessionId: counterSession.id, customerId, resetAt: tab.counterResetAt });
+      return;
+    }
+    setWaitingKind(null);
+    if (kind !== counterKind || !counterSession) updateFields(tabId, { customerKindChoice: { kind, customerId, resetAt: tab.counterResetAt } });
+  };
+
   /* ── 開単の客区（大王 2026-10-27・D 草稿 FQuHo5zih33sREg6eHfPhN）。判断は utils/slipCustomerInline ── */
   /** ②「✎ 修正」の面板を開いているか */
   const [slipFixOpen, setSlipFixOpen] = useState(false);
@@ -1107,8 +1148,8 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
    * @param contact 法人のとき、操作員が選んだ担当者。「はじめての方」なら null
    */
   // 受付の分類を「まだ不明 → 個人」に落とさない。徽章の非同期描画とは別に送信前に確定する。
-  const readCounterCustomer = useCallback(async () => {
-    const choice = counterKindChoice(tab);
+  const readCounterCustomer = useCallback(async (kindOverride?: CustomerKind | null) => {
+    const choice = kindOverride ?? counterKindChoice(tab);
     if (tab?.customerId == null) {
       // 新しいお客様: 手の選択 ?? 名前の後端判定。判定が取れなければ個人（止めない）
       const name = tab?.customerName?.trim() ?? '';
@@ -1171,9 +1212,10 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
   const [passNext, setPassNext] = useState<{ residentSessionId: string; retry: () => Promise<void> } | null>(null);
   const [passNextBusy, setPassNextBusy] = useState(false);
 
-  const sendToCounterRef = useRef<((contact: CustomerContact | null, customer: Awaited<ReturnType<typeof readCounterCustomer>>) => Promise<void>) | null>(null);
-  const sendToCounter = useCallback(async (contact: CustomerContact | null, customer: Awaited<ReturnType<typeof readCounterCustomer>>) => {
-    const deviceId = currentDispatchDeviceId();
+  const sendToCounterRef = useRef<((contact: CustomerContact | null, customer: Awaited<ReturnType<typeof readCounterCustomer>>, replace?: CounterReplace) => Promise<void>) | null>(null);
+  const sendToCounter = useCallback(async (contact: CustomerContact | null, customer: Awaited<ReturnType<typeof readCounterCustomer>>, replace?: CounterReplace) => {
+    // 切り替えはいま接客中の iPad のまま（操作員が途中で送り先を選び直していても、別の台へは飛ばさない）
+    const deviceId = replace?.deviceId ?? currentDispatchDeviceId();
     if (!deviceId) return;
     const who = tab?.customerName || tab?.plateNo || '';
     const finishCounterOperation = beginCounterTabOperation(tabId);
@@ -1185,6 +1227,7 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
         pcTabKey: tabId,
         plateNo: tab?.plateNo || null,
         customerId: tab?.customerId ?? null,
+        replaceUnsignedSessionId: replace?.sessionId,
         /* 🔴 本人確認が要るかはサーバーが明細から決める（大王 2026-10-11・`identityCheck`）。収購は今の明細を必ず添える ——
            銅なし・1 万円未満と判れば OCR は氏名と署名だけ、判らなければ厳格（全名・電話・住所）。判断は後端の 1 か所だけ */
         verificationItems: tab?.slipType === 'SALE' ? undefined : quickVerificationItems(tab?.items ?? []),
@@ -1243,6 +1286,15 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
       noteCounterDispatched(id, pcTraceKeyRef.current);
       // POST 済みの受付はもう iPad を占めている。切替後でも元の宛先の帯を残し、取消・中断の出口を失わせない。
       const sameCustomer = counterContextCurrent();
+      // 原子的な切替が成功した時だけ前の受付を捨てる（失敗なら前の人の受付はそのまま続く）
+      if (replace) {
+        try { discardCounterSession(tabId, replace.sessionId); }
+        catch { toast.error(t('counterStrip.resetStorageFailed'), { duration: 15000 }); }
+        counterIdExitRef.current = null;
+        setNameMismatch(null); setCounterChanges(null); setCounterLiveSession(null); setWaitingKind(null);
+        if (sameCustomer) customerSelectionEpoch.current += 1; // 前の人の受付から飛んでいる引き当てを捨てる
+        if (sameCustomer && replace.kind) updateFields(tabId, { customerKindChoice: { kind: replace.kind, customerId: tab?.customerId ?? null, resetAt: tab?.counterResetAt } });
+      }
       collectedCounterSessionIdRef.current = null;
       collectedCounterSessionRef.current = null;
       collectedContactIdRef.current = null;
@@ -1257,7 +1309,8 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
       }
       if (sameCustomer) counterLatestSessionRef.current = { id, pcTabKey: tabId,
         customerId: tab?.customerId ?? undefined, mode: tab?.slipType === 'SALE' ? 'SALE' : 'PURCHASE' };
-      setCounterSession({ id, who, managementOnly: !sameCustomer });
+      setCounterSession({ id, who, managementOnly: !sameCustomer, sent: { customerId: tab?.customerId ?? null, name: tab?.customerName ?? '',
+        corporate: isCorporateCounter, contactId: contact?.id ?? null, contactName: contact?.name } });
       rememberCounterTabSession(tabId, { id, deviceId, status: 'PENDING' });
       if(sameCustomer&&tab?.customerId&&tab.slipType!=='SALE'&&!customer.corporate){
         setStoredFront({context:{sessionId:id,deviceId,pcTabKey:tabId,customerId:tab.customerId,
@@ -1268,15 +1321,17 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
         setStoredFront({context:{sessionId:id,deviceId,pcTabKey:tabId,customerId:tab.customerId,contactId:contact.id,
           testMode:counterDispatchTestMode,vehicle:storedFrontVehicle(tab)},accountName:who,
           resetAt:tab.counterResetAt,slipType:tab.slipType});
-      }
-      if (sameCustomer) toast.success(t('counterStrip.sent'));
+      } else if (replace) setStoredFront(null); // 前の人の旧写しの帯を残さない
+      if (sameCustomer) toast.success(t(replace ? 'counterSwap.done' : 'counterStrip.sent'));
       else toast.error(t('counterHandoff.customerChanged'));
     } catch (e) {
       const resident = counterIpadResidentSession(e);
       if (resident) {
-        setPassNext({ residentSessionId: resident, retry: () => sendToCounterRef.current?.(contact, customer) ?? Promise.resolve() });
+        setPassNext({ residentSessionId: resident, retry: () => sendToCounterRef.current?.(contact, customer, replace) ?? Promise.resolve() });
         return;
       }
+      // 切り替えの断りは後端の一文だけで足りる（前の人の受付はそのまま。「誰が使っているか」は自分のタブ）
+      if (replace) { toast.error(getApiErrorMessage(e, t('counterSwap.failed'))); return; }
       /* 🔴 <b>409 を「接客中」と言い換えない</b>（2026-09-18）。
          409 が意味するものは 1 つではなくなった —— 「その iPad は別の客の接客中」に加えて
          「その iPad が応答していない（電源が入っていない）」が入った。status だけで言い換えると、
@@ -1375,6 +1430,52 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
       setCounterPreparing(false);
     }
   }, [tab, tabId, readCounterCustomer, counterContextCurrent, sendToCounter, t]);
+
+  /** 取り消さずに切り替える（大王 2026-12-21）。前の受付を畳むのと新しい受付を起こすのは後端の 1 回の処理 */
+  const swapCounterCustomer = async () => {
+    const offer = counterSwap;
+    if (!offer || !tab || !counterSession || counterPreparingRef.current || useSlipTabStore.getState().activeTabId !== tabId) return;
+    const oldId = counterSession.id;
+    if (offer.reason === 'CUSTOMER' && handoffNeedsSameNameCheck(tab, false)) {
+      const answer = await sameNameClearRef.current?.(tab, 'handoff');
+      if (answer === 'picked') toast.info(t('counterSwap.pickedAgain'));
+      if (answer && answer !== 'new') return;
+    }
+    if (counterPreparingRef.current || useSlipTabStore.getState().activeTabId !== tabId) return;
+    const intentEpoch = counterDispatchIntentEpoch.current;
+    counterPreparingRef.current = true;
+    setCounterPreparing(true);
+    try {
+      const old = await getCounterSession(oldId);
+      if (old.signedAt || old.collectedAt || old.slipId || !['PENDING', 'IN_PROGRESS'].includes(old.status ?? '')) {
+        toast.error(t('counterSwap.tooLate')); return;
+      }
+      const kind = offer.reason === 'KIND' ? kindWaiting : null;
+      const customer = await readCounterCustomer(kind);
+      if (useSlipTabStore.getState().activeTabId !== tabId || counterDispatchIntentEpoch.current !== intentEpoch
+        || activeCounterSessionIdRef.current !== oldId || !counterContextCurrent()) {
+        toast.error(t('counterHandoff.customerChanged')); return;
+      }
+      const pick = driverPickRef.current;
+      await sendToCounter(pick && pick.customerId === tab.customerId && customer.corporate ? pick.contact : null, customer,
+        { sessionId: oldId, deviceId: old.deviceId, kind });
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, t('counterSwap.failed')));
+    } finally {
+      counterPreparingRef.current = false;
+      setCounterPreparing(false);
+    }
+  };
+  const swapCounterCustomerRef = useRef(swapCounterCustomer);
+  swapCounterCustomerRef.current = swapCounterCustomer;
+  /* 快捷键（裁定 234）: 表に出ている伝票に切り替えの釦が出ている間だけ効く。既定のキーは持たない */
+  useEffect(() => {
+    const onShortcut = (e: Event) => {
+      if ((e as CustomEvent).detail === 'counterSwapCustomer' && isActive) void swapCounterCustomerRef.current();
+    };
+    window.addEventListener(ORDER_SHORTCUT_EVENT, onShortcut);
+    return () => window.removeEventListener(ORDER_SHORTCUT_EVENT, onShortcut);
+  }, [isActive]);
 
   /* 拆単 B2: 前の人のタブから「受付を始めて」の合図（裁定 194〔仮番〕）。PC はこのタブへ切り替わっているので
      送り先の確かめ（窓）もここで出せる。もう受付を持っていれば（店員が先に渡した便）何もしない */
@@ -2357,7 +2458,14 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
       }
       return;
     }
-    if (!profilePending && counterMismatchSeenRef.current !== s.id) {
+    /* 操作員がお客様を選び直して切り替えの釦が出ている間は、前の人の氏名で「別人では?」と聞かず、名前も移さない
+       （見た印は付けない —— 切り替えられなくなれば今までどおり聞く） */
+    if (counterCustomerSwap({ ...counterSwapInputRef.current, live: s, sessionId: s.id, customerId: current.customerId,
+      customerName: current.customerName, operatorPickedCustomerId: current.operatorPickedCustomerId })?.reason === 'CUSTOMER') return;
+    /* 署名の前に氏名の欄へ光標が在る＝お客様を選び直している途中。打ちかけの字で聞くと、窓が候補の上にかぶさって選べない。
+       ここも見た印は付けない —— 欄を離れても食い違ったままなら、次の読込で今までどおり聞く */
+    const retypingName = !s.signedAt && !!customerNameRef.current && document.activeElement === customerNameRef.current;
+    if (!profilePending && !retypingName && counterMismatchSeenRef.current !== s.id) {
       const mismatch = findCounterNameMismatch({
         chosenCustomerName: current.customerName,
         declaredName: readDeclaredName(s.submittedJson),
@@ -8073,6 +8181,7 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
     if (awaitingCompanySession()) autoCompanyDoneRef.current = counterLatestSessionRef.current?.id ?? autoCompanyDoneRef.current;
     driverPickRef.current = intent?.contact && intent.contact.customerId === candidate.id
       ? { customerId: candidate.id, contact: intent.contact } : null;
+    setDriverPick(driverPickRef.current ? { customerId: candidate.id, id: driverPickRef.current.contact.id, name: driverPickRef.current.contact.name } : null);
     setPlateLastDriver({ customerId: candidate.id, contactId: candidate.slipPlateLastContactId ?? null });
     const submitted = useSlipTabStore.getState().tabs.find(t => t.id === tabId);
     if (!submitted) return;
@@ -9453,6 +9562,7 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
                 sessionId={counterSession.id}
                 who={counterSession.who}
                 managementOnly={counterSession.managementOnly}
+                swap={counterSwap ? { ...counterSwap, busy: counterPreparing, onSwap: () => { void swapCounterCustomer(); } } : null}
                 /* 受け取った受付を覚えておく。伝票を保存できた時点で結び付け、
                    署名が三連票へ刷られるようにする（便 4 で申告内容の差分確認を足す） */
                 onCollected={s => { void handleCounterCollected(s).catch(error => toast.error(getApiErrorMessage(error, t('counterStrip.autoCollectFailed')))); }}
@@ -10282,9 +10392,8 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
                 </label>
                 {/* 個人｜法人｜その他は見出しの直後（大王 2026-10-27・D 草稿 FQuHo5zih33sREg6eHfPhN ①）。「法人ですか？」等の提示は C 区の 1 行目に残す */}
                 {tab.slipType !== 'SALE' && !isLocked && (
-                  <CustomerKindSegment part="toggle" value={counterKind} hint={counterKindCheck.hint}
-                    disabled={counterSession != null && (counterSession.holdsDevice ?? true)}
-                    onChange={kind => updateFields(tabId, { customerKindChoice: { kind, customerId: tab.customerId ?? null, resetAt: tab.counterResetAt } })} />
+                  <CustomerKindSegment part="toggle" value={shownKind} hint={shownKindHint}
+                    disabled={counterKindLocked} onChange={changeCounterKind} />
                 )}
                 {/* 熟練モードの喇叭は「その他」のすぐ右（大王 2026-10-28 草稿 v10）。法人は渡した司機を切り替える */}
                 {tab.slipType !== 'SALE' && !isLocked && (
@@ -10695,8 +10804,7 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
                   切替そのものは顧客名の見出しの直後へ移した（2026-10-27・D 草稿 FQuHo5zih33sREg6eHfPhN ①）。ここは「法人ですか？」等の提示と
                   会社名義の車の小札 🚚 だけ。何を選び・渡せるかは `counterCustomerKind` / `counterKindGate`。受付が走っている間は変えさせない */}
               {tab.slipType !== 'SALE' && !isLocked && (
-                <CustomerKindSegment part="hint" value={counterKind} hint={counterKindCheck.hint} disabled={counterSession != null && (counterSession.holdsDevice ?? true)}
-                  onChange={kind => updateFields(tabId, { customerKindChoice: { kind, customerId: tab.customerId ?? null, resetAt: tab.counterResetAt } })}>
+                <CustomerKindSegment part="hint" value={shownKind} hint={shownKindHint} disabled={counterKindLocked} onChange={changeCounterKind}>
                   {accountSwapView.show === 'chip' && tab.accountSwapMemo && (
                     <AccountSwapChip memo={tab.accountSwapMemo} busy={accountSwapBusy}
                       onOpen={accountSwapView.canSwap ? () => setAccountSwapMarks(m => ({ ...m, reopened: tab.accountSwapMemo!.version })) : undefined}

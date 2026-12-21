@@ -1003,6 +1003,8 @@ export default function TabBar({
     psTplLog: () => { window.dispatchEvent(new CustomEvent(ORDER_SHORTCUT_EVENT, { detail: 'psTplLog' })); },
     // 受付のお客様が削除された知らせの出口（大王 2026-11-18 卡答 C）。知らせが出ている表の SlipForm が受ける
     counterGoneRestart: () => { window.dispatchEvent(new CustomEvent(ORDER_SHORTCUT_EVENT, { detail: 'counterGoneRestart' })); },
+    // 取り消さずに iPad を選び直したお客様へ（2026-12-21）。切替の釦が出ている表の SlipForm が受ける
+    counterSwapCustomer: () => { window.dispatchEvent(new CustomEvent(ORDER_SHORTCUT_EVENT, { detail: 'counterSwapCustomer' })); },
     // 明細の撤回（2026-11-25）。表に出ているタブの送る釦が受ける
     withdrawDetails: () => { window.dispatchEvent(new CustomEvent(ORDER_SHORTCUT_EVENT, { detail: 'withdrawDetails' })); },
     voidTransaction: () => { window.dispatchEvent(new CustomEvent(ORDER_SHORTCUT_EVENT, { detail: 'voidTransaction' })); },

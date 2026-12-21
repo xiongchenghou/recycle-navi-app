@@ -668,6 +668,7 @@ const SOURCE_LABEL: Record<string, string> = {
   FORCED_PRINT: 'iPad を待たずに印刷',
   FORCE_RELEASE: '端末の強制解放',
   REPLACED: '法人の簡易受付へ切替',
+  PC_SWITCH: '取り消さずに別のお客様へ切替',
   EXPIRED: '放置で期限切れ',
   UNKNOWN: '記録なし（11 月以前）',
   OTHER: 'その他',

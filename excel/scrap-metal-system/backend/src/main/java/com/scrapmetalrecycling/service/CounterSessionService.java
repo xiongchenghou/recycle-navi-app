@@ -717,23 +717,7 @@ public class CounterSessionService {
         requireUsableDevice(deviceId);
         ShiftOfDevice shift = requireShiftFor(deviceId, operatorId);
         LocalDateTime now = LocalDateTime.now(JST);
-        if(replaceUnsignedSessionId!=null) {
-            if(!quick) throw new IllegalArgumentException("快速署名への切替だけが受付を置き換えられます");
-            jdbc.queryForList("SELECT id FROM counter_devices WHERE id=? FOR UPDATE",deviceId);
-            var previous=jdbc.queryForList("SELECT id,customer_id,pc_tab_key,device_id,reception_mode,signed_at,collected_at,slip_id,status "
-                    + "FROM counter_sessions WHERE id=? FOR UPDATE",replaceUnsignedSessionId);
-            if(previous.isEmpty()) throw new ResourceNotFoundException("切替前の受付がありません");
-            var old=previous.getFirst();
-            if(!Objects.equals(deviceId,old.get("device_id")) || !Objects.equals(customerId,old.get("customer_id"))
-                    || !Objects.equals(pcTabKey,old.get("pc_tab_key")) || !"STANDARD".equals(old.get("reception_mode"))
-                    || old.get("signed_at")!=null || old.get("collected_at")!=null || old.get("slip_id")!=null
-                    || !List.of("PENDING","IN_PROGRESS","SUSPENDED").contains(old.get("status")) || hasSignature(replaceUnsignedSessionId))
-                throw new IllegalStateException("署名済み・別の受付は快速署名へ切り替えられません");
-            int replaced=jdbc.update("UPDATE counter_sessions SET status='CANCELLED',cancel_reason='REPLACED_BY_CORPORATE_QUICK',"
-                    + DISCARD_DECLARATION_UNLESS_SIGNED + ",updated_at=? WHERE id=? AND signed_at IS NULL "
-                    + "AND NOT EXISTS(SELECT 1 FROM counter_signatures WHERE session_id=?)",now,replaceUnsignedSessionId,replaceUnsignedSessionId);
-            if(replaced!=1) throw new IllegalStateException("署名が届いたため受付を切り替えられません");
-        }
+        if(replaceUnsignedSessionId!=null) replaceUnsigned(replaceUnsignedSessionId,deviceId,customerId,pcTabKey,slipId,quick,sale,now);
         releaseCollectedOn(deviceId, now);
         /* 🔴 前のお客様が確認済みで iPad に出たまま（PC がまだ「iPad を閉じる」を押していない）なら、次を渡さない。
            自動で譲ると、客が見ている明細が操作員の知らないうちに消える（大王 2026-10-06「直到 PC 关闭」）。
@@ -766,6 +750,46 @@ public class CounterSessionService {
                 id, deviceId, operatorId, customerId);
         wakeWaitersAfterCommit();
         return id;
+    }
+
+    /** 店員が PC で客・区分・担当者を直し、署名の前に同じ iPad の受付をそのまま渡し替えた（大王 2026-12-21「换客人不用取消重来」） */
+    public static final String REPLACED_BY_PC = "REPLACED_BY_PC";
+    static final String REPLACED_BY_CORPORATE_QUICK = "REPLACED_BY_CORPORATE_QUICK";
+    /** {@link #outcomeOf} が iPad へ返す「渡し替えで終わった」。古い iPad はこの語を知らず、黙って待機へ戻る（＝取消の面を出さない） */
+    public static final String REPLACED = "REPLACED";
+
+    /**
+     * 署名前の受付を 1 件だけ畳み、同じ取引の中で次の受付へ場所を譲る。失敗すれば畳んだことも巻き戻る。
+     *
+     * <p>畳んでよいのは<b>同じ端末・同じ開単タブ</b>の、署名も受け取りもまだの買取だけ。署名はその人の物なので、
+     * 署名が 1 筆でも届いていれば断る（取り消しは従来の「取消」で人が決める）。
+     * 書きかけの申告は取消と同じく捨てる —— 前の人の氏名・住所を次の人の受付へ残さない。</p>
+     *
+     * <p>快速署名への切替は従来どおり同じ客・通常の受付からだけ。通常の受付どうしは客が替わってよい。</p>
+     */
+    private void replaceUnsigned(UUID oldId, UUID deviceId, Long customerId, String pcTabKey, Long slipId,
+                                 boolean quick, boolean sale, LocalDateTime now) {
+        if (sale) throw new IllegalArgumentException("販売の受付は置き換えられません");
+        jdbc.queryForList("SELECT id FROM counter_devices WHERE id=? FOR UPDATE",deviceId);
+        var previous=jdbc.queryForList("SELECT customer_id,pc_tab_key,device_id,reception_mode,signed_at,collected_at,slip_id,status,display_json "
+                + "FROM counter_sessions WHERE id=? FOR UPDATE",oldId);
+        if(previous.isEmpty()) throw new ResourceNotFoundException("切替前の受付がありません");
+        var old=previous.getFirst();
+        boolean sameSeat=Objects.equals(deviceId,old.get("device_id")) && pcTabKey!=null && pcTabKey.equals(old.get("pc_tab_key"));
+        boolean unsigned=old.get("signed_at")==null && old.get("collected_at")==null
+                && List.of("PENDING","IN_PROGRESS","SUSPENDED").contains(old.get("status")) && !hasSignature(oldId);
+        boolean allowed=quick
+                ? Objects.equals(customerId,old.get("customer_id")) && "STANDARD".equals(old.get("reception_mode")) && old.get("slip_id")==null
+                : !saleDisplay((String)old.get("display_json"))
+                    && (old.get("slip_id")==null || (slipId!=null && slipId.equals(((Number)old.get("slip_id")).longValue())));
+        if(!sameSeat || !unsigned || !allowed)
+            throw new IllegalStateException(quick ? "署名済み・別の受付は快速署名へ切り替えられません"
+                    : "署名済み、または別の受付のため切り替えられません。iPad の今の受付を確認してください");
+        int replaced=jdbc.update("UPDATE counter_sessions SET status='CANCELLED',cancel_reason=?,"
+                + DISCARD_DECLARATION_UNLESS_SIGNED + ",updated_at=? WHERE id=? AND signed_at IS NULL "
+                + "AND NOT EXISTS(SELECT 1 FROM counter_signatures WHERE session_id=?)",
+                quick ? REPLACED_BY_CORPORATE_QUICK : REPLACED_BY_PC,now,oldId,oldId);
+        if(replaced!=1) throw new IllegalStateException("署名が届いたため受付を切り替えられません");
     }
 
     /** 前回の写しを今回の預かりとして複製したことの印（{@code attached_by_name}）。台帳はこれで「本日の提示なし」と見る */
@@ -3211,6 +3235,9 @@ public class CounterSessionService {
                 "SELECT status, cancel_reason FROM counter_sessions WHERE id = ? AND device_id = ?",
                 (rs, n) -> {
                     String reason = rs.getString("cancel_reason");   // null あり（List.of(...).contains は NPE）
+                    // 店員が PC で渡し替えただけ。客に「取り消されました」と言わず、そのまま次の受付へ移る
+                    if ("CANCELLED".equals(rs.getString("status"))
+                            && (REPLACED_BY_PC.equals(reason) || REPLACED_BY_CORPORATE_QUICK.equals(reason))) return REPLACED;
                     return "EXPIRED".equals(rs.getString("status"))
                             && ("SALE_PRINTED".equals(reason) || CounterDetailConfirmations.CLOSED_BY_PC.equals(reason)
                                 || CounterDetailConfirmations.CLOSED_SHIFT_END.equals(reason)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoCloseOverdue, autoCloseSecondsLeft, nextAutoCloseDeadline, awaitPollDelayMs, endedAction, idleStateWhileServing, ignoreClearedSession, nextIdleMs, reopenedForReconfirm, shouldClearForIdle } from './counterAwaitPc';
+import { autoCloseOverdue, autoCloseSecondsLeft, nextAutoCloseDeadline, awaitPollDelayMs, endedAction, endedUxEvent, idleStateWhileServing, ignoreClearedSession, nextIdleMs, reopenedForReconfirm, shouldClearForIdle } from './counterAwaitPc';
 
 /**
  * 客が明細を確認した後、iPad は明細を出したまま PC を待つ（Q-17・大王 2026-09-26・草稿 E）。
@@ -167,5 +167,20 @@ describe('確認済みの明細を閉じる秒読み（裁定 253〔仮番〕）
   it('後端の合図が来なくても、時刻＋3 秒を過ぎたら iPad が自分で閉じる', () => {
     expect(autoCloseOverdue(31_000, 33_999)).toBe(false);
     expect(autoCloseOverdue(31_000, 34_000)).toBe(true);
+  });
+});
+
+describe('受付が終わったときに統計へ残す出来事', () => {
+  it('🔴 PC が別のお客様へ切り替えた時も「店が終わらせた」と残す（客が途中で離れた数に混ぜない）', () => {
+    expect(endedUxEvent('REPLACED')).toBe('CANCEL');
+    expect(endedUxEvent('CANCELLED')).toBe('CANCEL');
+  });
+  it('時間切れは時間切れ。普通に終わった受付には何も残さない', () => {
+    expect(endedUxEvent('EXPIRED')).toBe('TIMEOUT');
+    for (const ended of ['COMPLETED', 'COMPLETED_NEXT', 'AWAITING_PC', 'GONE']) expect(endedUxEvent(ended)).toBeNull();
+  });
+  it('🔴 切り替えは「取消されました」の画面を通らず、次の受付へ移る', () => {
+    expect(endedAction('REPLACED', false)).toBe('END');
+    expect(endedAction('REPLACED', true)).toBe('END');
   });
 });
