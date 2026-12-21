@@ -115,15 +115,16 @@ export function mergedAreas(cellCount: number, items: Array<{ rowIndex: number; 
   return areas.reduce((n, a) => n + a.rowCount * a.colCount, 0) === cellCount ? areas : null;
 }
 
-/** 合併の範囲を左上の値で埋める（会社名を何行かで 1 つ書いた形・契約 §6）。元の配列は変えない */
+/**
+ * 合併の範囲を左上の値で下へ埋める（会社名を何行かで 1 つ書いた形・契約 §6）。元の配列は変えない。
+ * 右へは埋めない: 店のブックは会社名と車両番号の 2 列を合併した行があり、埋めると会社名が車番として送られる
+ */
 export function fillMerged<T>(values: T[][], areas: Area[]): T[][] {
   const out = values.map((l) => l.slice());
   for (const a of areas) {
     const top = out[a.row]?.[a.col];
     if (top === undefined) continue;
-    for (let r = a.row; r < Math.min(out.length, a.row + a.rowCount); r++) {
-      for (let c = a.col; c < Math.min(out[r].length, a.col + a.colCount); c++) out[r][c] = top;
-    }
+    for (let r = a.row; r < Math.min(out.length, a.row + a.rowCount); r++) out[r][a.col] = top;
   }
   return out;
 }
