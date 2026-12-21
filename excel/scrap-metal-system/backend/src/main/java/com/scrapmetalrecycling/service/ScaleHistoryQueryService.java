@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,7 +57,9 @@ public class ScaleHistoryQueryService {
                       /* 取り入れ方（V209）: JUST_LEFT＝車が降りた後に取り入れ。安定・取り入れ無しは null（大秤データ活用 第 1 条〔仮番〕） */
                       String takeMode,
                       /* その読数の時に秤の上にいた車（V231〔仮番〕・大王 11-24）。まだ聞いていない読数・700kg 未満は null */
-                      Cam cam) {}
+                      Cam cam,
+                      /* 重さの動き（V239〔仮番〕）が在る。無い読数は null＝画面は取りに行かず「ありません」を言える */
+                      Boolean curve) {}
     /**
      * カメラが見た車（{@code scale_history_plates} の写し）。{@code state}: SOLID／WEAK／UNPLATED（板なし・叉車など）／
      * UNREAD（待読・杂项に数えない）／AMBIGUOUS／NONE。番号などは SOLID・WEAK のときだけ入る。顧客は持たない（裁定 254）。
@@ -245,6 +248,7 @@ public class ScaleHistoryQueryService {
                 .map(r -> r.started().toLocalDate()).distinct().toList());
 
         Map<Long, Cam> cams = cams(rows.stream().map(RawRow::id).toList());
+        Set<Long> curves = withCurve(rows.stream().map(RawRow::id).toList());
         List<Row> out = new ArrayList<>(rows.size());
         for (RawRow r : rows) {
             String status = r.st();
@@ -291,7 +295,8 @@ public class ScaleHistoryQueryService {
                 }
             }
             out.add(new Row(r.id(), r.kind(), r.value(), r.trip(), r.started(), r.ended(), status, slipId, slipNo, plate, isVoid,
-                    field, lineNo, slipValue, r.skew(), r.agentId(), r.takeMode(), cams.get(r.id())));
+                    field, lineNo, slipValue, r.skew(), r.agentId(), r.takeMode(), cams.get(r.id()),
+                    curves.contains(r.id()) ? Boolean.TRUE : null));
         }
         return out;
     }
@@ -852,6 +857,52 @@ public class ScaleHistoryQueryService {
                 jdbc.query("SELECT from_day, to_day FROM scale_history_purges WHERE kind <> 'SETTING' AND events > 0 ORDER BY to_day",
                         (rs, i) -> new PurgedRange(rs.getObject(1, LocalDate.class), rs.getObject(2, LocalDate.class))),
                 hub.truckEmptyMinutes(hub.now()));
+    }
+
+    /** 止まっていた間（乗り始めからのミリ秒） */
+    public record Hold(long fromMs, long toMs) {}
+    /** {@code points}＝[[乗り始めからのミリ秒, kg], …]（次の点までは同じ重さ）。{@code atMs}＝この読数を記録した位置 */
+    public record Curve(LocalDateTime startedAt, LocalDateTime endedAt, @com.fasterxml.jackson.annotation.JsonRawValue String points,
+                        List<Hold> holds, long atMs) {}
+
+    /**
+     * この読数の乗り降りの重さの動き。無ければ null（動きを残し始める前・記録機が旧版・まだ降りていない・1 年を過ぎた）。
+     * 時計のずれは便ごとに量り直すので、直した後の時刻でなく記録機の時計（{@code agent_trip_ms}）で同じ乗り降りを引く。
+     */
+    public Curve curve(long readingId) {
+        record Found(LocalDateTime start, LocalDateTime end, String points, String agent, long tripMs, long at) {}
+        List<Found> found = jdbc.query("SELECT c.trip_started_at, c.ended_at, c.points::text, c.agent_uuid, c.agent_trip_ms, e.trip_started_at, e.started_at "
+                        + "FROM scale_history_events e JOIN scale_history_curves c ON " + SAME_TRIP + " WHERE e.id = ? ORDER BY c.id LIMIT 1",
+                (rs, i) -> new Found(rs.getTimestamp(1).toLocalDateTime(), rs.getTimestamp(2).toLocalDateTime(), rs.getString(3),
+                        rs.getString(4), rs.getLong(5), millis(rs, 6, 7)), readingId);
+        if (found.isEmpty()) return null;
+        Found f = found.get(0);
+        long length = Duration.between(f.start(), f.end()).toMillis();
+        // 位置は「その行の乗り始めから何ミリ秒か」で言う（時計のずれが混ざらない）。終わりは別の便で届くことがあり、ずれの分だけはみ出しうるので収める
+        List<Hold> holds = jdbc.query("SELECT e.trip_started_at, e.started_at, e.ended_at FROM scale_history_events e "
+                        + "JOIN scale_history_curves c ON " + SAME_TRIP + " WHERE c.agent_uuid = ? AND c.agent_trip_ms = ? "
+                        + "AND e.source = 'truck' AND e.started_at BETWEEN ? AND ? AND e.kind = 'STABLE' AND e.ended_at IS NOT NULL ORDER BY e.started_at",
+                (rs, i) -> new Hold(clamp(millis(rs, 1, 2), length), clamp(millis(rs, 1, 3), length)),
+                f.agent(), f.tripMs(), Timestamp.valueOf(f.start().minusMinutes(10)), Timestamp.valueOf(f.end().plusMinutes(10)));
+        return new Curve(f.start(), f.end(), f.points(), holds, clamp(f.at(), length));
+    }
+
+    /** 曲線の在る読数 */
+    private Set<Long> withCurve(Collection<Long> eventIds) {
+        return new HashSet<>(jdbc.queryForList("SELECT e.id FROM scale_history_events e JOIN scale_history_curves c ON " + SAME_TRIP
+                + " WHERE e.id IN (" + marks(eventIds) + ")", Long.class, eventIds.toArray()));
+    }
+
+    /** 同じ記録機の同じ乗り降り。読数の時刻から直した分（clock_skew_ms）を戻すと、記録機の時計での乗り始めになる */
+    private static final String SAME_TRIP = "c.agent_uuid = e.agent_uuid AND c.source = e.source AND c.agent_trip_ms = "
+            + "CAST(round(extract(epoch FROM e.trip_started_at AT TIME ZONE 'Asia/Tokyo') * 1000) AS BIGINT) - COALESCE(e.clock_skew_ms, 0)";
+
+    private static long millis(ResultSet rs, int from, int to) throws SQLException {
+        return Duration.between(rs.getTimestamp(from).toLocalDateTime(), rs.getTimestamp(to).toLocalDateTime()).toMillis();
+    }
+
+    private static long clamp(long ms, long max) {
+        return Math.max(0, Math.min(ms, max));
     }
 
     /**

@@ -49,6 +49,7 @@ class ScaleHistoryIngestServiceTest {
     @BeforeEach
     void fresh() {
         jdbc.update("DELETE FROM scale_history_events");
+        jdbc.update("DELETE FROM scale_history_curves");
         jdbc.update("DELETE FROM scale_history_spans");
         jdbc.update("DELETE FROM scale_history_agents");
         jdbc.update("DELETE FROM scale_history_agent_counts");
@@ -61,7 +62,7 @@ class ScaleHistoryIngestServiceTest {
     }
 
     private static ScaleHistoryIngestService.Batch batch(long agentNowMs, List<ScaleHistoryIngestService.EventRow> events) {
-        return new ScaleHistoryIngestService.Batch(UUID, "office", agentNowMs, 0, null, events, List.of(), List.of());
+        return new ScaleHistoryIngestService.Batch(UUID, "office", agentNowMs, 0, null, events, List.of(), List.of(), null);
     }
 
     private static LocalDateTime jst(String hhmmss) {
@@ -100,7 +101,7 @@ class ScaleHistoryIngestServiceTest {
 
     @Test void 別の機械の同じ番号は別の行() {
         svc.ingest(batch(T0, List.of(event(1, "5620", null))));
-        svc.ingest(new ScaleHistoryIngestService.Batch("agent-2", "office", T0, 0, null, List.of(event(1, "5620", null)), List.of(), List.of()));
+        svc.ingest(new ScaleHistoryIngestService.Batch("agent-2", "office", T0, 0, null, List.of(event(1, "5620", null)), List.of(), List.of(), null));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM scale_history_events", Integer.class)).isEqualTo(2);
     }
 
@@ -133,9 +134,9 @@ class ScaleHistoryIngestServiceTest {
 
     @Test void 記録機の今と日ごとの件数を残す() {
         svc.ingest(new ScaleHistoryIngestService.Batch(UUID, "office", T0, 3, null, List.of(), List.of(),
-                List.of(new ScaleHistoryIngestService.DayCount(LocalDate.parse("2026-10-24"), "truck", 86))));
+                List.of(new ScaleHistoryIngestService.DayCount(LocalDate.parse("2026-10-24"), "truck", 86)), null));
         svc.ingest(new ScaleHistoryIngestService.Batch(UUID, "office", T0, 0, null, List.of(), List.of(),
-                List.of(new ScaleHistoryIngestService.DayCount(LocalDate.parse("2026-10-24"), "truck", 87))));
+                List.of(new ScaleHistoryIngestService.DayCount(LocalDate.parse("2026-10-24"), "truck", 87)), null));
         assertThat(jdbc.queryForObject("SELECT pending_count FROM scale_history_agents", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count FROM scale_history_agent_counts", Integer.class)).isEqualTo(87);
     }
@@ -143,8 +144,8 @@ class ScaleHistoryIngestServiceTest {
     @Test void 繋がりの行も何度送っても1行で_終わりが伸びる() {
         var first = new ScaleHistoryIngestService.SpanRow(1L, "truck", T0 - 60_000, T0 - 30_000);
         var later = new ScaleHistoryIngestService.SpanRow(1L, "truck", T0 - 60_000, T0);
-        svc.ingest(new ScaleHistoryIngestService.Batch(UUID, "office", T0, 0, null, List.of(), List.of(first), List.of()));
-        svc.ingest(new ScaleHistoryIngestService.Batch(UUID, "office", T0, 0, null, List.of(), List.of(later), List.of()));
+        svc.ingest(new ScaleHistoryIngestService.Batch(UUID, "office", T0, 0, null, List.of(), List.of(first), List.of(), null));
+        svc.ingest(new ScaleHistoryIngestService.Batch(UUID, "office", T0, 0, null, List.of(), List.of(later), List.of(), null));
         Map<String, Object> row = jdbc.queryForMap("SELECT * FROM scale_history_spans");
         assertThat(time(row.get("ended_at"))).isEqualTo(jst("10:00:00"));
     }
@@ -181,7 +182,54 @@ class ScaleHistoryIngestServiceTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM scale_history_events", Integer.class)).isEqualTo(1);
 
         // 反映済みと言えば次からは来ない
-        var done = svc.ingest(new ScaleHistoryIngestService.Batch(UUID, "office", T0, 0, purgeId, List.of(), List.of(), List.of()));
+        var done = svc.ingest(new ScaleHistoryIngestService.Batch(UUID, "office", T0, 0, purgeId, List.of(), List.of(), List.of(), null));
         assertThat(done.purges()).isEmpty();
+    }
+
+    // ── 重さの動き（V239〔仮番〕） ──
+
+    private static ScaleHistoryIngestService.CurveRow curve(long uid, long start, long end, long[]... points) {
+        return new ScaleHistoryIngestService.CurveRow(uid, "truck", start, end, java.util.Arrays.stream(points)
+                .map(p -> java.util.Arrays.stream(p).mapToObj(BigDecimal::valueOf).toList()).toList());
+    }
+
+    private static ScaleHistoryIngestService.Batch curves(long agentNowMs, ScaleHistoryIngestService.CurveRow... rows) {
+        return new ScaleHistoryIngestService.Batch(UUID, "office", agentNowMs, 0, null, List.of(), List.of(), List.of(), List.of(rows));
+    }
+
+    private int curveCount() {
+        return jdbc.queryForObject("SELECT count(*) FROM scale_history_curves", Integer.class);
+    }
+
+    @Test void 曲線は何度送っても1行で_片付いた数を返す_曲線の無い便でも返す() {
+        var c = curve(1, T0 - 60_000, T0 - 10_000, new long[]{0, 3000}, new long[]{2000, 6750}, new long[]{50_000, 0});
+        assertThat(svc.ingest(curves(T0, c)).curves()).isEqualTo(1);
+        assertThat(svc.ingest(curves(T0, c)).curves()).isEqualTo(1);
+        assertThat(curveCount()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT points::text FROM scale_history_curves", String.class))
+                .isEqualTo("[[0, 3000], [2000, 6750], [50000, 0]]");
+        // 代理はこの鍵が在ることで「受けられるサーバ」と知る
+        assertThat(svc.ingest(batch(T0, List.of())).curves()).isZero();
+    }
+
+    @Test void 壊れた曲線は断るが_重さの記録は受ける() {
+        var result = svc.ingest(new ScaleHistoryIngestService.Batch(UUID, "office", T0, 0, null, List.of(event(1, "5620", null)), List.of(), List.of(),
+                java.util.Arrays.asList(null,
+                        curve(1, T0 - 10_000, T0 - 20_000, new long[]{0, 1}),
+                        curve(2, T0 - 20_000, T0 - 10_000),
+                        curve(3, T0 - 20_000, T0 - 10_000, new long[]{0}),
+                        curve(4, T0 - 20_000, T0 - 10_000, new long[]{90_000, 1}),
+                        curve(5, T0 - 20_000, T0 - 10_000, new long[]{0, 9_000_000}))));
+        assertThat(result.accepted()).isEqualTo(1);
+        assertThat(result.rejected()).isEqualTo(6);
+        assertThat(result.curves()).as("断った分も片付いた＝代理は送り直さない").isEqualTo(6);
+        assertThat(curveCount()).isZero();
+    }
+
+    @Test void 消した範囲の曲線は補送で生き返らない() {
+        jdbc.update("INSERT INTO scale_history_purges (kind, from_day, to_day, events, spans, actor, purged_at) "
+                + "VALUES ('MANUAL', '2026-10-24', '2026-10-24', 1, 0, 'admin', ?)", Timestamp.valueOf(jst("09:59:59")));
+        assertThat(svc.ingest(curves(T0, curve(1, T0 - 60_000, T0 - 10_000, new long[]{0, 3000}))).curves()).isEqualTo(1);
+        assertThat(curveCount()).isZero();
     }
 }

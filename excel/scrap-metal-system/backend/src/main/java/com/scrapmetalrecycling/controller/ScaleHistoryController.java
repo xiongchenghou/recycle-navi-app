@@ -136,6 +136,14 @@ public class ScaleHistoryController {
         return query.trust(7);
     }
 
+    /** この読数の重さの動き（V239〔仮番〕）。無ければ 204 */
+    @RequireRole({"ADMIN", "OPERATOR"})
+    @GetMapping("/curve")
+    public org.springframework.http.ResponseEntity<ScaleHistoryQueryService.Curve> curve(@RequestParam long id) {
+        ScaleHistoryQueryService.Curve c = query.curve(id);
+        return c == null ? org.springframework.http.ResponseEntity.noContent().build() : org.springframework.http.ResponseEntity.ok(c);
+    }
+
     @RequireRole({"ADMIN", "OPERATOR"})
     @GetMapping("/gaps")
     public Map<LocalDate, List<ScaleHistoryQueryService.Gap>> gaps(
