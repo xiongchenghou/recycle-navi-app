@@ -30,7 +30,7 @@ import { applyModLabels, modLabel } from './platformKey';
 import { SCALE_METER_PALETTES, readScaleMeterColor, writeScaleMeterColor } from './scaleMeterColor';
 import { AUTO_OPEN_MS, SERVER_DOWN, reachable, sharedRuntime } from './entry';
 import { createSalePanel } from './salePanel';
-import { isSaleBook } from './saleLedgerBook';
+import { waitSaleBook } from './saleLedgerBook';
 
 const T0 = performance.now();
 const API_BASE: string = import.meta.env.VITE_API_BASE || '/api'; // 本機の小服務（と dev の vite）が /api を後端へ転送する
@@ -882,7 +882,11 @@ function startSale() {
 }
 
 async function boot() {
-  if (inExcel() && await isSaleBook()) return startSale();
+  if (inExcel()) {
+    const sale = await waitSaleBook((why) => { $('boot-wait').textContent = why; $('boot-wait').hidden = false; });
+    $('boot-wait').hidden = true;
+    if (sale) return startSale();
+  }
   start();
 }
 

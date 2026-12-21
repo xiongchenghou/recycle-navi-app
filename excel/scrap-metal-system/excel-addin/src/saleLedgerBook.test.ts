@@ -4,9 +4,9 @@
  *   - テーブルのすぐ右の列へ書くと、テーブルがその列まで広がる
  *   - 隠した列をテーブルから外そうとすると FilteredRangeConflict（列を出してからなら通る）
  *   - シートを写すと写しが前に出て、隠すと隣のシートが前に出る
+ *   - 書けないファイルは、1 回目の save だけ例外。2 回目からは「成功」・isDirty=false と返るのに、元のファイルには書かれていない
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NotSent, readForSend } from './saleLedgerBook';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ID_HEADER, SALE_SHEET } from './saleLedger';
 
 type Box = { r: number; c: number; rc: number; cc: number };
@@ -29,6 +29,10 @@ class Book {
   sheets: Sheet[] = []; active = ''; savedActive: string | undefined; props = new Map<string, string>();
   /** 結合の返し方を変える（読めない場合の試し） */
   mergeAreas = (all: Box[]) => all; resizeWorks = true;
+  /** 保存できるか・まだ保存していない変更があるか */
+  saveWorks = true; staysDirty = false; failNext = ''; dirty = false; saves = 0;
+  /** 番号を足すと元の表が変わる（試し） */
+  breaksOnId = false;
 }
 
 function fake(book: Book) {
@@ -43,6 +47,8 @@ function fake(book: Book) {
     get columnHidden() { return s.hiddenCols.includes(letter(b.c)); },
     set columnHidden(v: boolean) { s.hiddenCols = s.hiddenCols.filter((x) => x !== letter(b.c)).concat(v ? [letter(b.c)] : []); },
     set values(v: unknown[][]) {
+      book.dirty = true;
+      if (book.breaksOnId) s.cells[1][3] = 999;
       const blank = !s.cells.some((l) => String(l[b.c] ?? '') !== '');
       v.forEach((l, i) => l.forEach((x, j) => { (s.cells[b.r + i] ??= [])[b.c + j] = x; }));
       for (const t of s.tables) if (blank && b.c === t.b.c + t.b.cc && b.r >= t.b.r && b.r < t.b.r + t.b.rc) t.b = { ...t.b, cc: t.b.cc + 1 };
@@ -75,11 +81,13 @@ function fake(book: Book) {
     },
   });
   const ctx: any = {
-    sync: () => Promise.resolve(),
+    sync: () => { if (book.failNext) { const code = book.failNext; book.failNext = ''; return Promise.reject({ code, message: 'x' }); } return Promise.resolve(); },
     workbook: {
-      load() {}, name: '売鉄.xlsx', isDirty: false, save() { book.savedActive = book.active; },
+      load() {}, name: '売鉄.xlsx', get isDirty() { return book.dirty; },
+      save() { book.saves++; if (book.saveWorks) { book.savedActive = book.active; book.dirty = false; } else if (!book.staysDirty) { if (book.saves === 1) book.failNext = 'GeneralException'; book.dirty = false; } },
       worksheets: {
         getItem: (n: string) => sheet(book.sheets.find((s) => s.name === n)!),
+        getItemOrNullObject: (n: string) => ({ isNullObject: !book.sheets.some((s) => s.name === n) }),
         getActiveWorksheet: () => sheet(book.sheets.find((s) => s.name === book.active)!),
       },
       properties: { custom: {
@@ -106,7 +114,10 @@ function make(tableTo = 'K4') {
   return { b, s };
 }
 let n = 0;
-const send = () => readForSend(() => `id-${++n}`, () => undefined);
+// 「閉じてください」の後は送らせない印がモジュールに残る。Excel を開き直したのと同じに、毎回読み込み直す
+let mod: typeof import('./saleLedgerBook');
+beforeEach(async () => { vi.resetModules(); mod = await import('./saleLedgerBook'); });
+const send = () => mod.readForSend(() => `id-${++n}`, () => undefined);
 afterEach(() => vi.unstubAllGlobals());
 
 describe('結合した会社名（契約 §6）', () => {
@@ -124,7 +135,7 @@ describe('結合した会社名（契約 §6）', () => {
     const { b, s } = make();
     b.mergeAreas = f;
     await expect(send()).rejects.toThrow(/結合したセル/);
-    await expect(send()).rejects.toBeInstanceOf(NotSent);
+    await expect(send()).rejects.toBeInstanceOf(mod.NotSent);
     expect(b.sheets).toHaveLength(2);
     expect(s.cells[0][14]).toBeUndefined();
     expect(b.savedActive).toBeUndefined();
@@ -149,7 +160,8 @@ describe('番号の列はテーブルの外', () => {
     const { b } = make('N4');
     b.resizeWorks = false;
     await expect(send()).rejects.toThrow(/保存していません/);
-    expect(b.savedActive).toBeUndefined();
+    await expect(send()).rejects.toThrow(/保存していません/); // もう一度押しても、壊れたまま保存・送信しない
+    expect(b.saves).toBe(0);
   });
 });
 
@@ -160,5 +172,65 @@ describe('準備の後も、見ていたシートのまま', () => {
     await send();
     expect(b.active).toBe(name);
     expect(b.savedActive).toBe(name);
+  });
+});
+
+describe('番号がファイルに残るまで送らない（Codex P1・2026-12-21）', () => {
+  it.each([['保存が例外（Mac 実測）', false], ['例外は出ないが未保存のまま', true]])('保存に失敗したら（%s）、もう一度押しても送らない。2 回目の「成功」は当てにならない', async (_n, stays) => {
+    const { b } = make();
+    b.saveWorks = false;
+    b.staysDirty = stays;
+    await expect(send()).rejects.toThrow(/名前を付けて保存/);
+    await expect(send()).rejects.toThrow(/名前を付けて保存/);
+    expect(b.savedActive).toBeUndefined();
+  });
+  it('保存の時だけセル編集中だったら、もう一度押せば保存してから同じ番号で送る', async () => {
+    const { b, s } = make();
+    const wb = (globalThis as any).Office.context.document;
+    Object.defineProperty(wb, 'url', { configurable: true, get: () => { Object.defineProperty(wb, 'url', { value: '/tmp/売鉄.xlsx' }); b.failNext = 'InvalidOperationInCellEditMode'; return '/tmp/売鉄.xlsx'; } });
+    await expect(send()).rejects.toMatchObject({ code: 'InvalidOperationInCellEditMode' });
+    b.saves = 0; b.savedActive = undefined; // 1 回目の save は Excel に届いていない
+    const r = await send();
+    expect(b.saves).toBe(1);
+    expect(r.built.rows.map((x) => x.clientId)).toEqual(s.cells.slice(1).map((l) => l[14]));
+  });
+  it('まだ名前の無いファイルは、名前を付けて保存すれば同じ窓のまま送れる', async () => {
+    const { b } = make();
+    const doc = (globalThis as any).Office.context.document;
+    doc.url = '';
+    await expect(send()).rejects.toThrow(/まだ保存されていない/);
+    doc.url = '/tmp/売鉄.xlsx';
+    await send();
+    expect(b.saves).toBe(1);
+  });
+  it('変更の無いブックは保存し直さない', async () => {
+    const { b } = make();
+    await send();
+    await send();
+    expect(b.saves).toBe(1);
+  });
+  it('番号を足して元の表が変わったら、もう一度押しても保存・送信しない', async () => {
+    const { b } = make();
+    b.breaksOnId = true;
+    await expect(send()).rejects.toThrow(/元の表が変わりました/);
+    await expect(send()).rejects.toThrow(/元の表が変わりました/);
+    expect(b.saves).toBe(0);
+  });
+});
+
+describe('ブックの種類が分かるまで始めない（Codex P2・2026-12-21）', () => {
+  it('セル編集中で読めない間は理由を出して待ち、読めてから決める', async () => {
+    make();
+    const run = (globalThis as any).Excel.run;
+    let fails = 2;
+    (globalThis as any).Excel.run = (f: unknown) => (fails-- > 0 ? Promise.reject({ code: 'InvalidOperationInCellEditMode' }) : run(f));
+    const said: string[] = [];
+    expect(await mod.waitSaleBook((why) => said.push(why), 0)).toBe(true);
+    expect(said).toEqual(['セルを編集中です（Enter で確定すると始まります）', 'セルを編集中です（Enter で確定すると始まります）']);
+  });
+  it('伝票台帳があれば開単のブック', async () => {
+    const { b } = make();
+    b.sheets.push(new Sheet('伝票台帳', [['x']], b));
+    expect(await mod.waitSaleBook(() => undefined, 0)).toBe(false);
   });
 });

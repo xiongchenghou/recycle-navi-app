@@ -11,6 +11,8 @@
   <main id="app">
     <!-- 印刷確認・ログインの画面でも見えるように一番上（11-18 実機: 開単画面の中だと印刷確認で消えた） -->
     <p id="save-bar" class="save-bar" role="alert" hidden>ファイルが未保存です。今すぐ保存してください</p>
+    <!-- ブックの種類を読めるまで（セル編集中など）。この間は他の画面を出さない -->
+    <p id="boot-wait" class="save-bar" role="status" hidden></p>
     <!-- ログイン -->
     <section id="login" class="login" hidden>
       <div class="brand"><span class="logo" aria-hidden="true">伝</span><div><b>開単パネル</b><small>Excel から伝票を切る</small></div></div>

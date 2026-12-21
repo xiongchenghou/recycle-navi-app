@@ -23,24 +23,31 @@ const supported = (v: string) => {
   try { return !!Office.context.requirements?.isSetSupported?.('ExcelApi', v); } catch { return false; }
 };
 
+const cellEditing = (e: unknown) => (e as { code?: string } | null)?.code === 'InvalidOperationInCellEditMode';
+
 /** Excel の例外 → 店員向けの言い方（セル編集中は押し直せば通る） */
 export function excelReason(e: unknown): string {
-  const code = String((e as { code?: string } | null)?.code ?? '');
-  if (code === 'InvalidOperationInCellEditMode') return 'セルを編集中です（Enter で確定してから押してください）';
+  if (cellEditing(e)) return 'セルを編集中です（Enter で確定してから押してください）';
   return `Excel を読めませんでした: ${(e as Error)?.message ?? e}`;
 }
 
-/** このブックは売鉄記録のブックか（売鉄記録があり、開単の伝票台帳が無い） */
-export async function isSaleBook(): Promise<boolean> {
-  try {
-    return await Excel.run(async (ctx) => {
-      const s = ctx.workbook.worksheets.getItemOrNullObject(SALE_SHEET);
-      const l = ctx.workbook.worksheets.getItemOrNullObject(S_LEDGER);
-      await ctx.sync();
-      return !s.isNullObject && l.isNullObject;
-    });
-  } catch {
-    return false;
+/**
+ * このブックは売鉄記録のブックか（売鉄記録があり、開単の伝票台帳が無い）。
+ * 読めない間（セル編集中など）は理由を onWait で出して待つ。読めないのを「違う」と見なすと、売鉄のブックに開単の台帳を作ってしまう
+ */
+export async function waitSaleBook(onWait: (why: string) => void, everyMs = 1000): Promise<boolean> {
+  for (;;) {
+    try {
+      return await Excel.run(async (ctx) => {
+        const s = ctx.workbook.worksheets.getItemOrNullObject(SALE_SHEET);
+        const l = ctx.workbook.worksheets.getItemOrNullObject(S_LEDGER);
+        await ctx.sync();
+        return !s.isNullObject && l.isNullObject;
+      });
+    } catch (e) {
+      onWait(cellEditing(e) ? 'セルを編集中です（Enter で確定すると始まります）' : excelReason(e));
+      await new Promise((r) => setTimeout(r, everyMs));
+    }
   }
 }
 
@@ -69,12 +76,20 @@ export interface Read {
   wroteIds: number;
 }
 
+/** 番号を書いたが、まだ保存を試せていない（セル編集中・名前の無いファイル）。押し直しで保存から続ける */
+let unsaved = false;
+
+/** このブックを開き直すまで送れない理由（番号を書いた後の確かめ・保存の失敗）。押し直しで確かめを飛ばして保存・送信しない */
+let mustClose = '';
+
 /**
  * 表を最後まで読み、要れば準備と番号の書き込みをし、保存まで済ませる。読み切れない・準備できない・保存できないときは NotSent。
  * onStep: 初回の準備中の表示（「コピーをくらべています」）
  */
 export async function readForSend(newId: () => string, onStep: (s: string) => void): Promise<Read> {
   if (!supported('1.13')) throw new NotSent('この Excel が古く、表を最後まで読めません（Microsoft 365 の Excel で開いてください）');
+  if (mustClose) throw new NotSent(mustClose);
+  const stop = (why: string) => { mustClose = why; return new NotSent(why); };
   return Excel.run(async (ctx) => {
     const ws = ctx.workbook.worksheets.getItem(SALE_SHEET);
     const used = ws.getUsedRange(true);
@@ -163,7 +178,12 @@ export async function readForSend(newId: () => string, onStep: (s: string) => vo
       props.add(PROP_AT, writtenAt);
     }
     if (prepared || built.idWrites.length || newBook) {
-      await ctx.sync();
+      unsaved = true;
+      mustClose = '番号の列を足している途中で止まりました。保存していません。Excel を保存せずに閉じてください';
+      await ctx.sync().catch((e) => {
+        if (cellEditing(e)) mustClose = ''; // 何も書かれていない
+        throw e;
+      });
       const grown = (await tableRanges()).map((a, i) => a !== tablesBefore[i]);
       if (grown.some(Boolean)) {
         // 隠した列はテーブルから外せない（FilteredRangeConflict・Mac 実測）。いったん出し、外してから元の隠し方へ戻す
@@ -174,22 +194,30 @@ export async function readForSend(newId: () => string, onStep: (s: string) => vo
         tables.items.forEach((t, i) => { if (grown[i]) t.resize(tablesBefore[i]); });
         col.columnHidden = hidden;
         const same = await tableRanges().then((now) => now.every((a, i) => a === tablesBefore[i]), () => false);
-        if (!same) throw new NotSent('番号の列が表（テーブル）の中に入ってしまいました。保存していません。Excel を保存せずに閉じてください');
+        if (!same) throw stop('番号の列が表（テーブル）の中に入ってしまいました。保存していません。Excel を保存せずに閉じてください');
       }
       if (prepared) {
         // 足した後も A:N は一字も変わっていないこと（変わっていたら保存せず止める・写しは残す）
         const after = ws.getRange(`A1:${LAST_COL}${last}`); after.load('formulas');
         await ctx.sync();
-        if (JSON.stringify(after.formulas) !== before) throw new NotSent('番号の列を足したら元の表が変わりました。保存していません。Excel を保存せずに閉じてください');
+        if (JSON.stringify(after.formulas) !== before) throw stop('番号の列を足したら元の表が変わりました。保存していません。Excel を保存せずに閉じてください');
       }
-      // 番号を書いたら保存（保存できなければ送らない・上の説明）
+      mustClose = '';
+    }
+    if (unsaved) {
+      // 番号がファイルに残ってから送る（上の説明）
       const url = String(Office.context.document?.url ?? '');
       if (!/[\\/]/.test(url)) throw new NotSent('まだ保存されていないファイルです。名前を付けて保存してから押してください');
+      // 書けないファイルでは、1 回目の save だけ例外になり、2 回目からは元のファイルに書かれていないのに成功と返る（isDirty も false）。
+      // しかも錠が外れると元のファイルが消える（どちらも Mac 実測。消えるのは手で ⌘S しても同じ）。
+      // だから一度でも失敗したら、開き直すまで送らない
+      const failed = () => stop('ファイルに保存できませんでした。閉じる前に「名前を付けて保存」で残してください（そのまま閉じるとブックが消えることがあります）。残したファイルを開き直してから押してください');
       ctx.workbook.save(Excel.SaveBehavior.save);
-      await ctx.sync();
+      await ctx.sync().catch((e) => { throw cellEditing(e) ? e : failed(); });
       ctx.workbook.load('isDirty');
       await ctx.sync().catch(() => undefined);
-      if (ctx.workbook.isDirty) throw new NotSent('行の番号を書きましたが保存できませんでした。保存してからもう一度押してください');
+      if (ctx.workbook.isDirty) throw failed();
+      unsaved = false;
     }
     return { built, workbookId, workbookIdWrittenAt: writtenAt, workbookName: ctx.workbook.name, prepared, wroteIds: built.idWrites.length };
   });
