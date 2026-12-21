@@ -645,14 +645,14 @@ export default function CounterUxStatsPage() {
           </>
         )}
 
-        {phaseTable && (
-          <p className="text-xs text-content-secondary" data-testid="ux-method-note">
-            {UX_METHOD_CHANGED_ON.replace(/-/g, '/')} に数え方を変えました（明細の時間を 2 つに分け、係員の送り直し・取消を離脱から外しました）。古い期間も新しい数え方で出し直すので、それより前に控えた数字とは合いません。
-          </p>
-        )}
         <p className="text-xs text-content-secondary">
           集計は開くたびにその場で数え直します（締めの時刻はありません）。氏名・住所・電話・証明書の内容は記録していません。受付番号は内部の番号だけ。
         </p>
+        {phaseTable && (
+          <p className="text-xs text-content-secondary" data-testid="ux-method-note" data-no-jump="tail">
+            {UX_METHOD_CHANGED_ON.replace(/-/g, '/')} に数え方を変えました（明細の時間を 2 つに分け、係員の送り直し・取消を離脱から外しました）。古い期間も新しい数え方で出し直すので、それより前に控えた数字とは合いません。
+          </p>
+        )}
       </div>
     </div>
   );
