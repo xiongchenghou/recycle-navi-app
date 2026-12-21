@@ -100,7 +100,7 @@ button{font:inherit}
 .sl-res{display:grid;gap:6px;margin-top:10px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--card)}
 .sl-res[hidden]{display:none}
 .sl-res>b{font-size:17px}
-.sl-res>p{margin:0;font-size:13px;white-space:pre-line}
+.sl-res>p{margin:0;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
 .sl-res.ok{border-color:var(--buy)} .sl-res.ok>b{color:var(--buy)}
 .sl-res.wn{border-color:var(--warn);background:var(--warnbg)} .sl-res.wn>b{color:var(--warn)}
 .sl-res.bad{border-color:var(--bad)} .sl-res.bad>b{color:var(--bad)}
