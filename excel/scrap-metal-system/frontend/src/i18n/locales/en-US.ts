@@ -9316,6 +9316,7 @@ export const enUS: Messages = {
   'scale.band.take': 'Fill',
   'scale.band.takeWhenStable': 'Fill when stable',
   'scale.band.escCancel': 'Esc to cancel',
+  'scale.band.empty': 'Empty but reads {w} kg ({m} min) · press zero on the scale',
   'scale.band.light': '{w} kg on scale · not a truck',
   'scale.band.waitTruck': 'Waiting for a truck… {sec}s · Esc cancels',
   'scale.band.waitBtn': 'Wait for truck',

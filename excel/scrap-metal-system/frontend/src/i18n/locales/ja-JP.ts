@@ -9330,6 +9330,7 @@ export const jaJP = {
   'scale.band.take': '入れる',
   'scale.band.takeWhenStable': '安定したら入れる',
   'scale.band.escCancel': 'Esc で取消',
+  'scale.band.empty': '空のまま {w} kg（{m} 分）・秤のゼロを押してください',
   'scale.band.light': '秤上 {w} kg・車ではありません',
   'scale.band.waitTruck': '車を待っています… {sec} 秒・Esc で取消',
   'scale.band.waitBtn': '車を待つ',

@@ -142,6 +142,8 @@ export interface ScaleHistoryTrust {
   liveValue?: number | null;
   days?: ScaleHistoryTrustDay[];
   purgedRanges?: ScaleHistoryPurgedRange[];
+  /** 大秤が空なのに 0 に戻っていない分数（10 分から） */
+  emptyMin?: number | null;
 }
 
 export interface ScaleHistorySearchParams {

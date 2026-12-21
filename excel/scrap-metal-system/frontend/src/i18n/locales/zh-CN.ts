@@ -9316,6 +9316,7 @@ export const zhCN: Messages = {
   'scale.band.take': '填入',
   'scale.band.takeWhenStable': '稳定后填入',
   'scale.band.escCancel': 'Esc 取消',
+  'scale.band.empty': '秤空着却显示 {w} kg（{m} 分钟）· 请在秤上按归零',
   'scale.band.light': '秤上 {w} kg · 不是车',
   'scale.band.waitTruck': '等车中… {sec} 秒 · Esc 取消',
   'scale.band.waitBtn': '等车',

@@ -32,6 +32,8 @@ export interface ScaleOne {
   justLeft?: ScaleJustLeft | null;
   /** 揺れが続いていて取り入れられる値（第 2 条・大秤だけ）。不安定が 10 秒続くまでは null */
   swing?: ScaleSwing | null;
+  /** 空なのに 0 に戻っていない分数（大秤だけ・後端が 10 分から出す・旧い後端は鍵ごと来ない）。知らせるだけ */
+  emptyMin?: number | null;
 }
 
 /** @param seq その安定値の読数の番号（取り入れのとき送り返す） @param remainMs あと何 ms 取り入れられるか（受け取った時点） */

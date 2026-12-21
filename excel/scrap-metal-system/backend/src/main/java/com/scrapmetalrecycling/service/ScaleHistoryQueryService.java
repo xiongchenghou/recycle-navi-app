@@ -83,7 +83,7 @@ public class ScaleHistoryQueryService {
     public record PurgedRange(LocalDate from, LocalDate to) {}
     public record Trust(LocalDate today, LocalDate recordStart, LocalDateTime lastSync, boolean syncStale, Integer skewMs,
                         int pending, boolean agentKnown, boolean connected, BigDecimal liveValue, List<TrustDay> days,
-                        List<PurgedRange> purgedRanges) {}
+                        List<PurgedRange> purgedRanges, Long emptyMin) {}
 
     private final JdbcTemplate jdbc;
     private final ScaleReadingHub hub;
@@ -850,7 +850,8 @@ public class ScaleHistoryQueryService {
                 agent == null || Math.abs(agent.skew()) <= ScaleHistoryIngestService.SKEW_IGNORE_MS ? null : agent.skew(),
                 agent == null ? 0 : agent.pending(), agent != null, connected, connected ? live.value() : null, rows,
                 jdbc.query("SELECT from_day, to_day FROM scale_history_purges WHERE kind <> 'SETTING' AND events > 0 ORDER BY to_day",
-                        (rs, i) -> new PurgedRange(rs.getObject(1, LocalDate.class), rs.getObject(2, LocalDate.class))));
+                        (rs, i) -> new PurgedRange(rs.getObject(1, LocalDate.class), rs.getObject(2, LocalDate.class))),
+                hub.truckEmptyMinutes(hub.now()));
     }
 
     /**

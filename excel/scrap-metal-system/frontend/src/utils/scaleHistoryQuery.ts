@@ -346,6 +346,7 @@ export type TrustState =
   | { kind: 'unsent'; today: number; pending: number }
   | { kind: 'clock'; today: number; skewSeconds: number }
   | { kind: 'diff'; agent: number; server: number }
+  | { kind: 'notZero'; today: number; value: number; minutes: number }
   | { kind: 'serverOnly'; today: number; gapCount: number; gapMinutes: number; linkedNow: boolean }
   | { kind: 'ok'; today: number; gapCount: number; gapMinutes: number; linkedNow: boolean };
 
@@ -366,16 +367,19 @@ export function trustState(t: ScaleHistoryTrust | null, failed: boolean): TrustS
   const today = day?.serverCount ?? 0;
   const gaps = day?.gaps ?? [];
   const gapMinutes = gaps.reduce((n, g) => n + g.minutes, 0);
-  if (!t.agentKnown) return { kind: 'serverOnly', today, gapCount: gaps.length, gapMinutes, linkedNow: t.connected === true };
+  // 空なのに 0 に戻っていない。記録そのものの警告（同期・件数・時計）が在ればそちらが先
+  const notZero: TrustState | null = t.emptyMin != null && t.liveValue != null
+    ? { kind: 'notZero', today, value: t.liveValue, minutes: t.emptyMin } : null;
+  if (!t.agentKnown) return notZero ?? { kind: 'serverOnly', today, gapCount: gaps.length, gapMinutes, linkedNow: t.connected === true };
   if (t.syncStale) return { kind: 'stale', lastSync: t.lastSync ?? null };
   if (t.pending > 0) return { kind: 'unsent', today, pending: t.pending };
   if (day?.agentCount != null && !day.purged && day.agentCount !== day.agentRows) return { kind: 'diff', agent: day.agentCount, server: day.agentRows };
   if (t.skewMs != null && Math.abs(t.skewMs) > CLOCK_SKEW_SHOWN_MS) return { kind: 'clock', today, skewSeconds: Math.round(Math.abs(t.skewMs) / 1000) };
-  return { kind: 'ok', today, gapCount: gaps.length, gapMinutes, linkedNow: t.connected === true };
+  return notZero ?? { kind: 'ok', today, gapCount: gaps.length, gapMinutes, linkedNow: t.connected === true };
 }
 
 export const isTrustWarn = (s: TrustState): boolean =>
-  s.kind === 'error' || s.kind === 'stale' || s.kind === 'unsent' || s.kind === 'clock' || s.kind === 'diff';
+  s.kind === 'error' || s.kind === 'stale' || s.kind === 'unsent' || s.kind === 'clock' || s.kind === 'diff' || s.kind === 'notZero';
 
 /** 記録機が同期してくる日の突き合わせの結果 */
 export type DayCheck = 'ok' | 'diff' | 'unknown' | 'purged';
