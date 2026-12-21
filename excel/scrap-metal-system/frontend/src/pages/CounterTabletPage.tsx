@@ -173,7 +173,7 @@ import { trackCounterUx, useCounterUxFlusher, useCounterUxPage } from '../hooks/
 import { counterScanRetryControl, counterUxPage, counterUxSessionId } from '../utils/counterUxPage';
 import { TABLET_NOTICE_HEARTBEAT_MS, counterTabletNoticeFlags, counterTabletNoticeKey, counterTabletNoticePage, onCounterTabletSignal } from '../utils/counterTabletNotice';
 import { blurAfterTap } from '../utils/counterTapFocus';
-import { counterLinkUnstable, NOT_ME_BACKGROUND_RETRY_MS, sendNotMe } from '../utils/counterTabletHonesty';
+import { counterLinkUnstable, isAlreadyEnded, NOT_ME_BACKGROUND_RETRY_MS, sendNotMe } from '../utils/counterTabletHonesty';
 import { IdleVoiceCredit } from '../components/counter/IdleVoiceCredit';
 import { IdleAnimFace } from '../components/counter/IdleAnimFace';
 import { counterIdleFaceKind, emitCounterLocalePick } from '../utils/counterIdleAnim';
@@ -2680,10 +2680,14 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
     if (!noticeKey || !signalSessionId || !noticeBody.current) return;
     const body = noticeBody.current;
     let cancelled = false;
+    let beat: number | undefined;
+    const stop = () => { cancelled = true; window.clearInterval(beat); };
     void (async () => {
       for (let attempt = 0; attempt < 2 && !cancelled; attempt++) {
         try { await sendCounterTabletNotice(signalSessionId, body, 8000); return; }
-        catch {
+        catch (error) {
+          // 後端ではもう終わった受付（確認の後・中断中）。この頁では送り直さない（頁が変わればまた 1 回だけ試す）
+          if (isAlreadyEnded(error)) { stop(); return; }
           if (attempt === 0) await new Promise((r) => { window.setTimeout(r, NOT_ME_BACKGROUND_RETRY_MS); });
         }
       }
@@ -2691,11 +2695,12 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
     // 同じ頁に留まっている間も {@link TABLET_NOTICE_HEARTBEAT_MS} ごとに送り直す（A #1537 意見①）:
     // 後端は知らせを内存に持つので、営業中の配布で再起動すると、客が頁を変えるまで赤い角標が消えたままになる。
     // 後端は同じ頁なら最初の時刻を保つので、送り直しで「停太久」の秒は巻き戻らない
-    const beat = window.setInterval(() => {
+    beat = window.setInterval(() => {
       const now = noticeBody.current;
-      if (!cancelled && now) void sendCounterTabletNotice(signalSessionId, now, 8000).catch(() => { /* 次の拍で送り直す */ });
+      if (!cancelled && now) void sendCounterTabletNotice(signalSessionId, now, 8000)
+        .catch((error) => { if (isAlreadyEnded(error)) stop(); /* ほかは次の拍で送り直す */ });
     }, TABLET_NOTICE_HEARTBEAT_MS);
-    return () => { cancelled = true; window.clearInterval(beat); };
+    return stop;
   }, [noticeKey, signalSessionId]);
   // 使用統計の頁（声の黙る頁にも名前を付ける・確認頁の内側は ProfileFace が持つ。判断は utils/counterUxPage.ts）
   useCounterUxPage('outer', !pageStateCurrent ? null : counterUxPage(pageCueInput),

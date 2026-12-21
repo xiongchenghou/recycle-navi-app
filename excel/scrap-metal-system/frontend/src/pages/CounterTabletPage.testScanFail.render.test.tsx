@@ -232,4 +232,21 @@ describe('PC へ知らせる（OCR iPad 流程改版 第②便）', () => {
     await waitFor(() => expect(sent().filter(n => n.page === 'scan').length).toBeGreaterThanOrEqual(first + 2), { timeout: 2000 });
     expect(phase()).toBe('IDLE');
   });
+
+  it('🔴 大王 12-21: 後端が「もう終了」（404）と答えたら、その頁ではもう送らない。通信の失敗なら送り続ける', async () => {
+    const wait = (ms: number) => act(async () => { await new Promise(r => { setTimeout(r, ms); }); });
+    api.poll.mockResolvedValue({ session: visit(true) });
+    api.notice.mockRejectedValue(Object.assign(new Error('ended'), { response: { status: 404 } }));
+    const { unmount } = render(<CounterTabletPage />);
+    await waitReceptionSettled(api.current, 'visit-1');
+    await waitFor(() => expect(sent().length).toBeGreaterThan(0));
+    await wait(100);
+    const settled = sent().length;
+    await wait(400);                                  // 拍 5 つぶん
+    expect(sent().length).toBe(settled);
+    unmount();
+    api.notice.mockReset().mockRejectedValue(new Error('offline'));
+    render(<CounterTabletPage />);
+    await waitFor(() => expect(sent().length).toBeGreaterThanOrEqual(3), { timeout: 3000 });
+  });
 });

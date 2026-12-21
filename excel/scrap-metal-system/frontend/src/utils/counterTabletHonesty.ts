@@ -45,6 +45,7 @@ export async function sendNotMe(
   }, opts);
 }
 
-function isAlreadyEnded(error: unknown): boolean {
+/** 後端が「この受付はすでに終了しています」（404）と答えた */
+export function isAlreadyEnded(error: unknown): boolean {
   return (error as { response?: { status?: number } })?.response?.status === 404;
 }

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import * as api from '../api/counterVoiceCues';
-import { COUNTER_VOICE_SWITCH_REFRESH_MS, useCounterVoiceSwitchSync } from './useCounterVoiceSwitchSync';
+import { COUNTER_VOICE_SWITCH_IDLE_REFRESH_MS, COUNTER_VOICE_SWITCH_REFRESH_MS, useCounterVoiceSwitchSync } from './useCounterVoiceSwitchSync';
 import { isCounterVoiceCueOn, resetCounterVoiceSwitchesForTest } from '../utils/counterVoiceSwitches';
 
 beforeEach(() => { resetCounterVoiceSwitchesForTest(); });
@@ -28,6 +28,22 @@ describe('受付端末が音声案内の設定を拾う', () => {
     await vi.advanceTimersByTimeAsync(COUNTER_VOICE_SWITCH_REFRESH_MS);
     expect(get).toHaveBeenCalledTimes(2);
     expect(isCounterVoiceCueOn('p16')).toBe(false);
+  });
+
+  it('🔴 大王 12-21: 待機中は間隔を空け、受付が始まればその場で拾って 30 秒ごとへ戻る', async () => {
+    const get = vi.spyOn(api, 'fetchAgentVoiceCues').mockResolvedValue({ disabled: [] });
+    vi.useFakeTimers();
+    const { rerender } = renderHook(({ k }: { k: string | null }) => useCounterVoiceSwitchSync(k, true),
+      { initialProps: { k: null as string | null } });
+    expect(get).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(COUNTER_VOICE_SWITCH_IDLE_REFRESH_MS - 1);
+    expect(get).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(get).toHaveBeenCalledTimes(2);
+    rerender({ k: 's1' });
+    expect(get).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(COUNTER_VOICE_SWITCH_REFRESH_MS);
+    expect(get).toHaveBeenCalledTimes(4);
   });
 
   it('資格が無ければ問い合わせない', () => {
