@@ -1,12 +1,13 @@
 // 本機配信役の試験。CDN は偽の http サーバで代える（本物の網には出ない）
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { createHandler, listen, safeJoin, seed } from './server.mjs';
 
-let tmp, dist, cache, cdn, cdnUrl, cdnFiles, cdnHits, servers;
+let tmp, dist, cache, cdn, cdnUrl, cdnFiles, cdnHits, servers, handlers;
 
 async function startCdn() {
   cdn = http.createServer((req, res) => {
@@ -21,7 +22,7 @@ async function startCdn() {
 async function serve(opts) {
   const h = createHandler({ distDir: dist, cacheDir: cache, upstream: cdnUrl, timeoutMs: 1000, ...opts });
   const srv = await listen(h, { port: 0 });
-  servers.push(srv);
+  servers.push(srv); handlers.push(h);
   const base = `http://127.0.0.1:${srv.address().port}`;
   const get = async (p) => { const r = await fetch(base + p); return { status: r.status, from: r.headers.get('x-served-from'), body: await r.text() }; };
   return { h, srv, get };
@@ -34,11 +35,13 @@ beforeEach(async () => {
   fs.writeFileSync(path.join(dist, 'taskpane.html'), '<p>pane</p>');
   fs.writeFileSync(path.join(tmp, 'secret.txt'), 'SECRET');
   cdnFiles = { 'office.js': 'v1', 'ja-jp/office_strings.js': 'ja' };
-  cdnHits = []; servers = [];
+  cdnHits = []; servers = []; handlers = [];
   await startCdn();
 });
 afterEach(async () => {
   for (const s of servers) await new Promise((r) => s.close(r));
+  // 裏の取り直しは応答の後も書き続ける。終わるのを待たずに消すと ENOTEMPTY になるか、消した後に作り直される
+  for (const h of handlers) await h.settle();
   await new Promise((r) => cdn.close(r));
   fs.rmSync(tmp, { recursive: true, force: true });
 });
@@ -81,6 +84,37 @@ describe('office.js の写し', () => {
     await a.h.settle();
     expect(await a.get('/office/office.js')).toMatchObject({ body: 'v1' });
     expect(await a.get('/office/ja-jp/office_strings.js')).toMatchObject({ body: 'ja' });
+  });
+
+  it('入れ替えの途中で 1 つ書けなければ、書いた分も元へ戻す（Windows で別のソフトがつかんでいるとき）', async () => {
+    const logs = [];
+    const a = await serve({ refreshEveryMs: 0, log: (s) => logs.push(s) });
+    await a.get('/office/office.js'); await a.get('/office/ja-jp/office_strings.js');
+    await a.h.settle();
+    cdnFiles['office.js'] = 'v2'; cdnFiles['ja-jp/office_strings.js'] = 'ja2';
+    const real = fsp.rename;
+    const spy = vi.spyOn(fsp, 'rename').mockImplementation(async (from, to) => {
+      if (to.endsWith('office_strings.js')) throw Object.assign(new Error('EPERM: locked'), { code: 'EPERM' });
+      return real(from, to);
+    });
+    try { await a.get('/office/office.js'); await a.h.settle(); } finally { spy.mockRestore(); }
+    const read = (f) => fs.readFileSync(path.join(cache, 'office', f), 'utf8');
+    expect([read('office.js'), read('ja-jp/office_strings.js')]).toEqual(['v1', 'ja']);
+    expect(logs.join()).toContain('EPERM');
+    expect(fs.readdirSync(path.join(cache, 'office'), { recursive: true }).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+  });
+
+  it('同時に読まれた名前を seen.json に全部残す（落ちると、起動し直した後の取り直しから漏れて新旧が混ざる）', async () => {
+    const names = Array.from({ length: 8 }, (_, i) => `f${i}.js`);
+    for (let round = 0; round < 10; round++) {
+      fs.rmSync(cache, { recursive: true, force: true });
+      fs.mkdirSync(path.join(cache, 'office'), { recursive: true });
+      for (const n of names) fs.writeFileSync(path.join(cache, 'office', n), 'x');
+      const a = await serve({ offline: true });
+      await Promise.all(names.map((n) => a.get(`/office/${n}`)));
+      await a.h.settle();
+      expect(JSON.parse(fs.readFileSync(path.join(cache, 'seen.json'), 'utf8'))).toEqual(names);
+    }
   });
 
   it('取り直しは間隔を空ける（毎回 CDN に出ない）', async () => {
