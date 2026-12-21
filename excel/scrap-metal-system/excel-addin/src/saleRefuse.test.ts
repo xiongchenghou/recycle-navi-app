@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSalePanel } from './salePanel';
+import { readForSend } from './saleLedgerBook';
 
+vi.mock('./saleLedgerBook', async (o) => ({ ...(await o() as object), readForSend: vi.fn(), readBookId: vi.fn(async () => 'B1') }));
 vi.mock('./metrics', () => ({ report: vi.fn() })); // 計測の送り先は試験に無い
 
 const read = (f: string) => readFileSync(resolve(__dirname, f), 'utf8');
@@ -11,7 +13,7 @@ const g = globalThis as any;
 const $ = (id: string) => document.getElementById(id)!;
 
 /** 面板（隠れている）と Office の偽物。show・dialog を差し替えて失敗を作る */
-function setup(over: { show?: any; dialog?: any; shared?: boolean; loggedIn?: boolean } = {}) {
+function setup(over: { show?: any; dialog?: any; shared?: boolean; loggedIn?: boolean; sync?: any } = {}) {
   document.body.innerHTML = /<body>([\s\S]*)<\/body>/.exec(read('../taskpane.html'))![1].replace(/<script[\s\S]*?<\/script>/g, '');
   const cmds: Record<string, (e?: any) => void> = {};
   const closed: Array<() => void> = [];
@@ -23,10 +25,12 @@ function setup(over: { show?: any; dialog?: any; shared?: boolean; loggedIn?: bo
     EventType: { DialogEventReceived: 'evt' },
     context: { requirements: { isSetSupported: () => over.shared !== false }, ui: { displayDialogAsync: dialog } },
   };
-  createSalePanel({ api: {} as any, toLogin: () => undefined, operatorName: () => 'テスト' }).wire();
+  const toLogin = () => { $('login').hidden = false; $('sale').hidden = true; };
+  const panel = createSalePanel({ api: { saleLedgerSync: over.sync } as any, toLogin, operatorName: () => 'テスト' });
+  panel.wire();
   $('login').hidden = over.loggedIn !== false;
   $('sale').hidden = over.loggedIn === false;
-  return { cmds, show, dialog, closed };
+  return { cmds, show, dialog, closed, panel };
 }
 const press = (f: (e?: any) => void) => new Promise<void>((ok) => { f({ completed: ok }); });
 
@@ -94,5 +98,67 @@ describe('売鉄記録のブックで「開単」「台帳で選んだ伝票を�
     expect(html).toContain(REASON);
     expect(html).not.toContain('<script');
     expect(read('../vite.config.ts')).toContain("new URL('notice.html', import.meta.url)");
+  });
+});
+
+describe('送信の状態が出ているときに「開単」を押しても、状態とボタンを消さない（大王 12-22）', () => {
+  const err = (status: number) => Object.assign(new Error('x'), { status });
+  const flush = () => vi.advanceTimersByTimeAsync(60_000);
+  beforeEach(() => {
+    vi.useFakeTimers();
+    const mem = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) });
+    vi.mocked(readForSend).mockResolvedValue({ workbookId: 'B1', workbookName: 'x', built: { scope: {}, rows: [{ clientId: 'r1', excelRow: 5 }] } } as any);
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); delete g.Office; delete g.openBig; delete g.fixSelected; document.body.innerHTML = ''; });
+  const res = () => $('sl-res').innerHTML;
+
+  it('送っている途中: 状態はそのまま・送るボタンも押せないまま・断る理由は別の行に出す', async () => {
+    const { cmds, show } = setup({ sync: () => new Promise(() => undefined) });
+    $('sl-send').click(); await vi.advanceTimersByTimeAsync(0);
+    const before = res();
+    await press(cmds.openBig);
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(res()).toBe(before);
+    expect(($('sl-send') as HTMLButtonElement).disabled).toBe(true);
+    expect($('sl-no').hidden).toBe(false);
+    expect($('sl-no').textContent).toBe(REASON);
+  });
+
+  it('網が切れて止まった: 「もう一度送る」が残り、押せば同じ番号で送り、断りの行は消える', async () => {
+    const sync = vi.fn(async (_b: any) => { throw new TypeError('Failed to fetch'); });
+    const { cmds } = setup({ sync });
+    $('sl-send').click(); await flush();
+    const n = sync.mock.calls.length;
+    await press(cmds.openBig);
+    const btn = $('sl-res-btn');
+    expect(btn.hidden).toBe(false);
+    expect(btn.dataset.act).toBe('resend');
+    btn.click(); await flush();
+    expect(sync.mock.calls.length).toBeGreaterThan(n);
+    expect(new Set(sync.mock.calls.map((c) => c[0].snapshotId)).size).toBe(1);
+    expect($('sl-no').hidden).toBe(true);
+  });
+
+  it('送り終わった結果も残る。もう一度押しても断りは 1 行のまま', async () => {
+    const { cmds } = setup({ sync: async () => ({ counts: { accepted: 1, unchanged: 0, changed: 0, added: 1, suspectDeleted: 0, ignoredBlank: 0 }, rejected: [], groups: [], review: [] }) });
+    $('sl-send').click(); await flush();
+    const before = res();
+    expect(before).toContain('送りました');
+    await press(cmds.openBig); await press(cmds.fixSelected);
+    expect(res()).toBe(before);
+    expect($('sl-no').textContent).toBe(REASON);
+  });
+
+  it('ログイン切れで止まった: 開単を押した後でも、ログインし直せば自動で送る', async () => {
+    const sync = vi.fn(async (_b: any) => { throw err(401); });
+    const { cmds, panel } = setup({ sync });
+    $('sl-send').click(); await flush();
+    await press(cmds.openBig);
+    expect($('lg-err').textContent).toBe(REASON);
+    const n = sync.mock.calls.length;
+    panel.afterLogin(); await flush();
+    expect(sync.mock.calls.length).toBeGreaterThan(n);
+    expect(new Set(sync.mock.calls.map((c) => c[0].snapshotId)).size).toBe(1);
   });
 });
