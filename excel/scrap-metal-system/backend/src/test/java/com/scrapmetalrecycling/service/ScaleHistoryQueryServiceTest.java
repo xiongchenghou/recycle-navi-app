@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** 大秤履歴の検索（実 DB）。時計は 2026-10-24 10:00 JST */
 @Testcontainers(disabledWithoutDocker = true)
@@ -37,6 +38,7 @@ class ScaleHistoryQueryServiceTest {
     private ScaleReadingHub hub;
     private ScaleHistoryAdminService admin;
     private NotificationService notifications;
+    private ScaleTestClock clock;
     private int nextSeq = 1;
     private int nextSlip = 100001;
 
@@ -54,10 +56,12 @@ class ScaleHistoryQueryServiceTest {
             jdbc.update("DELETE FROM " + t);
         }
         jdbc.update("UPDATE scale_history_settings SET retention_months = NULL, last_alert_day = NULL");
-        ScaleReadingHub hub = new ScaleReadingHub(new ScaleTestClock());
+        clock = new ScaleTestClock();
+        ScaleReadingHub hub = new ScaleReadingHub(clock);
         this.hub = hub;
         svc = new ScaleHistoryQueryService(jdbc, hub);
         notifications = Mockito.mock(NotificationService.class);
+        Mockito.doReturn(true).when(notifications).sendSlackMessage(Mockito.any());
         admin = new ScaleHistoryAdminService(jdbc, hub, svc, notifications);
     }
 
@@ -274,7 +278,7 @@ class ScaleHistoryQueryServiceTest {
         LocalDateTime old = LocalDateTime.parse("2026-10-20T09:00:00");
         event("STABLE", "5000", old, old, old.plusSeconds(30));
         long s = slip("1234", "SAVED", at("09:05:00"), "5620", "0");
-        var res = admin.purge(LocalDate.parse("2026-10-20"), LocalDate.parse("2026-10-20"), "admin");
+        var res = admin.purge(LocalDate.parse("2026-10-20"), LocalDate.parse("2026-10-20"), 1, "admin");
         assertThat(res.events()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM scale_history_events", Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM slips WHERE id = ?", Integer.class, s)).isEqualTo(1);
@@ -285,6 +289,25 @@ class ScaleHistoryQueryServiceTest {
         // 7 日より前に消した日でも「消された」と言える（「記録が無い」と嘘をつかない）
         assertThat(svc.trust(7).purgedRanges()).containsExactly(
                 new ScaleHistoryQueryService.PurgedRange(LocalDate.parse("2026-10-20"), LocalDate.parse("2026-10-20")));
+    }
+
+    @Test
+    @DisplayName("確かめた後に記録が増えていたら 1 件も消さず 409。消した記録も残さない")
+    void purgeRejectsChangedCount() {
+        stable("5620", "09:00:00");
+        span("08:00:00", "10:00:00");
+        int confirmed = admin.count(DAY, DAY);
+        stable("6000", "09:10:00");
+        assertThatThrownBy(() -> admin.purge(DAY, DAY, confirmed, "admin"))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(409));
+        assertThat(admin.count(DAY, DAY)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM scale_history_spans", Integer.class)).isEqualTo(1);
+        assertThat(admin.logs()).isEmpty();
+        // 画面を通さず件数なしで呼んでも消せない
+        var api = new com.scrapmetalrecycling.controller.ScaleHistoryController(svc, admin, null, null);
+        assertThatThrownBy(() -> api.purge(new com.scrapmetalrecycling.controller.ScaleHistoryController.PurgeRequest(DAY, DAY, null), null))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(400));
+        assertThat(admin.purge(DAY, DAY, 2, "admin").events()).isEqualTo(2);
     }
 
     @Test
@@ -332,6 +355,43 @@ class ScaleHistoryQueryServiceTest {
         Mockito.verify(notifications).sendSlackMessage(Mockito.contains("10:00"));
         adminAt("11:30:00").watchDisconnect();
         Mockito.verifyNoMoreInteractions(notifications);
+    }
+
+    @Test
+    @DisplayName("届かなかった知らせは今日の分に数えない: 10 分おいて送り直し、届いたらその日は終わり")
+    void disconnectAlertRetriesWhenNotDelivered() {
+        stableOn(DAY.minusDays(1));
+        span("08:00:00", "09:00:00"); // 時計は 10:00
+        jdbc.update("UPDATE scale_history_settings SET last_alert_day = ?", java.sql.Date.valueOf(DAY.minusDays(3)));
+        Mockito.doReturn(false).doThrow(new IllegalStateException("x")).doReturn(true).when(notifications).sendSlackMessage(Mockito.any());
+        admin.watchDisconnect();
+        assertThat(jdbc.queryForObject("SELECT last_alert_day FROM scale_history_settings", LocalDate.class)).isEqualTo(DAY.minusDays(3));
+        clock.advance(java.time.Duration.ofMinutes(9));
+        admin.watchDisconnect();
+        Mockito.verify(notifications, Mockito.times(1)).sendSlackMessage(Mockito.any());
+        clock.advance(java.time.Duration.ofMinutes(1));
+        admin.watchDisconnect(); // 例外
+        clock.advance(java.time.Duration.ofMinutes(9));
+        admin.watchDisconnect();
+        Mockito.verify(notifications, Mockito.times(2)).sendSlackMessage(Mockito.any());
+        clock.advance(java.time.Duration.ofMinutes(1));
+        admin.watchDisconnect(); // 届いた
+        clock.advance(java.time.Duration.ofMinutes(30));
+        admin.watchDisconnect();
+        Mockito.verify(notifications, Mockito.times(3)).sendSlackMessage(Mockito.any());
+    }
+
+    @Test
+    @DisplayName("昼の知らせが届かなくても、夜の突き合わせは送る")
+    void nightlyStillSendsAfterFailedDaytimeAlert() {
+        stableOn(DAY.minusDays(1));
+        span("08:00:00", "09:00:00");
+        Mockito.doReturn(false).doReturn(true).when(notifications).sendSlackMessage(Mockito.any());
+        admin.watchDisconnect();
+        jdbc.update("INSERT INTO scale_history_agent_counts (agent_uuid, day, source, count, updated_at) VALUES ('a', ?, 'truck', 5, ?)",
+                java.sql.Date.valueOf(DAY), Timestamp.valueOf(at("09:00:00")));
+        admin.reconcile();
+        Mockito.verify(notifications).sendSlackMessage(Mockito.contains("記録機 5 件・サーバー 0 件"));
     }
 
     @Test
@@ -578,7 +638,7 @@ class ScaleHistoryQueryServiceTest {
     void gapsAndAlertSkipPurgedDay() {
         stableOn(DAY.minusDays(1));
         slip("1234", "PRINTED", at("15:00:00"), "5620", "0");
-        admin.purge(DAY, DAY, "admin");
+        admin.purge(DAY, DAY, 0, "admin");
         jdbc.update("INSERT INTO scale_history_agent_counts (agent_uuid, day, source, count, updated_at) VALUES ('a', ?, 'truck', 5, ?)",
                 java.sql.Date.valueOf(DAY), Timestamp.valueOf(at("09:00:00")));
         assertThat(svc.gaps(DAY, DAY)).isEmpty();
