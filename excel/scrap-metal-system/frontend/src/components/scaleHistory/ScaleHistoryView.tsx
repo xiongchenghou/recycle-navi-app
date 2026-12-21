@@ -563,7 +563,7 @@ export default function ScaleHistoryView({ isAdmin, writeTarget, onBack, plate }
   const trustPop = trustOpen && (
     <div className="shv-trp" onClick={(e) => e.stopPropagation()}>
       <h4>{t('scaleHistory.trust.title')}</h4>
-      {phone && <p className="shv-trs">{trustNode}</p>}
+      {(phone || isTrustWarn(ts)) && <p className="shv-trs">{trustNode}</p>}
       <p>{t(trust?.agentKnown ? 'scaleHistory.trust.explain' : 'scaleHistory.trust.explainServer')}</p>
       <table>
         <thead><tr>
