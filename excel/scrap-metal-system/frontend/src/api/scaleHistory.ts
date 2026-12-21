@@ -142,6 +142,8 @@ export interface ScaleHistoryTrust {
   liveValue?: number | null;
   days?: ScaleHistoryTrustDay[];
   purgedRanges?: ScaleHistoryPurgedRange[];
+  /** 大秤が空なのに 0 に戻っていない分数（10 分から） */
+  emptyMin?: number | null;
 }
 
 export interface ScaleHistorySearchParams {
@@ -272,8 +274,9 @@ export const scaleHistoryApi = {
     (await client.put('/scale/history/settings', { months })).data,
   purgePreview: async (from: string, to: string): Promise<number> =>
     (await client.get('/scale/history/purge-preview', { params: { from, to } })).data.count,
-  purge: async (from: string, to: string): Promise<{ events: number; spans: number }> =>
-    (await client.post('/scale/history/purge', { from, to })).data,
+  /** count＝人が確かめた件数。違っていれば後端は何も消さず 409 */
+  purge: async (from: string, to: string, count: number): Promise<{ events: number; spans: number }> =>
+    (await client.post('/scale/history/purge', { from, to, count })).data,
   purges: async (): Promise<ScaleHistoryPurgeLog[]> =>
     (await client.get('/scale/history/purges')).data,
 };

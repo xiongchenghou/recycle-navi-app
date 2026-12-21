@@ -5,17 +5,22 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * 大秤履歴の保存期限・範囲削除・夜の突き合わせ（裁定 229〔仮番〕）。
@@ -26,10 +31,13 @@ import java.util.Objects;
 @Service
 public class ScaleHistoryAdminService {
     private static final Logger log = LoggerFactory.getLogger(ScaleHistoryAdminService.class);
-    /** 営業時間内でこれ以上繋がっていなければ夜に 1 回知らせる */
-    static final int ALERT_GAP_MINUTES = 60;
+    /** 営業時間内に続けてこれ以上繋がっていなければ、その場で知らせる（1 日 1 通まで・裁定 247） */
+    static final int ALERT_GAP_MINUTES = 30;
+    /** 昼の知らせが届かなかったとき、次に試すまで */
+    static final Duration ALERT_RETRY = Duration.ofMinutes(10);
     private static final LocalTime OPEN = LocalTime.of(8, 0);
     private static final LocalTime CLOSE = LocalTime.of(17, 0);
+    private static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
 
     public record Settings(Integer retentionMonths) {}
     public record PurgeLog(long id, String kind, LocalDate fromDay, LocalDate toDay, int events, int spans, String actor,
@@ -40,6 +48,7 @@ public class ScaleHistoryAdminService {
     private final ScaleReadingHub hub;
     private final ScaleHistoryQueryService query;
     private final NotificationService notifications;
+    private volatile LocalDateTime alertRetryAt;
 
     public ScaleHistoryAdminService(JdbcTemplate jdbc, ScaleReadingHub hub, ScaleHistoryQueryService query, NotificationService notifications) {
         this.jdbc = jdbc;
@@ -74,9 +83,22 @@ public class ScaleHistoryAdminService {
         return now().toLocalDate().minusMonths(months).minusDays(1);
     }
 
-    @Transactional
-    public PurgeResult purge(LocalDate from, LocalDate to, String actor) {
-        return doPurge("MANUAL", from, to, actor);
+    /**
+     * 範囲を消す。{@code expected}＝人が確かめた件数。確かめた後に記録が増減していたら 1 件も消さずに 409
+     * （取り消せない操作なので、見ていない記録まで巻き込まない）。
+     */
+    public PurgeResult purge(LocalDate from, LocalDate to, int expected, String actor) {
+        return inTransaction(() -> {
+            PurgeResult done = doPurge("MANUAL", from, to, actor);
+            if (done.events() != expected) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "件数が変わりました。もう一度確かめてください");
+            }
+            return done;
+        });
+    }
+
+    private <T> T inTransaction(Supplier<T> work) {
+        return new TransactionTemplate(new DataSourceTransactionManager(Objects.requireNonNull(jdbc.getDataSource()))).execute(s -> work.get());
     }
 
     private PurgeResult doPurge(String kind, LocalDate from, LocalDate to, String actor) {
@@ -131,14 +153,62 @@ public class ScaleHistoryAdminService {
         }
     }
 
+    /** 営業時間中の見回り。起動直後は秤の横の機械がまだ送ってきていないので少し待つ */
+    @Scheduled(fixedDelay = 60_000, initialDelay = 180_000)
+    public void watchDisconnect() {
+        try {
+            LocalDateTime now = now();
+            if (alertRetryAt != null && now.isBefore(alertRetryAt)) return;
+            String msg = disconnectMessage();
+            alertRetryAt = msg == null || sendOncePerDay(now.toLocalDate(), msg) ? null : now.plus(ALERT_RETRY);
+        } catch (RuntimeException e) {
+            alertRetryAt = now().plus(ALERT_RETRY);
+            log.warn("秤の切断の見回りに失敗: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 今、営業時間内で {@link #ALERT_GAP_MINUTES} 分以上続けて繋がっていなければ文面、なければ null。
+     * 開店後の繋がりも伝票も無い日は休み、記録が一度も無い店は秤を使っていないので言わない。
+     */
+    String disconnectMessage() {
+        LocalDateTime now = now();
+        LocalDate today = now.toLocalDate();
+        LocalDateTime open = today.atTime(OPEN);
+        if (now.isBefore(open.plusMinutes(ALERT_GAP_MINUTES)) || now.isAfter(today.atTime(CLOSE))) return null;
+        ScaleReadingHub.Reading live = hub.current("truck");
+
+        LocalDateTime last = jdbc.queryForObject("SELECT max(ended_at) FROM scale_history_spans WHERE source = 'truck'", LocalDateTime.class);
+        if (live != null) {
+            LocalDateTime beat = LocalDateTime.ofInstant(live.beatAt(), JstBusinessDate.ZONE);
+            if (last == null || beat.isAfter(last)) last = beat;
+        }
+        boolean contactToday = last != null && !last.isBefore(open);
+        if (!contactToday && !(everRecorded() && slipOn(today))) return null;
+        LocalDateTime from = contactToday ? last : open;
+        if (Duration.between(from, now).toMinutes() < ALERT_GAP_MINUTES) return null;
+        return "大秤と " + ALERT_GAP_MINUTES + " 分以上つながっていません（" + from.format(HM) + " から）。"
+                + "秤の電源と、秤のそばのパソコンの線を確かめてください。伝票の重量は手入力できます。";
+    }
+
+    private boolean everRecorded() {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM scale_history_events WHERE source = 'truck') "
+                + "OR EXISTS (SELECT 1 FROM scale_history_spans WHERE source = 'truck')", Boolean.class));
+    }
+
+    private boolean slipOn(LocalDate day) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM slips WHERE status <> 'VOID' AND COALESCE(is_test, FALSE) = FALSE "
+                + "AND transaction_date >= ? AND transaction_date < ?)", Boolean.class,
+                Timestamp.valueOf(day.atStartOfDay()), Timestamp.valueOf(day.plusDays(1).atStartOfDay())));
+    }
+
     void applyRetention() {
         Integer months = settings().retentionMonths();
         if (months == null) return;
         LocalDate to = cutoff(months);
         // 自分のメソッドを呼ぶと @Transactional が効かない。消したのに監査の行が無い、を作らない
         if (count(null, to) > 0) {
-            new TransactionTemplate(new DataSourceTransactionManager(Objects.requireNonNull(jdbc.getDataSource())))
-                    .executeWithoutResult(s -> doPurge("RETENTION", null, to, "system"));
+            inTransaction(() -> doPurge("RETENTION", null, to, "system"));
         }
     }
 
@@ -151,32 +221,46 @@ public class ScaleHistoryAdminService {
         if (d.agentCount() != null && d.agentCount() != d.agentRows() && !d.purged()) {
             msg.append("大秤の記録が合いません: 記録機 ").append(d.agentCount()).append(" 件・サーバー ").append(d.agentRows()).append(" 件（").append(day).append("）\n");
         }
-        int minutes = openGapMinutes(d);
+        int minutes = longestOpenGapMinutes(d);
         if (minutes >= ALERT_GAP_MINUTES) {
-            msg.append("大秤の記録機が営業時間内に ").append(minutes).append(" 分繋がっていませんでした（").append(day).append("）\n");
+            msg.append("大秤の記録機が営業時間内に続けて ").append(minutes).append(" 分繋がっていませんでした（").append(day).append("）\n");
         }
         if (msg.isEmpty()) return null;
         return msg.append("大秤履歴の画面で確かめてください。").toString();
     }
 
-    private static int openGapMinutes(ScaleHistoryQueryService.TrustDay d) {
-        int total = 0;
+    private static int longestOpenGapMinutes(ScaleHistoryQueryService.TrustDay d) {
+        int longest = 0;
         for (ScaleHistoryQueryService.Gap g : d.gaps()) {
             LocalTime a = g.from().toLocalTime().isBefore(OPEN) ? OPEN : g.from().toLocalTime();
             LocalTime b = g.to().toLocalTime().isAfter(CLOSE) ? CLOSE : g.to().toLocalTime();
-            if (a.isBefore(b)) total += (int) Math.ceil(java.time.Duration.between(a, b).toSeconds() / 60.0);
+            if (a.isBefore(b)) longest = Math.max(longest, (int) Math.ceil(Duration.between(a, b).toSeconds() / 60.0));
         }
-        return total;
+        return longest;
     }
 
     void reconcile() {
         LocalDate today = now().toLocalDate();
         String msg = reconcileMessage(today);
-        if (msg == null) return;
+        if (msg != null) sendOncePerDay(today, msg);
+    }
+
+    /**
+     * 秤の知らせは昼の切断・夜の突き合わせを合わせて 1 日 1 通まで。届かなければ今日の分を元へ戻し false
+     * （送れなかった 1 通で、後の知らせまで黙らせない）。もう送ってある日は true。
+     */
+    private boolean sendOncePerDay(LocalDate today, String msg) {
+        java.sql.Date before = jdbc.queryForObject("SELECT last_alert_day FROM scale_history_settings WHERE id = 1", java.sql.Date.class);
         int claimed = jdbc.update("UPDATE scale_history_settings SET last_alert_day = ? WHERE id = 1 AND (last_alert_day IS NULL OR last_alert_day < ?)",
                 java.sql.Date.valueOf(today), java.sql.Date.valueOf(today));
-        if (claimed == 0) return; // 今日はもう送った（何度動いても 1 通）
-        notifications.sendSlackMessage(msg);
+        if (claimed == 0) return true; // 今日はもう送った（何度動いても 1 通）
+        boolean sent = false;
+        try {
+            sent = notifications.sendSlackMessage(msg);
+        } finally {
+            if (!sent) jdbc.update("UPDATE scale_history_settings SET last_alert_day = ? WHERE id = 1 AND last_alert_day = ?", before, java.sql.Date.valueOf(today));
+        }
+        return sent;
     }
 
     private static String cut(String s) {

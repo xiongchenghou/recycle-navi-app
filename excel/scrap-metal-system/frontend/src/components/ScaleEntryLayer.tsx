@@ -36,7 +36,7 @@ import ScaleHistoryOverlay from './scaleHistory/ScaleHistoryOverlay';
 import ScaleTakeCard from './ScaleTakeCard';
 import ScaleCellGhost from './ScaleCellGhost';
 import {
-  SCALE_JUST_LEFT_WINDOW_MS, SCALE_TAKEN_GREEN_MS, scaleBandAction, scaleBandPillKey, scaleBandPressable, scaleBandTone, scaleGhostShown, scaleLeftRemaining,
+  SCALE_JUST_LEFT_WINDOW_MS, SCALE_TAKEN_GREEN_MS, scaleBandAction, scaleBandPillKey, scaleBandPressable, scaleBandTone, scaleEmptyMin, scaleGhostShown, scaleLeftRemaining,
   scaleMeterBlinks, scaleMeterTone, scaleNoticeQuiet, scaleQuietLine, scaleSteps, scaleWaitRemaining,
   type ScaleBandTone,
 } from '../utils/scaleBandFace';
@@ -636,12 +636,13 @@ export default function ScaleEntryLayer({ tabId, tableRef, isActive, locked, row
   // 予約が立っている間は前の一言（「予約を取り消しました」等）を出さない —— 予約中なのに取り消した画面に見えた（本地窓 11-07 指摘③）
   const said = !reservation && notice?.source === 'truck' ? t(notice.key) : null;
   // 車が来なかった（① の時間切れ）は灰のまま一言だけ（琥珀で騒がない・D 稿 7BtAJkyZ）
-  const loud = !!said && !scaleNoticeQuiet(notice?.key);
+  // 空なのに 0 に戻っていない（10 分から）も琥珀。字だけ替わり、高さ・釦・押したときの動きは同じ
+  const loud = said ? !scaleNoticeQuiet(notice?.key) : scaleEmptyMin(band, truckLive?.emptyMin) != null;
   const pressable = scaleBandPressable(band.kind, !!target);
   const recent = band.recent;
   const truckKey = scaleTruckKeyLabel(bindings, target?.field);
   // ①③④ の一言（「秤上 650 kg・車ではありません」等）。判断は utils/scaleBandFace.scaleQuietLine
-  const quietLine = scaleQuietLine(band);
+  const quietLine = scaleQuietLine(band, truckLive?.emptyMin);
   const lineText = said ?? (
     quietLine ? `${t(`scale.band.${quietLine.key}`, quietLine.params)}${quietLine.withTo && toText ? ` ${toText}` : ''}`
     // 裁定 313 ③: 同じ計量は灰の一言だけ（どの格の計量か）。行き先・押せの案内は出さない

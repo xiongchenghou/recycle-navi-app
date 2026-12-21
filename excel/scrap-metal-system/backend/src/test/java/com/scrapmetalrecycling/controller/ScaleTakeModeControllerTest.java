@@ -84,7 +84,7 @@ class ScaleTakeModeControllerTest {
         assertThat(off.get("swing").isNull()).isTrue();
         var on = json.readTree(json.writeValueAsString(new ScaleStatusView.One(true, true, BigDecimal.TEN, true, 9L, false, 0L, BigDecimal.TEN, null,
                 new ScaleStatusView.JustLeft(new BigDecimal("8860"), 7L, 12_000L, 48_000L),
-                new ScaleStatusView.Swing(new BigDecimal("6150"), new BigDecimal("6190"), new BigDecimal("6170")))));
+                new ScaleStatusView.Swing(new BigDecimal("6150"), new BigDecimal("6190"), new BigDecimal("6170")), 12L)));
         assertThat(on.get("justLeft").get("value").decimalValue()).isEqualByComparingTo("8860");
         assertThat(on.get("justLeft").get("seq").asLong()).isEqualTo(7L);
         assertThat(on.get("justLeft").get("remainMs").asLong()).isEqualTo(48_000L);

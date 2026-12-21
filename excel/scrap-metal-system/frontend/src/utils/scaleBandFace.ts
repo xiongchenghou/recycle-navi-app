@@ -100,12 +100,22 @@ export function scaleBandAction(kind: TruckBandKind, hasTarget: boolean, hasNoti
  * （次に押すと入る帯だけ。灰の帯は行き先を言わない＝催さない）。それ以外の帯は null（今までの一言）
  */
 export interface ScaleQuietLine {
-  key: 'light' | 'waitTruck' | 'other' | 'otherHint' | 'tooHeavy' | 'tooLight' | 'again';
+  key: 'light' | 'empty' | 'waitTruck' | 'other' | 'otherHint' | 'tooHeavy' | 'tooLight' | 'again';
   params: Record<string, string | number>;
   withTo: boolean;
 }
 
-export function scaleQuietLine(band: TruckBand): ScaleQuietLine | null {
+/**
+ * 秤が空なのに 0 に戻っていない分数（後端が 10 分から出す・大王 2026-12-21「照草稿做」）。「車ではありません」の帯だけ替える ——
+ * 車待ち・予約・車が載っている間は今までどおり。知らせるだけで、押したときの動きは変えない
+ */
+export function scaleEmptyMin(band: TruckBand, emptyMin: number | null | undefined): number | null {
+  return band.kind === 'light' && emptyMin != null ? emptyMin : null;
+}
+
+export function scaleQuietLine(band: TruckBand, emptyMin?: number | null): ScaleQuietLine | null {
+  const empty = scaleEmptyMin(band, emptyMin);
+  if (empty != null) return { key: 'empty', params: { w: band.text ?? '', m: empty }, withTo: false };
   switch (band.kind) {
     case 'light': return { key: 'light', params: { w: band.text ?? '' }, withTo: false };
     case 'waitTruck': return { key: 'waitTruck', params: { sec: band.leftSec ?? 0 }, withTo: true };

@@ -70,6 +70,8 @@ public class ScaleReadingHub {
     private final Map<String, ScaleRecentReadings> recent =
             Map.of("truck", new ScaleRecentReadings(ScaleHistoryRecorder.ZERO_BAND.get("truck")));
     private final Map<String, String> lastRecentFace = new ConcurrentHashMap<>();
+    /** 大秤が空なのに 0 に戻っていないか（大王 12-21）。触るのは必ずこの hub の鍵の中 */
+    private final ScaleEmptyWatch emptyWatch = new ScaleEmptyWatch();
 
     /** 直前・揺れの取り入れの関門の答え。{@code value}・{@code seq} は OK のときだけ意味がある */
     public record RecentClaim(ScaleTakeRules.Code code, BigDecimal value, Long seq) {
@@ -116,6 +118,11 @@ public class ScaleReadingHub {
         lastConnected.put(source, true);
         ScaleRecentReadings rr = recent.get(source);
         if (rr != null) rr.observe(value, stable, next.seq(), next.taken(), now);
+        if ("truck".equals(source)) {
+            // 途切れていた間は見ていない（車が乗ったかもしれない）ので、繋がり直したら 0 分から数える
+            if (!wasConnected) emptyWatch.reset();
+            emptyWatch.observe(value, now);
+        }
         // 心跳だけ（値も安定も変わらない・繋がったまま）なら待ち手を起こさない
         if (changed || prev.stable() != stable || !wasConnected) bump();
         return next;
@@ -155,6 +162,11 @@ public class ScaleReadingHub {
         if (rr != null) rr.markTaken(r.seq());
         bump();
         return r;
+    }
+
+    /** 大秤が空のまま 0 に戻っていない分数（10 分から）。そうでなければ・未接続なら null */
+    public synchronized Long truckEmptyMinutes(Instant now) {
+        return connected(readings.get("truck"), now) ? emptyWatch.minutes(now) : null;
     }
 
     /** いま取り入れられる直前の安定値（車が降りて {@link ScaleRecentReadings#JUST_LEFT_WITHIN} 以内）。無ければ・未接続なら null */

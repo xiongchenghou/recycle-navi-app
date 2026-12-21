@@ -544,6 +544,7 @@ export default function ScaleHistoryView({ isAdmin, writeTarget, onBack, plate }
       case 'unsent': return warnLine(t('scaleHistory.trust.unsent', { n: ts.pending }), [{ text: t('scaleHistory.trust.unsentAuto'), paren: true }, { text: todayText(ts.today) }]);
       case 'clock': return warnLine(t('scaleHistory.trust.clock', { s: ts.skewSeconds }), [{ text: todayText(ts.today) }]);
       case 'diff': return warnLine(t('scaleHistory.trust.diff', { a: ts.agent, s: ts.server }), [{ text: t('scaleHistory.trust.diffN', { n: Math.abs(ts.agent - ts.server) }), paren: true }]);
+      case 'notZero': return warnLine(t('scale.band.empty', { w: kg(ts.value), m: ts.minutes }), [{ text: todayText(ts.today) }]);
       default: return (
         <>
           <span className="trw">
@@ -561,7 +562,7 @@ export default function ScaleHistoryView({ isAdmin, writeTarget, onBack, plate }
   const trustPop = trustOpen && (
     <div className="shv-trp" onClick={(e) => e.stopPropagation()}>
       <h4>{t('scaleHistory.trust.title')}</h4>
-      {phone && <p className="shv-trs">{trustNode}</p>}
+      {(phone || isTrustWarn(ts)) && <p className="shv-trs">{trustNode}</p>}
       <p>{t(trust?.agentKnown ? 'scaleHistory.trust.explain' : 'scaleHistory.trust.explainServer')}</p>
       <table>
         <thead><tr>

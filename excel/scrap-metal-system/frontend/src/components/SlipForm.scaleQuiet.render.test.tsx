@@ -102,6 +102,20 @@ describe('① 700kg 未満は車ではない: 灰で待ち、押すと車を待�
     expect(scale.take).not.toHaveBeenCalled();
   });
 
+  it('空のまま 0 に戻らない（後端の emptyMin）: 同じ帯が琥珀になり字だけ替わる・押せば今までどおり車待ち', async () => {
+    const { getByTestId } = await mount(truck({ value: 30, emptyMin: 12 }));
+    expect(getByTestId('scale-band').dataset.band).toBe('light');
+    expect(getByTestId('scale-band').dataset.tone).toBe('notice');
+    expect(getByTestId('scale-band-to').textContent).toBe('空のまま 30 kg（12 分）・秤のゼロを押してください');
+    expect(getByTestId('scale-band-value').textContent).toContain('30');
+    shiftF9();
+    await flush();
+    expect(getByTestId('scale-band').dataset.band).toBe('waitTruck');
+    expect(getByTestId('scale-band-to').textContent).toContain('車を待っています');
+    await reading(truck({ value: 0, seq: 9 }));
+    expect(getByTestId('scale-band-to').textContent).not.toContain('空のまま');
+  });
+
   it('車待ちの間にもう一度押すと、今の値（650）をそのまま入れる（多くて 2 回）', async () => {
     const { getByTestId } = await mount(truck({ value: 650, seq: 8 }));
     shiftF9();

@@ -29,19 +29,20 @@ public final class ScaleStatusView {
     /**
      * {@code justLeft}: 車が降りた後もまだ取り入れられる直前の安定値（大秤だけ・無ければ null）。
      * {@code swing}: 揺れが続いていて取り入れられる値（大秤だけ・無ければ null）。
+     * {@code emptyMin}: 空なのに 0 に戻っていない分数（大秤だけ・10 分から・無ければ null）。知らせるだけで取り入れは止めない。
      */
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record One(boolean enabled, boolean connected, BigDecimal value, boolean stable,
                       Long seq, boolean taken, Long ageMs, BigDecimal step, String line,
-                      JustLeft justLeft, Swing swing) {
+                      JustLeft justLeft, Swing swing, Long emptyMin) {
         public One(boolean enabled, boolean connected, BigDecimal value, boolean stable,
                    Long seq, boolean taken, Long ageMs, BigDecimal step, String line) {
-            this(enabled, connected, value, stable, seq, taken, ageMs, step, line, null, null);
+            this(enabled, connected, value, stable, seq, taken, ageMs, step, line, null, null, null);
         }
 
         public One(boolean enabled, boolean connected, BigDecimal value, boolean stable,
                    Long seq, boolean taken, Long ageMs, BigDecimal step) {
-            this(enabled, connected, value, stable, seq, taken, ageMs, step, null, null, null);
+            this(enabled, connected, value, stable, seq, taken, ageMs, step, null, null, null, null);
         }
     }
 
@@ -62,12 +63,12 @@ public final class ScaleStatusView {
     }
 
     public static One of(boolean enabled, BigDecimal step, ScaleReadingHub.Reading r, Instant now, String line) {
-        return of(enabled, step, r, now, line, null, null);
+        return of(enabled, step, r, now, line, null, null, null);
     }
 
     /** 🔴 直前・揺れも、開関が OFF・未接続なら返さない（断線前の古い数を出さない） */
     public static One of(boolean enabled, BigDecimal step, ScaleReadingHub.Reading r, Instant now, String line,
-                         ScaleRecentReadings.JustLeft justLeft, ScaleRecentReadings.Swing swing) {
+                         ScaleRecentReadings.JustLeft justLeft, ScaleRecentReadings.Swing swing, Long emptyMin) {
         if (!enabled) return new One(false, false, null, false, null, false, null, null);
         if (r == null || !ScaleReadingHub.connected(r, now)) return new One(true, false, null, false, null, false, null, step, line);
         JustLeft j = null;
@@ -78,7 +79,7 @@ public final class ScaleStatusView {
         }
         Swing w = swing == null ? null : new Swing(swing.min(), swing.max(), swing.mode());
         return new One(true, true, r.value(), r.stable(), r.seq(), r.taken(),
-                Duration.between(r.readAt(), now).toMillis(), step, null, j, w);
+                Duration.between(r.readAt(), now).toMillis(), step, null, j, w, emptyMin);
     }
 
     public static Both both(ScaleReadingHub hub, ScaleSettingsService.Settings s) {
@@ -87,6 +88,7 @@ public final class ScaleStatusView {
         Instant now = hub.now();
         return new Both(token, of(s.smallEnabled(), s.smallStep(), hub.current("small"), now, hub.lineState("small", now)),
                 of(s.truckEnabled(), s.truckStep(), hub.current("truck"), now, hub.lineState("truck", now),
-                        s.truckEnabled() ? hub.justLeft("truck", now) : null, s.truckEnabled() ? hub.swing("truck", now) : null));
+                        s.truckEnabled() ? hub.justLeft("truck", now) : null, s.truckEnabled() ? hub.swing("truck", now) : null,
+                        hub.truckEmptyMinutes(now)));
     }
 }

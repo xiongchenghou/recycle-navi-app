@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDays, dayCheck, parseScaleQuery, purgeCover, rangeCount, rangeDays, retentionMonths, rowLook, searchPlan, timelineHours,
-  takeModeKey, takeModeSuffix, toggleLadder, trustState, writeBlockedBy, widerRange, withGaps, mergeSearchPages, searchPages,
+  takeModeKey, takeModeSuffix, toggleLadder, trustState, isTrustWarn, writeBlockedBy, widerRange, withGaps, mergeSearchPages, searchPages,
   CLOCK_SKEW_SHOWN_MS, HEAVY_KG, weighShown, foldPlain, dateButton, HEAD_RANGE_KEYS, MORE_RANGE_KEYS, RANGE_KEYS } from './scaleHistoryQuery';
 import type { ScaleHistoryRow, ScaleHistoryTrust } from '../api/scaleHistory';
 
@@ -182,6 +182,14 @@ describe('trustState', () => {
     expect(trustState(base({ skewMs: -10_000 }), false).kind).toBe('ok');
     expect(trustState(base({ skewMs: 10_001 }), false)).toMatchObject({ kind: 'clock', skewSeconds: 10 });
     expect(trustState(base({ skewMs: -45_000 }), false)).toMatchObject({ kind: 'clock', skewSeconds: 45 });
+  });
+  it('空のまま 0 に戻らない: 頭の行で言う・記録そのものの警告が先', () => {
+    const empty = { emptyMin: 12, liveValue: 30 };
+    expect(trustState(base(empty), false)).toEqual({ kind: 'notZero', today: 86, value: 30, minutes: 12 });
+    expect(trustState(base({ ...empty, agentKnown: false }), false).kind).toBe('notZero');
+    expect(trustState(base({ ...empty, pending: 3 }), false).kind).toBe('unsent');
+    expect(trustState(base({ emptyMin: null, liveValue: 30 }), false).kind).toBe('ok');
+    expect(isTrustWarn(trustState(base(empty), false))).toBe(true);
   });
   it('読み込み中と失敗', () => {
     expect(trustState(null, false).kind).toBe('loading');
