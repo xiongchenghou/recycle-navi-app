@@ -146,7 +146,7 @@ export default function BankReconciliationPanel() {
             <p className="system-caption mt-1 text-xs text-content-secondary">{t('payables.bank.hint')}</p>
           </div>
           <div className="flex flex-wrap items-end gap-2">
-            <div className="system-label text-xs text-content-secondary">
+            <div className="system-label min-w-0 text-xs text-content-secondary max-md:w-full">
               {t('payables.bank.from')} 〜 {t('payables.bank.to')}
               <DateField kind="range" allowOpen from={from} to={to} className="mt-1 flex h-10 max-md:h-auto"
                 ariaLabelFrom={t('payables.bank.from')} ariaLabelTo={t('payables.bank.to')}
