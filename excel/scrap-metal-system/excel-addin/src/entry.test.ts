@@ -49,16 +49,9 @@ describe('manifest: 入口の形', () => {
   it('近道 Ctrl+Alt+Shift+K: ExtendedOverrides は VersionOverrides の後・JSON の action は openBig', () => {
     expect(at('<ExtendedOverrides Url="https://localhost:3100/shortcuts.json" />')).toBeGreaterThan(at('</VersionOverrides>'));
     const j = JSON.parse(read('../public/shortcuts.json'));
-    expect(j.actions).toEqual([
-      { id: 'openBig', type: 'ExecuteFunction', name: expect.any(String) },
-      { id: 'sendSale', type: 'ExecuteFunction', name: '売鉄を送る' },
-    ]);
-    // 売鉄を送るは既定キーなし（裁定 234: 本人が面板で録る）
+    // 「売鉄を送る」の近道は作らない（2026-12-21 大王裁定）: 既定キーの無い動作は Mac Excel が録らせない（InvalidArgument）
+    expect(j.actions).toEqual([{ id: 'openBig', type: 'ExecuteFunction', name: expect.any(String) }]);
     expect(j.shortcuts).toEqual([{ action: 'openBig', key: { default: 'Ctrl+Alt+Shift+K', mac: 'Command+Alt+Shift+K' } }]);
-    const panel = read('salePanel.ts');
-    expect(panel).toContain("SEND_ACTION = 'sendSale'");
-    expect(panel).toContain('associate?.(SEND_ACTION, run)');
-    expect(panel).toContain('g.sendSale = run');
   });
   it('URL・画像の resid はすべて Resources にある', () => {
     const used = new Set([...xml.matchAll(/resid="([\w.]+)"/g)].map((m) => m[1]));

@@ -65,19 +65,3 @@ export function lastText(l: Last | null): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `前回 ${p(d.getUTCMonth() + 1)}/${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}・${l.rows} 行`;
 }
-
-/** 押されたキー → Office の近道の書き方（Ctrl/Alt/⌘ のどれか＋英数字 1 つ）。受けないキーは null */
-export function comboOf(e: { key: string; code: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }, mac: boolean): string | null {
-  let ch = '';
-  const m = /^(?:Key([A-Z])|Digit(\d))$/.exec(e.code || '');
-  if (m) ch = m[1] ?? m[2];
-  else if (/^[a-z0-9]$/i.test(e.key)) ch = e.key.toUpperCase();
-  if (!ch) return null;
-  const mods: string[] = [];
-  if (mac ? e.metaKey : e.ctrlKey) mods.push(mac ? 'Command' : 'Ctrl');
-  if (mac && e.ctrlKey) mods.push('Ctrl');
-  if (e.altKey) mods.push('Alt');
-  if (!mods.length) return null; // Shift だけ・修飾なしは文字入力とぶつかる
-  if (e.shiftKey) mods.push('Shift');
-  return [...mods, ch].join('+');
-}

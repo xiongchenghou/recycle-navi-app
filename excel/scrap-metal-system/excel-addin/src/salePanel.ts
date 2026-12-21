@@ -6,11 +6,9 @@ import type { Api } from './api';
 import { NotSent, excelReason, goRow, readBookId, readForSend } from './saleLedgerBook';
 import { SALE_SHEET } from './saleLedger';
 import { createSaleSender, type Draft } from './saleSend';
-import { comboOf, lastText, viewOf, type SaleState } from './saleView';
+import { lastText, viewOf, type SaleState } from './saleView';
 import { load, save, uuid } from './store';
-import { isMacLike } from './platformKey';
 
-export const SEND_ACTION = 'sendSale';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export function createSalePanel(o: { api: Api; toLogin: () => void; operatorName: () => string }) {
@@ -102,57 +100,16 @@ export function createSalePanel(o: { api: Api; toLogin: () => void; operatorName
     }
   }
 
-  /* ---------- 近道（裁定 234: 既定キーなし・本人が録る） ---------- */
-  let recording = false;
-  const keyMsg = (t: string) => { $('sl-key-msg').textContent = t; };
-  function keyText(k: string | null | undefined) {
-    $('sl-key').textContent = k ? k.replace('Command', '⌘') : '未設定';
-    $('sl-key-rec').textContent = recording ? 'やめる' : k ? '変える' : 'キーを録る';
-    $('sl-key-clear').hidden = recording || !k;
-  }
-  async function loadKey() {
-    if (!O?.actions?.getShortcuts) { $('sl-key-rec').hidden = true; keyMsg('この Excel ではショートカットを設定できません'); return; }
-    try { const all = await O.actions.getShortcuts(); keyText(all?.[SEND_ACTION] ?? null); } catch { keyText(null); }
-  }
-  async function onKey(e: KeyboardEvent) {
-    if (!recording) return;
-    e.preventDefault(); e.stopPropagation();
-    if (e.key === 'Escape') { recording = false; keyMsg(''); return void loadKey(); }
-    const combo = comboOf(e, isMacLike());
-    if (!combo) return; // 修飾キーだけ押している途中
-    recording = false;
-    try {
-      const used = await O.actions.areShortcutsInUse?.([combo]);
-      if (used?.[0]?.inUse) { keyMsg(`${combo} はほかの操作と重なります。ほかのキーにしてください`); return void loadKey(); }
-      await O.actions.replaceShortcuts({ [SEND_ACTION]: combo });
-      keyMsg('');
-    } catch (err) {
-      keyMsg(`録れませんでした: ${(err as Error)?.message ?? err}`);
-    }
-    void loadKey();
-  }
-
   function wire() {
     $('sl-send').addEventListener('click', () => void send());
     $('sl-res-btn').addEventListener('click', () => {
       if ($('sl-res-btn').dataset.act === 'login') o.toLogin(); else void resend();
     });
-    $('sl-key-rec').addEventListener('click', () => {
-      recording = !recording;
-      keyMsg(recording ? 'キーを押してください…（Esc でやめる）' : '');
-      keyText($('sl-key').textContent === '未設定' ? null : $('sl-key').textContent);
-    });
-    $('sl-key-clear').addEventListener('click', () => void Promise.resolve(O?.actions?.replaceShortcuts?.({ [SEND_ACTION]: '' }))
-      .then(() => keyMsg(''), (err) => keyMsg(`消せませんでした: ${(err as Error)?.message ?? err}`)).then(loadKey));
-    document.addEventListener('keydown', (e) => void onKey(e), true);
-    const run = (event?: { completed?: () => void }) => { void send().finally(() => event?.completed?.()); };
     const g = globalThis as any;
-    g.sendSale = run;
     // 開単のボタン・近道は、このブックでは開単をしない（押しても固まらないように受けて断る）
     g.openBig = (event?: { completed?: () => void }) => { paint({ k: 'notSent', reason: 'このファイルは売鉄記録です。開単は開単のファイルで' }); event?.completed?.(); };
     g.fixSelected = g.openBig;
     try {
-      O?.actions?.associate?.(SEND_ACTION, run);
       O?.actions?.associate?.('openBig', g.openBig);
       O?.actions?.associate?.('fixSelected', g.openBig);
     } catch { /* 古い Excel */ }
@@ -165,7 +122,6 @@ export function createSalePanel(o: { api: Api; toLogin: () => void; operatorName
       $('entry').hidden = true;
       $('sale').hidden = false;
       $('sl-who').textContent = `入力者 ${o.operatorName()}`;
-      void loadKey();
       void readBookId().then((id) => { if (id && !workbookId) workbookId = id; $('sl-last').textContent = lastText(id ? sender.last(id) : null); });
       $('sl-send').focus();
     },

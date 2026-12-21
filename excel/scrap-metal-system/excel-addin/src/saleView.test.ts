@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comboOf, lastText, viewOf } from './saleView';
+import { lastText, viewOf } from './saleView';
 import type { Summary } from './saleLedger';
 
 const counts = { accepted: 310, unchanged: 300, changed: 4, added: 6, suspectDeleted: 0, ignoredBlank: 2 };
@@ -72,23 +72,5 @@ describe('前回', () => {
   it('無ければ「前回 なし」・あれば月/日 時:分・行数（日本時間）', () => {
     expect(lastText(null)).toBe('前回 なし');
     expect(lastText({ at: '2026-12-08T05:05:00.000Z', rows: 310 })).toBe('前回 12/08 14:05・310 行');
-  });
-});
-
-describe('キーを録る', () => {
-  const k = (key: string, m: Partial<Record<'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey', boolean>> = {}) => ({ key, code: '', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...m });
-  it('Ctrl/Alt/⌘ の組み＋英数字 1 つだけ受ける', () => {
-    expect(comboOf(k('u', { ctrlKey: true, altKey: true }), false)).toBe('Ctrl+Alt+U');
-    expect(comboOf(k('U', { ctrlKey: true, shiftKey: true }), false)).toBe('Ctrl+Shift+U');
-    expect(comboOf(k('7', { metaKey: true, altKey: true }), true)).toBe('Command+Alt+7');
-  });
-  it('修飾だけ・修飾なし・Shift だけ・英数字以外は受けない', () => {
-    expect(comboOf(k('Control', { ctrlKey: true }), false)).toBeNull();
-    expect(comboOf(k('u'), false)).toBeNull();
-    expect(comboOf(k('u', { shiftKey: true }), false)).toBeNull();
-    expect(comboOf(k('Enter', { ctrlKey: true }), false)).toBeNull();
-  });
-  it('Alt で key が化けても code から英字を取る（Mac の Option）', () => {
-    expect(comboOf({ ...k('¨', { metaKey: true, altKey: true }), code: 'KeyU' }, true)).toBe('Command+Alt+U');
   });
 });

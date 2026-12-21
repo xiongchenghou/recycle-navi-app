@@ -647,7 +647,3 @@ describe('台帳: Web で替わった行は紫の底（草稿 v3・その日だ�
     expect(main).toMatch(/mine<string>\('xl\.webFillDay', ''\) !== today\(\)/);
   });
 });
-
-it('売鉄を送る: キーを録るときの知らせは高さを決めてあり、下の結果の枠を押さない（2026-12-21 Mac 実測）', () => {
-  expect(paneCss).toMatch(/#sl-key-msg\{height:[\d.]+em;[^}]*overflow:auto\}/);
-});
