@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scaleHistoryApi } from '../../api/scaleHistory';
 import { confirmWordTyped } from '../../utils/scaleHistoryQuery';
@@ -67,6 +67,17 @@ describe('大秤履歴の削除は言葉を打ってから（裁定 247）', () 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '删除 1234 笔' } });
     fireEvent.click(screen.getByRole('button', { name: '删除 1,234 笔' }));
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('没做成，请再试一次'));
+  });
+
+  it('削除の記録が遅れて届いても、件数を数え直さず「継続」が押せるまま', async () => {
+    let arrive: (v: []) => void = () => {};
+    vi.mocked(scaleHistoryApi.purges).mockReturnValueOnce(new Promise((r) => { arrive = r; }));
+    vi.mocked(scaleHistoryApi.purgePreview).mockClear();
+    render(<ScaleHistoryAdminPanel today="2026-10-24" recordStart="2026-10-01" onClose={() => {}} onChanged={() => {}} />);
+    const next = () => screen.getByRole('button', { name: '继续删除' }) as HTMLButtonElement;
+    await waitFor(() => expect(next().disabled).toBe(false));
+    await act(async () => { arrive([]); });
+    expect(scaleHistoryApi.purgePreview).toHaveBeenCalledTimes(1);
   });
 
   it('空の言葉では通さない', () => {

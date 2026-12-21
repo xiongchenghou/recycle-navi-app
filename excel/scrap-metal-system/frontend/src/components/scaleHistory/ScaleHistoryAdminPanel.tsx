@@ -27,6 +27,7 @@ export default function ScaleHistoryAdminPanel({ today, recordStart, onClose, on
   const [to, setTo] = useState(() => recordStart ?? addDays(today, -6));
   const [cal, setCal] = useState(false);
   const [count, setCount] = useState<number | null>(null);
+  const [rev, setRev] = useState(0); // 消した・期限を変えた後だけ数え直す（記録の読込では数え直さない）
   const [logs, setLogs] = useState<ScaleHistoryPurgeLog[]>([]);
   const [msg, setMsg] = useState('');
   const [failed, setFailed] = useState(false);
@@ -62,7 +63,7 @@ export default function ScaleHistoryAdminPanel({ today, recordStart, onClose, on
     setCount(null);
     scaleHistoryApi.purgePreview(from, to).then((n) => { if (live) setCount(n); }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [from, to, logs]);
+  }, [from, to, rev]);
 
   const wanted = mode === 'forever' ? null : retentionMonths(num, unit);
   const askKeep = async () => {
@@ -79,6 +80,7 @@ export default function ScaleHistoryAdminPanel({ today, recordStart, onClose, on
       await scaleHistoryApi.setRetention(m);
       setMsg(t('scaleHistory.admin.keepDone', { keep: label(m) }));
       setAsk(null);
+      setRev((v) => v + 1);
       await reload();
       onChanged();
     } catch { setFailed(true); } finally { setBusy(false); }
@@ -90,6 +92,7 @@ export default function ScaleHistoryAdminPanel({ today, recordStart, onClose, on
       const r = await scaleHistoryApi.purge(from, to, n);
       setMsg(t('scaleHistory.admin.purgeDone', { n: kg(r.events) }));
       setAsk(null);
+      setRev((v) => v + 1);
       await reload();
       onChanged();
     } catch (e) {
