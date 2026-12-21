@@ -104,6 +104,17 @@ export function readNumber(v: unknown, text: string): { n: number | null; raw?: 
 }
 
 export interface Area { row: number; col: number; rowCount: number; colCount: number }
+
+/**
+ * Excel が返した結合の範囲 → Area。大きさの合計が cellCount と合わない・1 セルだけの結合が混じるときは null（読み切れていない＝送らない）。
+ * address は使わない: Mac Excel（16.118 実測）は結合の address に左上の 1 セルしか返さない（L902:M903 でも「L902」）。
+ */
+export function mergedAreas(cellCount: number, items: Array<{ rowIndex: number; columnIndex: number; rowCount: number; columnCount: number }>): Area[] | null {
+  const areas = items.map((r) => ({ row: r.rowIndex, col: r.columnIndex, rowCount: r.rowCount, colCount: r.columnCount }));
+  if (!areas.length || !areas.every((a) => a.rowCount * a.colCount > 1)) return null;
+  return areas.reduce((n, a) => n + a.rowCount * a.colCount, 0) === cellCount ? areas : null;
+}
+
 /** 合併の範囲を左上の値で埋める（会社名を何行かで 1 つ書いた形・契約 §6）。元の配列は変えない */
 export function fillMerged<T>(values: T[][], areas: Area[]): T[][] {
   const out = values.map((l) => l.slice());

@@ -48,7 +48,11 @@ export function viewOf(st: SaleState, path = ''): View {
       if (s.deleted) lines.push({ excelRow: undefined, text: `Excel から消えた行 ${s.deleted}` });
       for (const r of s.rejected) lines.push({ excelRow: r.excelRow, text: `送れなかった ${r.text}` });
       const title = s.reviewCount ? `送りました・Web で確認 ${s.reviewCount} 件` : `送れなかった行 ${s.rejected.length}`;
-      const body = s.reviewCount ? 'Web の「売鉄記録」の「要確認」で選んでください。送り直しでは直りません' : 'その行を直してから、もう一度押してください';
+      const n = s.rejected.length;
+      const arrived = n && c.accepted ? `${s.reviewCount ? `送れなかった ${n} 行の` : ''}ほかの ${c.accepted} 行は届いています。` : '';
+      const body = s.reviewCount
+        ? `Web の「売鉄記録」の「要確認」で選んでください。送り直しでは直りません${arrived && `\n${arrived}送れなかった行は直してから、もう一度押してください`}`
+        : `${arrived}送れなかった行を直してから、もう一度押してください`;
       return v({ tone: s.reviewCount ? 'wn' : 'bad', title, body, lines });
     }
   }

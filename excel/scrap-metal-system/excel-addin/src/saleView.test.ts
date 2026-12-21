@@ -33,6 +33,18 @@ describe('面板の言い方', () => {
       { excelRow: 9, text: '送れなかった 9 行 日付が読めません' },
     ]);
   });
+  it('送れない行だけのとき: ほかの行は届いていると数で言う', () => {
+    const rejected = [{ excelRow: 1010, text: '1010 行 日付が読めません' }];
+    const v = viewOf({ k: 'done', rows: 415, s: sum({ kind: 'review', rejected, counts: { ...counts, accepted: 414 } }) });
+    expect(v.title).toBe('送れなかった行 1');
+    expect(v.body).toBe('ほかの 414 行は届いています。送れなかった行を直してから、もう一度押してください');
+    // 1 行も届いていなければ「届いています」と言わない
+    const none = viewOf({ k: 'done', rows: 1, s: sum({ kind: 'review', rejected, counts: { ...counts, accepted: 0 } }) });
+    expect(none.body).toBe('送れなかった行を直してから、もう一度押してください');
+    // 要確認と重なっても、送れなかった行があれば言う
+    const both = viewOf({ k: 'done', rows: 415, s: sum({ kind: 'review', reviewCount: 1, rejected, counts: { ...counts, accepted: 414 } }) });
+    expect(both.body).toContain('送れなかった 1 行のほかの 414 行は届いています');
+  });
   it('写し: 何も反映していない・今の場所', () => {
     const v = viewOf({ k: 'done', rows: 3, s: sum({ kind: 'copy' }) }, '/Users/x/売鉄 (2).xlsm');
     expect(v).toMatchObject({ tone: 'wn', title: 'このファイルは写しかもしれません' });

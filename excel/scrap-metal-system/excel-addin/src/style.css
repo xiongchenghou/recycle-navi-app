@@ -39,6 +39,8 @@ button{font:inherit}
 .entry .scroll{grid-row:4}
 /* 右上は Excel 自身の「i」ボタンが重なる → 右に 44px 空ける */
 .slipbar{display:flex;align-items:center;gap:10px;margin:10px 44px 0 10px;padding:10px 12px;border-radius:12px;background:var(--fillblue);color:#fff;box-shadow:0 2px 6px color-mix(in srgb,var(--blue) 30%,transparent)}
+/* 青い地の上の文字ボタン（ログアウト）は白（--link の青は地に溶ける） */
+.slipbar .link{color:#fff}
 .slipbar-t{display:grid;min-width:0;margin-right:auto}
 .slipbar-t b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slipbar-t small{font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -96,6 +98,7 @@ button{font:inherit}
 
 /* 売鉄を送る（裁定 307）。結果の枠は送る釦の下に 1 つ・上は動かさない（111） */
 .sl-key{align-items:center}
+#sl-key-msg{height:2.8em;line-height:1.4;overflow:auto} /* 2 行分をいつも空けておく（出ても下の結果の枠を押さない・裁定 111） */
 .sl-res{display:grid;gap:6px;margin-top:10px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--card)}
 .sl-res[hidden]{display:none}
 .sl-res>b{font-size:17px}
