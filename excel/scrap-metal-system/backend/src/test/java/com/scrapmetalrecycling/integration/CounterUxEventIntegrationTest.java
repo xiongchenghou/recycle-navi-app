@@ -52,7 +52,7 @@ class CounterUxEventIntegrationTest {
     private static final LocalDateTime D2 = LocalDateTime.of(2026, 10, 20, 10, 0);
     private final UUID device = UUID.randomUUID();
     private final List<CounterUxEventRepository.Row> rows = new ArrayList<>();
-    private int slipSeq;
+    private static int slipSeq;   // 伝票番号は表全体で一意。試験ごとに作り直される欄に置くと 2 本目がぶつかる
 
     @BeforeEach
     void clean() {
@@ -408,23 +408,85 @@ class CounterUxEventIntegrationTest {
     }
 
     /**
-     * 明細を確認した受付。returning は「来たことのある客」の印。秒は始まりからの刻。
+     * 明細を確認した受付。{@code before}＝この受付より前に来たことがある客（前の伝票がある）・null＝顧客が付かなかった受付。秒は始まりからの刻。
      * printedAt は係員が「印刷成功」を押した刻（null＝まだ）、p18At は完了の頁が出た刻。
+     * 🔴 受付の {@code returning} の印にはわざと逆を入れる（「送る瞬間に顧客 id が付いているか」なので、来たかどうかは答えない）。
      */
-    private UUID confirmed(LocalDateTime at, Boolean returning, int detailsAt, int okAt, Integer printedAt, int p18At) {
+    private UUID confirmed(LocalDateTime at, Boolean before, int detailsAt, int okAt, Integer printedAt, int p18At) {
+        Long customer = before == null ? null : newCustomer();
+        if (Boolean.TRUE.equals(before)) slipOf(customer, at.minusDays(3), "PRINTED", null);
+        return confirmed(customer, "{\"returning\":" + !Boolean.TRUE.equals(before) + "}", at, detailsAt, okAt, printedAt, p18At);
+    }
+
+    private UUID confirmed(Long customer, String display, LocalDateTime at, int detailsAt, int okAt, Integer printedAt, int p18At) {
         UUID s = UUID.randomUUID();
         insertSession(s, false);
-        Long slip = printedAt == null ? null : jdbc.queryForObject("INSERT INTO slips (slip_no, transaction_date, customer_name, "
-                + "operator_name, total_net_weight, total_amount, tax_amount, slip_type, status, payment_method, version, printed_at) "
-                + "VALUES (?, ?, '架空 太郎', '試験担当', 10, 1000, 0, 'PURCHASE', 'PRINTED', 'CASH', 0, ?) RETURNING id",
-                Long.class, 970_000 + slipSeq++, at, at.plusSeconds(printedAt));
-        jdbc.update("UPDATE counter_sessions SET slip_id = ?, details_confirmed_at = ?, display_json = ? WHERE id = ?",
-                slip, at.plusSeconds(okAt), returning == null ? "{}" : "{\"returning\":" + returning + "}", s);
+        Long slip = printedAt == null ? null : slipOf(customer, at.minusSeconds(30), "PRINTED", at.plusSeconds(printedAt));
+        jdbc.update("UPDATE counter_sessions SET customer_id = ?, slip_id = ?, created_at = ?, details_confirmed_at = ?, display_json = ? WHERE id = ?",
+                customer, slip, at, at.plusSeconds(okAt), display, s);
         add(s, "PAGE_ENTER", "p09", null, null, at, "v1");
         add(s, "PAGE_ENTER", "p17", null, null, at.plusSeconds(detailsAt), "v1");
         add(s, "TAP", "p17", "details-ok", null, at.plusSeconds(okAt), "v1");
         add(s, "PAGE_ENTER", "p18", null, null, at.plusSeconds(p18At), "v1");
         return s;
+    }
+
+    private Long newCustomer() {
+        return jdbc.queryForObject("INSERT INTO customers (name, customer_kind) VALUES ('架空 太郎', 'INDIVIDUAL') RETURNING id", Long.class);
+    }
+
+    private Long slipOf(Long customer, LocalDateTime at, String status, LocalDateTime printedAt) {
+        return jdbc.queryForObject("INSERT INTO slips (slip_no, transaction_date, customer_id, customer_name, "
+                + "operator_name, total_net_weight, total_amount, tax_amount, slip_type, status, payment_method, version, printed_at) "
+                + "VALUES (?, ?, ?, '架空 太郎', '試験担当', 10, 1000, 0, 'PURCHASE', ?, 'CASH', 0, ?) RETURNING id",
+                Long.class, 970_000 + slipSeq++, at, customer, status, printedAt);
+    }
+
+    private void endedReception(Long customer, String status, LocalDateTime at) {
+        UUID s = UUID.randomUUID();
+        insertSession(s, false);
+        jdbc.update("UPDATE counter_sessions SET customer_id = ?, created_at = ?, status = ?, submitted_at = ?, submitted_json = '{}' WHERE id = ?",
+                customer, at, status, at, s);
+    }
+
+    /** 期間の中の {初めて, 来たことがある} の件数 */
+    private List<Long> visits(LocalDateTime day) {
+        List<CounterUxEventRepository.PhaseStat> phases = service.stats(day.toLocalDate(), day.toLocalDate(), false).phases();
+        return List.of("FIRST", "RETURN").stream().map(v -> phases.stream().filter(p -> p.visit().equals(v))
+                .mapToLong(CounterUxEventRepository.PhaseStat::sessions).sum()).toList();
+    }
+
+    @Test
+    @DisplayName("🔴 A 審査 12-21: 初めてかどうかは、その受付より前の伝票・受付で決める。後でまた来ても 1 回目は「初めて」のまま")
+    void firstVisitIsDecidedByWhatHappenedBefore() {
+        Long c = newCustomer();
+        // 初めての客。係員が先に顧客登録したので、送った印は returning=true
+        UUID one = confirmed(c, "{\"returning\":true}", D1, 50, 54, 94, 90);
+        // 分けた 2 枚目の伝票は同じ受付の物（1 回目を「来た客」にしない）
+        jdbc.update("INSERT INTO counter_session_slips (session_id, slip_id, seq, attached_at) VALUES (?, ?, 2, ?)",
+                one, slipOf(c, D1.minusSeconds(20), "PRINTED", null), D1);
+        // 作廃した伝票だけがある客も「初めて」
+        Long voided = newCustomer();
+        slipOf(voided, D1.minusDays(1), "VOID", null);
+        confirmed(voided, "{\"returning\":true}", D1.plusMinutes(3), 50, 54, 94, 90);
+        repo.insertAll(rows);
+        assertThat(visits(D1)).containsExactly(2L, 0L);
+
+        // 翌日また来た: その受付だけが「来たことがある」。前の日の数は動かない
+        rows.clear();
+        confirmed(c, "{\"returning\":false}", D2, 20, 22, 52, 55);
+        // 伝票の無い前回（終わった受付だけ）でも「来たことがある」。取り消した受付は数えない
+        Long bySession = newCustomer();
+        Long cancelledOnly = newCustomer();
+        endedReception(bySession, "COMPLETED", D1.plusHours(1));
+        endedReception(cancelledOnly, "CANCELLED", D1.plusHours(1));
+        confirmed(bySession, "{}", D2.plusMinutes(5), 20, 22, 52, 55);
+        confirmed(cancelledOnly, "{}", D2.plusMinutes(10), 20, 22, 52, 55);
+        // 前の日の 2 人目も、伝票を残さず受付だけ終えてまた来ている
+        endedReception(voided, "COMPLETED", D2);
+        repo.insertAll(rows);
+        assertThat(visits(D2)).as("初めて: 取消だけの客／来た: 伝票で 1・受付で 1").containsExactly(1L, 2L);
+        assertThat(visits(D1)).as("前の日は変わらない").containsExactly(2L, 0L);
     }
 
     @Test
@@ -436,7 +498,7 @@ class CounterUxEventIntegrationTest {
         confirmed(D1.plusMinutes(10), true, 22, 26, 116, 66);
         // まだ印刷していない便は「待ち」に入れない（見る時間には入る）
         confirmed(D1.plusMinutes(15), true, 20, 26, null, 66);
-        // 印の無い客は「初めて」側。明細を直して 76 秒に確認し直した便: 見る時間は最初の 1 回・待ちは最後の確認から
+        // 顧客が付かなかった受付は「初めて」側。明細を直して 76 秒に確認し直した便: 見る時間は最初の 1 回・待ちは最後の確認から
         UUID twice = confirmed(D1.plusMinutes(20), null, 40, 46, 106, 90);   // 6 秒・30 秒
         add(twice, "TAP", "p17", "details-ok", null, D1.plusMinutes(20).plusSeconds(76), "v1");
         jdbc.update("UPDATE counter_sessions SET details_confirmed_at = ? WHERE id = ?",

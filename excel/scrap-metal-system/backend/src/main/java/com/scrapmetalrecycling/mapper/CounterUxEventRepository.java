@@ -49,7 +49,7 @@ public class CounterUxEventRepository {
     /**
      * 明細の頁（p17）を 2 つの時間に分けた 1 行（大王 2026-12-21）: 見て「確認」を押すまで（read）と、確認した後に
      * 係員が「印刷成功」を押すまで（wait）。{@code toOk}＝受付の始まりから「確認」まで。買取だけ（販売は「確認」の釦が無い）。
-     * {@code visit}＝ALL／FIRST（初めて・見分けられなかった客）／RETURN（来たことのある客・受付の {@code returning} の印）。
+     * {@code visit}＝ALL／FIRST（初めて・顧客が付かなかった受付）／RETURN（この受付より前に来たことのある顧客。会社は会社ごと）。
      *
      * <p>🔴 wait の終わりは完了の頁（p18）ではない: p18 は印刷を出してから 30 秒の秒読みの後に出る（裁定 253）ので、
      * それで測ると秒読みの 30 秒が「待たせた時間」に化け、長く待った便は逆に短く切れる
@@ -183,6 +183,21 @@ public class CounterUxEventRepository {
             )
             """.formatted(RESTART_SOURCE);
 
+    /**
+     * この受付（s・伝票 sl）の顧客が、<b>この受付より前に</b>来ているか。作廃でない別の伝票か、終わった別の受付が 1 件以上。
+     *
+     * <p>🔴 {@code display_json.returning} は使わない（A 審査 2026-12-21）: あれは「明細を送る瞬間にタブへ顧客 id が付いているか」で、
+     * 初めての客でも自動登録・「顧客登録」・先に保存した便は true になる（本番 12-07〜21 の 853 件: 初めての 45 件が「来た客」、
+     * 来たことのある 33 件が「初めて」へ化けていた）。
+     * 考え方は {@code CounterSessionService.greetReturningFor} と同じで、時刻の条件だけ足す —— 無いと、後でまた来た客の
+     * 1 回目まで「来た客」に変わる。受付は顧客ごとの最初の完了（done）だけ見る（1 件ずつ探すと全期間で 3.4 秒かかる）。比べる 3 つの時刻はどれもアプリが書く JST（伝票は DB 既定値のある created_at でなく伝票の日時）。</p>
+     */
+    private static final String CAME_BEFORE = """
+            (EXISTS (SELECT 1 FROM slips p WHERE p.customer_id = COALESCE(s.customer_id, sl.customer_id)
+                        AND COALESCE(p.status, '') <> 'VOID' AND p.id IS DISTINCT FROM s.slip_id AND p.transaction_date < s.created_at
+                        AND NOT EXISTS (SELECT 1 FROM counter_session_slips b WHERE b.session_id = s.id AND b.slip_id = p.id))
+                  OR done.first_at < s.created_at)""";
+
     /** これより長い「確認後の待ち」は数えない（印刷のやり直し・後日の印刷。本番 14 日で 804 件中 4 件） */
     private static final String PHASE_WAIT_MAX = "10 minutes";
 
@@ -199,13 +214,16 @@ public class CounterUxEventRepository {
                          MIN(occurred_at) FILTER (WHERE event_type = 'TAP' AND page = 'p17' AND control = 'details-ok') AS ok_at
                   FROM ev WHERE session_id IS NOT NULL GROUP BY session_id
                 ), ms AS (
-                  SELECT CASE WHEN s.display_json::jsonb ->> 'returning' = 'true' THEN 'RETURN' ELSE 'FIRST' END AS visit,
+                  SELECT CASE WHEN %s THEN 'RETURN' ELSE 'FIRST' END AS visit,
                          EXTRACT(EPOCH FROM (p.ok_at - p.first_at)) * 1000 AS to_ok,
                          EXTRACT(EPOCH FROM (p.ok_at - p.details_at)) * 1000 AS read_ms,
                          CASE WHEN sl.printed_at >= s.details_confirmed_at
                                AND sl.printed_at < s.details_confirmed_at + INTERVAL '%s'
                               THEN EXTRACT(EPOCH FROM (sl.printed_at - s.details_confirmed_at)) * 1000 END AS wait_ms
                   FROM per p JOIN counter_sessions s ON s.id = p.session_id LEFT JOIN slips sl ON sl.id = s.slip_id
+                    LEFT JOIN (SELECT customer_id, MIN(created_at) AS first_at FROM counter_sessions
+                                WHERE status = 'COMPLETED' AND customer_id IS NOT NULL GROUP BY customer_id) done
+                           ON done.customer_id = COALESCE(s.customer_id, sl.customer_id)
                   WHERE p.ok_at IS NOT NULL AND p.details_at <= p.ok_at
                 )
                 SELECT CASE WHEN GROUPING(visit) = 1 THEN 'ALL' ELSE visit END AS visit_kind,
@@ -220,7 +238,7 @@ public class CounterUxEventRepository {
                 FROM ms GROUP BY GROUPING SETS ((), (visit))
                 HAVING COUNT(*) > 0
                 ORDER BY 1
-                """.formatted(PHASE_WAIT_MAX), (rs, n) -> new PhaseStat(rs.getString("visit_kind"), rs.getLong("sessions"),
+                """.formatted(CAME_BEFORE, PHASE_WAIT_MAX), (rs, n) -> new PhaseStat(rs.getString("visit_kind"), rs.getLong("sessions"),
                 roundOrNull(rs.getObject("to_ok_median")), roundOrNull(rs.getObject("to_ok_p90")),
                 roundOrNull(rs.getObject("read_median")), roundOrNull(rs.getObject("read_p90")),
                 roundOrNull(rs.getObject("wait_median")), roundOrNull(rs.getObject("wait_p90")),

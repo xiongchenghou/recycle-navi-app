@@ -401,7 +401,7 @@ export default function CounterUxStatsPage() {
                 <h2 id="ux-h3" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-content">
                   <span className="text-sm font-bold text-blue-600 dark:text-blue-400">3</span>初めての方と来たことのある方
                 </h2>
-                <p className="mb-3 mt-0.5 text-xs text-content-secondary">明細を確認した受付だけ。太字＝中央値、小さい字＝10 人中 9 人が収まる時間。「初めて」には、見分けられなかった方も入ります。</p>
+                <p className="mb-3 mt-0.5 text-xs text-content-secondary">明細を確認した受付だけ。太字＝中央値、小さい字＝10 人中 9 人が収まる時間。「来たことがある」＝この受付より前に伝票か受付がある顧客（会社は会社ごと）。顧客が付かなかった受付は「初めて」に入ります。</p>
                 <div className="-mx-1 overflow-x-auto">
                   <table className="w-full border-collapse text-[13px]">
                     <thead>

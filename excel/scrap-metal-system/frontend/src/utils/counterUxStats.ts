@@ -25,7 +25,7 @@ export interface UxPageStat {
   notMe?: number | null;
 }
 
-/** 後端 `CounterUxEventRepository.PhaseStat` の写し。visit=FIRST は「初めて・見分けられなかった」 */
+/** 後端 `CounterUxEventRepository.PhaseStat` の写し。visit=FIRST は「初めて・顧客が付かなかった受付」 */
 export interface UxPhaseStat {
   visit: 'ALL' | 'FIRST' | 'RETURN';
   sessions: number;
