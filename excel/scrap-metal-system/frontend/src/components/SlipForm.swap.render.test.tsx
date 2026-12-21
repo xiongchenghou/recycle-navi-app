@@ -207,6 +207,15 @@ describe('選び直す途中の「お名前が一致しません」', () => {
     act(() => stripCallbacks.read?.(declared as never));
     expect(await screen.findByText('お名前が一致しません')).toBeTruthy();
   });
+
+  it('🔴 客を選び直して切り替えの釦が出ている間は、前の人の氏名で聞かない（切り替えが前の受付ごと片づける）', async () => {
+    await handOver();
+    pickPerson();
+    await swapButton();
+    act(() => stripCallbacks.read?.(live({ submittedJson: JSON.stringify({ declared: { name: '見本 太郎' } }) }) as never));
+    expect(screen.queryByText('お名前が一致しません')).toBeNull();
+    expect(store().getTab(tabId)?.customerName).toBe(person.name);
+  });
 });
 
 describe('渡した後に会社の司機を直す', () => {

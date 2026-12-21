@@ -27,8 +27,8 @@ vi.mock('../components/counter/CounterFaces', () => ({
   FacePrimary: ({ children, onClick, testId, disabled, cue }: { children: ReactNode; onClick: () => void; testId?: string; disabled?: boolean; cue?: boolean }) => <button data-testid={testId} data-cue={String(!!cue)} disabled={disabled} onClick={onClick}>{children}</button>,
   FaceSecondary: ({ children, onClick }: { children: ReactNode; onClick: () => void }) => <button onClick={onClick}>{children}</button>,
   ScanFace: () => <div data-testid="scan-face" />, WaitForOperatorFace: () => <div />, ProfileFace: () => <div data-testid="profile-face" />,
-  DetailsFace: ({ onConfirm, awaitingPc, confirmLabelKey }: { onConfirm: () => void; awaitingPc: boolean; confirmLabelKey?: string }) => (
-    <div data-testid="details-face">{awaitingPc ? <span>waiting-pc</span> : <button onClick={onConfirm}>{confirmLabelKey ? 'to-sign' : 'confirm-details'}</button>}</div>),
+  DetailsFace: ({ onConfirm, awaitingPc, confirmLabelKey, receive }: { onConfirm: () => void; awaitingPc: boolean; confirmLabelKey?: string; receive?: unknown }) => (
+    <div data-testid="details-face" data-receive={String(receive != null)}>{awaitingPc ? <span>waiting-pc</span> : <button onClick={onConfirm}>{confirmLabelKey ? 'to-sign' : 'confirm-details'}</button>}</div>),
   SignatureFace: ({ onSubmit, busy }: { onSubmit: (s: typeof stroke) => void; busy: boolean }) => (
     <div data-testid="signature-face"><button disabled={busy} onClick={() => onSubmit(stroke)}>sign</button></div>),
 }));
@@ -186,5 +186,23 @@ describe('拆単の署名のあとの頁', () => {
     expect(screen.getByTestId('counter-split-drink-cell-drink')).toBeTruthy();
     expect(screen.queryByTestId('counter-split-drink-invite')).toBeNull();
     expect(screen.getByTestId('counter-split-drink-go').dataset.cue).toBe('true');
+  }, 20000);
+});
+
+describe('確定した後の「お受け取り」の画面（大王 2026-12-21）は、拆単では出さない', () => {
+  const details = (extra: object) => ({ id: 'only', step: 'DETAILS', receptionMode: 'STANDARD', displayJson: JSON.stringify({ partyKind: 'INDIVIDUAL', ...money(3000), ...extra }) });
+  it.each([
+    ['ふつうの便は出す', {}, 'true'],
+    ['拆単の第 2 位は今までの帯のまま', { splitTurn: { no: 2, of: 2 } }, 'false'],
+    ['署名し直し（同じ方でした）も今までの帯のまま', { splitResign: 'same', signatureRevision: { voidedAt: 'v-1' } }, 'false'],
+  ])('🔴 %s', async (_name, extra, shown) => {
+    api.status.mockResolvedValue({ show: false, drawn: false });
+    claim(details(extra));
+    render(<CounterTabletPage />);
+    fireEvent.click(await screen.findByText(/^(confirm-details|to-sign)$/));
+    const sign = screen.queryByText('sign');
+    if (sign) fireEvent.click(sign);
+    await screen.findByText('waiting-pc', undefined, { timeout: 8000 });
+    expect(screen.getByTestId('details-face').dataset.receive).toBe(shown);
   }, 20000);
 });

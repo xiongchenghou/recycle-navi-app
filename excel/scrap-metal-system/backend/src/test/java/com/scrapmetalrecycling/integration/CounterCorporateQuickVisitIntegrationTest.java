@@ -152,6 +152,20 @@ class CounterCorporateQuickVisitIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT cancel_reason FROM counter_sessions WHERE id=?",String.class,first)).isNull();
         assertThat(sessions.find(neighbor).orElseThrow().status()).isEqualTo("PENDING");
     }
+    @Test void receptionBoundToASlipSwitchesOnlyForThatSameSlip() {
+        long slip=ordinarySlip(); Long next=person("次の人");
+        long other=jdbc.queryForObject("INSERT INTO slips(slip_no,transaction_date,customer_id,customer_name,plate_no,operator_name,total_amount,tax_amount,slip_type,status,payment_method) "
+                + "SELECT slip_no+500000,transaction_date,customer_id,customer_name,plate_no,operator_name,total_amount,tax_amount,slip_type,status,payment_method FROM slips WHERE id=? RETURNING id",Long.class,slip);
+        UUID first=standard(person("前の人"),null,"tab",device);
+        jdbc.update("UPDATE counter_sessions SET slip_id=? WHERE id=?",slip,first);
+        for (Long wrong : new Long[]{null,other})
+            assertThatThrownBy(()->tx.execute(t->sessions.request(device,1L,"試験","tab","1234",next,wrong,"{}","v","STANDARD",null,null,first)))
+                    .as("伝票 %s では切り替えない",wrong).hasMessageContaining("別の受付");
+        assertThat(sessions.find(first).orElseThrow().status()).isEqualTo("PENDING");
+        UUID second=tx.execute(t->sessions.request(device,1L,"試験","tab","1234",next,slip,"{}","v","STANDARD",null,null,first));
+        assertThat(sessions.find(first).orElseThrow().status()).isEqualTo("CANCELLED");
+        assertThat(sessions.find(second).orElseThrow().status()).isEqualTo("PENDING");
+    }
     @Test void saleReceptionIsNeverSwitched() {
         UUID sale=tx.execute(t->sessions.request(device,1L,"試験","tab","1234",company,null,"{\"mode\":\"SALE\"}","v"));
         assertThatThrownBy(()->standard(person("買取の人"),sale,"tab",device)).hasMessageContaining("別の受付");
