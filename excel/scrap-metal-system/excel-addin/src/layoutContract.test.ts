@@ -647,3 +647,10 @@ describe('台帳: Web で替わった行は紫の底（草稿 v3・その日だ�
     expect(main).toMatch(/mine<string>\('xl\.webFillDay', ''\) !== today\(\)/);
   });
 });
+
+describe('売鉄の結果の枠: 長い保存先（空白の無いパス）でも枠が面板の外へ出ない（2026-12-21 Mac 実機で 350px の面板に 563px）', () => {
+  it('🔴 .sl-res>p は途中でも折り返す', () => {
+    const d = /\.sl-res>p\{([^}]*)\}/.exec(paneCss)?.[1];
+    expect(d).toMatch(/overflow-wrap\s*:\s*anywhere/);
+  });
+});
