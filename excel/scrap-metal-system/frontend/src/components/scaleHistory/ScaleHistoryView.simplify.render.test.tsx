@@ -84,6 +84,20 @@ async function toTime() {
 }
 
 describe('大秤記録頁の精簡（裁定 347〔仮番〕）', () => {
+  it('空のまま 0 に戻らない: 頭の行は幅が足りないと切れるので、押した小窓の頭に全文を出す。平常は出さない', async () => {
+    const { container } = await mount();
+    fireEvent.click(container.querySelector('.shv-tr')!);
+    expect(container.querySelector('.shv-trp')).not.toBeNull();
+    expect(container.querySelector('.shv-trp .shv-trs')).toBeNull();
+    cleanup();
+    const trust = await scaleHistoryApi.trust();
+    vi.mocked(scaleHistoryApi.trust).mockResolvedValueOnce({ ...trust, liveValue: 30, emptyMin: 12 });
+    const warned = (await mount()).container;
+    fireEvent.click(warned.querySelector('.shv-tr')!);
+    expect(warned.querySelector('.shv-trp .shv-trs')?.textContent).toContain('30 kg');
+    expect(warned.querySelector('.shv-trp .shv-trs')?.textContent).toContain('12');
+  });
+
   it('頭の 1 行に「对不上 N 张」「空车偏轻 N 车」。押すとその車だけ・もう一方の数は絞っても変わらない（全部で数える）', async () => {
     const { container } = await mount();
     expect(container.querySelector('.shv-head1 .shv-top2')).not.toBeNull();
