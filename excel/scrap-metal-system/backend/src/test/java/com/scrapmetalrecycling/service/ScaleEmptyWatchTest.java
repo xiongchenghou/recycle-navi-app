@@ -19,8 +19,22 @@ class ScaleEmptyWatchTest {
         @Override public Instant instant() { return now; }
     });
 
+    private String last;
+
+    /** その時刻まで前の値の心跳を続けてから（秤旁の機械は 1 秒ごとに送る）、新しい値を届ける */
     private void at(int minutes, String kg) {
+        Instant to = Instant.parse("2026-12-21T01:00:00Z").plusSeconds(minutes * 60L);
+        while (last != null && now.plusSeconds(5).isBefore(to)) {
+            now = now.plusSeconds(5);
+            hub.report("truck", new BigDecimal(last), true, "a");
+        }
+        afterSilence(minutes, kg);
+    }
+
+    /** 便りが無いままその時刻になって、値が届く */
+    private void afterSilence(int minutes, String kg) {
         now = Instant.parse("2026-12-21T01:00:00Z").plusSeconds(minutes * 60L);
+        last = kg;
         hub.report("truck", new BigDecimal(kg), true, "a");
     }
 
@@ -62,6 +76,20 @@ class ScaleEmptyWatchTest {
         assertThat(minutes()).isEqualTo(10L);
         now = now.plusSeconds(10);
         assertThat(minutes()).as("未接続").isNull();
+    }
+
+    @Test
+    @DisplayName("途切れている間に車が乗ったかもしれないので、繋がり直したら数え直す（#109 Codex P2）")
+    void silenceIsNotCounted() {
+        at(0, "30");
+        at(12, "30");
+        assertThat(minutes()).isEqualTo(12L);
+        afterSilence(72, "30");
+        assertThat(minutes()).isNull();
+        at(81, "30");
+        assertThat(minutes()).isNull();
+        at(82, "30");
+        assertThat(minutes()).isEqualTo(10L);
     }
 
     @Test
