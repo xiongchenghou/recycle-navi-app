@@ -67,14 +67,28 @@ describe('合併セル', () => {
     const v = [['A', 'x'], ['', 'y'], ['', 'z']];
     expect(fillMerged(v, [{ row: 0, col: 0, rowCount: 3, colCount: 1 }])).toEqual([['A', 'x'], ['A', 'y'], ['A', 'z']]);
   });
-  it('会社名と車両番号の 2 列をまたぐ 1 行の合併（店のブックの形）: 会社名は車番に入らない', () => {
-    const head = [...HEAD.slice(0, 10), '列1', '会社名', '車両番号', ''];
-    const line = (company: string, plate: string) => [D1105, '鉄くず', 1000, 3000, 2000, 20, 1980, 50, 55, 99000, '', company, plate, ''];
-    const areas = [{ row: 1, col: 11, rowCount: 1, colCount: 2 }];
-    const values = fillMerged<unknown>([head, line('仮商事', ''), line('仮金属', '4149')], areas);
-    const texts = values.map((l) => l.map(String));
-    const r = buildRows({ values, texts, header: header(values), ids: ['', 'a', 'b'], firstRow: 1, newId: () => 'x' });
-    expect(r.rows.map((x) => [x.companyName, x.plateNo ?? null])).toEqual([['仮商事', null], ['仮金属', '4149']]);
+  describe('L:M をまたぐ合併 14 か所: 会社名は入り、車番には入らない', () => {
+    const line = (l: string, m: string, n: string) => [D1105, '鉄くず', 1000, 3000, 2000, 20, 1980, 50, 55, 99000, '', l, m, n];
+    const sent = (values: unknown[][], areas: Parameters<typeof fillMerged>[1]) => {
+      const v = fillMerged(values, areas);
+      const r = buildRows({ values: v, texts: v.map((l) => l.map(String)), header: header(v), ids: v.map((_, i) => `id${i}`), firstRow: 1, newId: () => 'x' });
+      return r.rows.map((x) => [x.companyName, x.plateNo ?? null]);
+    };
+    const spots = Array.from({ length: 14 }, (_, i) => i);
+
+    it('店のブックの形（L＝会社名・M＝車両番号・同じ行の横の合併）', () => {
+      const head = [...HEAD.slice(0, 10), '列1', '会社名', '車両番号', ''];
+      // 合併の行と普通の行を 1 行おきに
+      const body = spots.flatMap((i) => [line(`仮商事${i}`, '', ''), line('仮金属', `41${i}`, '')]);
+      const areas = spots.map((i) => ({ row: 1 + i * 2, col: 11, rowCount: 1, colCount: 2 }));
+      expect(sent([head, ...body], areas)).toEqual(spots.flatMap((i) => [[`仮商事${i}`, null], ['仮金属', `41${i}`]]));
+    });
+    it('別の形（M は空・N＝車両番号・2 行にまたがる合併）', () => {
+      const head = [...HEAD.slice(0, 10), '列1', '会社名', '', '車両番号'];
+      const body = spots.flatMap((i) => [line(`仮商事${i}`, '', `52${i}`), line('', '', `53${i}`)]);
+      const areas = spots.map((i) => ({ row: 1 + i * 2, col: 11, rowCount: 2, colCount: 2 }));
+      expect(sent([head, ...body], areas)).toEqual(spots.flatMap((i) => [[`仮商事${i}`, `52${i}`], [`仮商事${i}`, `53${i}`]]));
+    });
   });
   it('表の外にはみ出した範囲は無視', () => {
     expect(fillMerged([['A']], [{ row: 0, col: 0, rowCount: 5, colCount: 3 }])).toEqual([['A']]);
