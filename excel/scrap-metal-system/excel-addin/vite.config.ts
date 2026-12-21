@@ -76,7 +76,7 @@ export default defineConfig({
   },
   preview: { port: 3100, strictPort: true, https },
   build: {
-    rollupOptions: { input: { taskpane: fileURLToPath(new URL('taskpane.html', import.meta.url)), dialog: fileURLToPath(new URL('dialog.html', import.meta.url)), picker: fileURLToPath(new URL('picker.html', import.meta.url)) } },
+    rollupOptions: { input: { taskpane: fileURLToPath(new URL('taskpane.html', import.meta.url)), dialog: fileURLToPath(new URL('dialog.html', import.meta.url)), picker: fileURLToPath(new URL('picker.html', import.meta.url)), notice: fileURLToPath(new URL('notice.html', import.meta.url)) } },
   },
   // 正式版（VITE_HOSTED=1・npm run build:hosted）は office.js を微軟 CDN から・後端は VITE_API_BASE（scripts/hosted.mjs）
   plugins: [metricsSink(), hostedPlugin()],
