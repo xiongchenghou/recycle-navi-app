@@ -19,20 +19,20 @@ afterEach(cleanup);
 describe('大秤履歴の削除は言葉を打ってから（裁定 247）', () => {
   it('言葉が合うまで押せない・合えば消せる・やり直すと空から', async () => {
     render(<ScaleHistoryAdminPanel today="2026-10-24" recordStart="2026-10-01" onClose={() => {}} onChanged={() => {}} />);
-    const next = () => screen.getByRole('button', { name: '削除へ進む' }) as HTMLButtonElement;
+    const next = () => screen.getByRole('button', { name: '继续删除' }) as HTMLButtonElement;
     await waitFor(() => expect(next().disabled).toBe(false));
     fireEvent.click(next());
-    const go = () => screen.getByRole('button', { name: '1,234 件を削除する' }) as HTMLButtonElement;
+    const go = () => screen.getByRole('button', { name: '删除 1,234 笔' }) as HTMLButtonElement;
     const box = () => screen.getByRole('textbox') as HTMLInputElement;
     expect(go().disabled).toBe(true);
-    fireEvent.change(box(), { target: { value: '123 件を削除' } });
+    fireEvent.change(box(), { target: { value: '删除 123 笔' } });
     expect(go().disabled).toBe(true);
-    fireEvent.change(box(), { target: { value: '1234件を削除' } });
+    fireEvent.change(box(), { target: { value: '删除1234笔' } });
     expect(go().disabled).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'やめる' }));
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
     fireEvent.click(next());
     expect(box().value).toBe('');
-    fireEvent.change(box(), { target: { value: '１２３４ 件を削除' } });
+    fireEvent.change(box(), { target: { value: '删除 １２３４ 笔' } });
     fireEvent.click(go());
     await waitFor(() => expect(scaleHistoryApi.purge).toHaveBeenCalledTimes(1));
   });
