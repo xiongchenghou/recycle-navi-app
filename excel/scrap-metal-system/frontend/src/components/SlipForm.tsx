@@ -1066,7 +1066,9 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
     live: counterLiveSession, sessionId: counterSession?.id, sent: counterSession?.sent, customerId: tab?.customerId,
   };
   const kindSwitchable = counterKindSwitchable(counterSwapBase);
-  const counterKindLocked = counterSession != null && (counterSession.holdsDevice ?? true) && !kindSwitchable;
+  const [counterPreparing, setCounterPreparing] = useState(false);
+  // 切り替えを送っている間も押せない —— 途中で押し戻しても、送るのは押した瞬間の区分のため
+  const counterKindLocked = counterSession != null && (counterSession.holdsDevice ?? true) && (!kindSwitchable || counterPreparing);
   const kindWaiting = kindSwitchable && waitingKind && waitingKind.sessionId === counterSession?.id
     && waitingKind.customerId === (tab?.customerId ?? null) && waitingKind.resetAt === tab?.counterResetAt ? waitingKind.kind : null;
   const shownKind = kindWaiting ?? counterKind;
@@ -1206,7 +1208,6 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
   },[tabId]);
   const storedFrontCurrent=useCallback(()=>storedFrontMatches(storedFront),[storedFront,storedFrontMatches]);
   const counterPreparingRef = useRef(false);
-  const [counterPreparing, setCounterPreparing] = useState(false);
   /* 前のお客様の確認画面が iPad に出たまま（大王 2026-10-06「直到 PC 关闭」）: 自動では譲らない。
      PC の操作員が「前のお客様の画面を閉じて渡しますか？」に答えたときだけ、閉じてから渡し直す */
   const [passNext, setPassNext] = useState<{ residentSessionId: string; retry: () => Promise<void> } | null>(null);
