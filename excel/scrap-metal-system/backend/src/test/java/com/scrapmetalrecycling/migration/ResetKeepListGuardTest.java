@@ -81,6 +81,8 @@ class ResetKeepListGuardTest {
             "scale_takes",
             // 秤の履歴（裁定 229〔仮番〕）: 秤の事実の控えで、KEEP から指されていない（外部キーなし）。上線リセットは伝票ごと消す作業なので一緒に消えてよい
             "scale_history_events",
+            // 重量の動き（大王 12-21）: 1 年で消える控え（外部キーなし）。リセットでは scale_history_events と一緒に消えてよい
+            "scale_history_curves",
             "scale_history_spans",
             // 同じ控えの付き物（V198・V199 仮番）。代理の番号と件数、保存期限、消した記録。
             "scale_history_agents", "scale_history_agent_counts", "scale_history_settings", "scale_history_purges",
