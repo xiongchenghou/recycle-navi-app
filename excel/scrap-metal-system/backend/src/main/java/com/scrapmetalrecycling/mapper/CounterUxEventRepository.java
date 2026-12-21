@@ -27,15 +27,36 @@ public class CounterUxEventRepository {
                       Integer dwellMs, String appVersion, long clientTs, LocalDateTime occurredAt,
                       LocalDateTime receivedAt, Integer serverMs, Integer httpStatus) { }
 
-    /** 頁ごと: 入った回数・入った受付の数・停留の中位数と P90（ミリ秒）・その頁で超時／取消になった受付の数 */
+    /**
+     * 頁ごと: 入った回数・入った受付の数・停留の中位数と P90（ミリ秒）・その頁で超時／取消になった受付の数。
+     * {@code cancels} は iPad が受け取った取消の全部で、大半は<b>係員が PC で止めた物</b>（本番 28 日の実測）。
+     * {@code resends}（同じ伝票の送り直し）と {@code notMe}（お客様「私ではありません」）はその内訳（大王 2026-12-21）。
+     */
     public record PageStat(String page, long enters, long sessions, Long medianMs, Long p90Ms, long dwellSamples,
-                           long timeouts, long cancels) { }
+                           long timeouts, long cancels, long resends, long notMe) { }
 
     /** 頁 × 控件ごと: 押した（TAP・BACK・CALL_STAFF）・直した（FIELD_EDIT）・止められた（VALIDATION_BLOCK） */
     public record ControlStat(String page, String control, long taps, long backs, long calls, long edits, long blocks) { }
 
-    /** 日（または週の初日）ごと: 受付の数・完了（P18 到達）・超時／取消・完了した受付の所要の中位数 */
-    public record TrendPoint(LocalDate bucket, long sessions, long completed, long dropped, Long medianTotalMs) { }
+    /**
+     * 日（または週の初日）ごと: 受付の数・完了（P18 到達）・超時／取消・完了した受付の所要の中位数。
+     * {@code dropped} の内訳: {@code customerDropped}＝客が終えた便（時間切れ・「私ではありません」）、
+     * {@code resent}＝係員の送り直し。残りは係員の取消（大王 2026-12-21「店员重发单独算」）。
+     */
+    public record TrendPoint(LocalDate bucket, long sessions, long completed, long dropped, Long medianTotalMs,
+                             long customerDropped, long resent) { }
+
+    /**
+     * 明細の頁（p17）を 2 つの時間に分けた 1 行（大王 2026-12-21）: 見て「確認」を押すまで（read）と、確認した後に
+     * 係員が「印刷成功」を押すまで（wait）。{@code toOk}＝受付の始まりから「確認」まで。買取だけ（販売は「確認」の釦が無い）。
+     * {@code visit}＝ALL／FIRST（初めて・見分けられなかった客）／RETURN（来たことのある客・受付の {@code returning} の印）。
+     *
+     * <p>🔴 wait の終わりは完了の頁（p18）ではない: p18 は印刷を出してから 30 秒の秒読みの後に出る（裁定 253）ので、
+     * それで測ると秒読みの 30 秒が「待たせた時間」に化け、長く待った便は逆に短く切れる
+     * （本番 12-07〜20 の 804 件: p18 では中央 36・P90 40 秒、「印刷成功」では 34・90 秒）。</p>
+     */
+    public record PhaseStat(String visit, long sessions, Long toOkMedianMs, Long toOkP90Ms, Long readMedianMs,
+                            Long readP90Ms, Long waitMedianMs, Long waitP90Ms, long waitSamples) { }
 
     /**
      * 日ごとの口コミのお願い（裁定 280〔仮番〕・④b-2）: 大きい画面を 3 秒出した数・完了の角の小さい QR を出した数・それを押した数。
@@ -154,8 +175,60 @@ public class CounterUxEventRepository {
                 """ + (includeTest ? "" : "    AND COALESCE(s.test_mode, FALSE) = FALSE\n") + ")\n";
     }
 
-    public List<PageStat> pageStats(LocalDateTime from, LocalDateTime to, boolean includeTest) {
+    /** 取消の事象を出した受付を「誰が終えたか」（{@link #RESTART_SOURCE} の語）へ。{@code ev} の直後に続ける CTE */
+    private static final String ENDED = """
+            , ended AS (
+              SELECT s.id, %s AS ended_by FROM counter_sessions s
+              WHERE s.id IN (SELECT session_id FROM ev WHERE event_type = 'CANCEL')
+            )
+            """.formatted(RESTART_SOURCE);
+
+    /** これより長い「確認後の待ち」は数えない（印刷のやり直し・後日の印刷。本番 14 日で 804 件中 4 件） */
+    private static final String PHASE_WAIT_MAX = "10 minutes";
+
+    /**
+     * 明細の頁の 2 つの時間（{@link PhaseStat}）。🔴 平板が送る頁の名前（p17）は変えない —— 声の「見慣れた客」の判定も同じ
+     * 記録を読むので、分けるのはここだけ。見る時間は最初の一押しまで、待ちは最後に確認した時刻
+     * （{@code details_confirmed_at}。明細を直して確認し直した便は最後）から測る。
+     */
+    public List<PhaseStat> phaseStats(LocalDateTime from, LocalDateTime to, boolean includeTest) {
         return jdbc.query(scoped(includeTest) + """
+                , per AS (
+                  SELECT session_id, MIN(occurred_at) AS first_at,
+                         MIN(occurred_at) FILTER (WHERE event_type = 'PAGE_ENTER' AND page = 'p17') AS details_at,
+                         MIN(occurred_at) FILTER (WHERE event_type = 'TAP' AND page = 'p17' AND control = 'details-ok') AS ok_at
+                  FROM ev WHERE session_id IS NOT NULL GROUP BY session_id
+                ), ms AS (
+                  SELECT CASE WHEN s.display_json::jsonb ->> 'returning' = 'true' THEN 'RETURN' ELSE 'FIRST' END AS visit,
+                         EXTRACT(EPOCH FROM (p.ok_at - p.first_at)) * 1000 AS to_ok,
+                         EXTRACT(EPOCH FROM (p.ok_at - p.details_at)) * 1000 AS read_ms,
+                         CASE WHEN sl.printed_at >= s.details_confirmed_at
+                               AND sl.printed_at < s.details_confirmed_at + INTERVAL '%s'
+                              THEN EXTRACT(EPOCH FROM (sl.printed_at - s.details_confirmed_at)) * 1000 END AS wait_ms
+                  FROM per p JOIN counter_sessions s ON s.id = p.session_id LEFT JOIN slips sl ON sl.id = s.slip_id
+                  WHERE p.ok_at IS NOT NULL AND p.details_at <= p.ok_at
+                )
+                SELECT CASE WHEN GROUPING(visit) = 1 THEN 'ALL' ELSE visit END AS visit_kind,
+                       COUNT(*) AS sessions,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY to_ok) AS to_ok_median,
+                       percentile_cont(0.9) WITHIN GROUP (ORDER BY to_ok) AS to_ok_p90,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY read_ms) AS read_median,
+                       percentile_cont(0.9) WITHIN GROUP (ORDER BY read_ms) AS read_p90,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY wait_ms) AS wait_median,
+                       percentile_cont(0.9) WITHIN GROUP (ORDER BY wait_ms) AS wait_p90,
+                       COUNT(wait_ms) AS wait_samples
+                FROM ms GROUP BY GROUPING SETS ((), (visit))
+                HAVING COUNT(*) > 0
+                ORDER BY 1
+                """.formatted(PHASE_WAIT_MAX), (rs, n) -> new PhaseStat(rs.getString("visit_kind"), rs.getLong("sessions"),
+                roundOrNull(rs.getObject("to_ok_median")), roundOrNull(rs.getObject("to_ok_p90")),
+                roundOrNull(rs.getObject("read_median")), roundOrNull(rs.getObject("read_p90")),
+                roundOrNull(rs.getObject("wait_median")), roundOrNull(rs.getObject("wait_p90")),
+                rs.getLong("wait_samples")), from, to);
+    }
+
+    public List<PageStat> pageStats(LocalDateTime from, LocalDateTime to, boolean includeTest) {
+        return jdbc.query(scoped(includeTest) + ENDED + """
                 SELECT page,
                        COUNT(*) FILTER (WHERE event_type = 'PAGE_ENTER') AS enters,
                        COUNT(DISTINCT session_id) FILTER (WHERE event_type = 'PAGE_ENTER') AS sessions,
@@ -163,11 +236,15 @@ public class CounterUxEventRepository {
                        percentile_cont(0.9) WITHIN GROUP (ORDER BY dwell_ms) FILTER (WHERE event_type = 'PAGE_LEAVE') AS p90_ms,
                        COUNT(*) FILTER (WHERE event_type = 'PAGE_LEAVE') AS dwell_samples,
                        COUNT(DISTINCT session_id) FILTER (WHERE event_type = 'TIMEOUT') AS timeouts,
-                       COUNT(DISTINCT session_id) FILTER (WHERE event_type = 'CANCEL') AS cancels
-                FROM ev GROUP BY page ORDER BY page
+                       COUNT(DISTINCT session_id) FILTER (WHERE event_type = 'CANCEL') AS cancels,
+                       COUNT(DISTINCT session_id) FILTER (WHERE event_type = 'CANCEL' AND ended_by = 'RESEND') AS resends,
+                       COUNT(DISTINCT session_id) FILTER (WHERE event_type = 'CANCEL' AND ended_by = 'NOT_ME') AS not_me
+                FROM (SELECT ev.*, en.ended_by FROM ev LEFT JOIN ended en ON en.id = ev.session_id) e
+                GROUP BY page ORDER BY page
                 """, (rs, n) -> new PageStat(rs.getString("page"), rs.getLong("enters"), rs.getLong("sessions"),
                 roundOrNull(rs.getObject("median_ms")), roundOrNull(rs.getObject("p90_ms")),
-                rs.getLong("dwell_samples"), rs.getLong("timeouts"), rs.getLong("cancels")), from, to);
+                rs.getLong("dwell_samples"), rs.getLong("timeouts"), rs.getLong("cancels"),
+                rs.getLong("resends"), rs.getLong("not_me")), from, to);
     }
 
     public List<ControlStat> controlStats(LocalDateTime from, LocalDateTime to, boolean includeTest) {
@@ -197,7 +274,7 @@ public class CounterUxEventRepository {
             case WEEK -> "date_trunc('week', first_at)::date";
             case ALL -> "NULL::date";
         };
-        return jdbc.query(scoped(includeTest) + """
+        return jdbc.query(scoped(includeTest) + ENDED + """
                 , orphan_done AS (
                   SELECT DISTINCT ON (o.event_uid) prev.session_id, o.occurred_at AS done_at
                   FROM ev o
@@ -206,27 +283,33 @@ public class CounterUxEventRepository {
                   WHERE o.event_type = 'PAGE_ENTER' AND o.page = 'p18' AND o.session_id IS NULL
                   ORDER BY o.event_uid, prev.occurred_at DESC
                 ), per AS (
-                  SELECT s.session_id, s.first_at, COALESCE(s.done_at, od.done_at) AS done_at, s.dropped
+                  SELECT s.session_id, s.first_at, COALESCE(s.done_at, od.done_at) AS done_at, s.dropped,
+                         s.timed_out OR COALESCE(en.ended_by = 'NOT_ME', FALSE) AS by_customer,
+                         COALESCE(en.ended_by = 'RESEND', FALSE) AS resent
                   FROM (
                     SELECT session_id,
                            MIN(occurred_at) AS first_at,
                            MIN(occurred_at) FILTER (WHERE event_type = 'PAGE_ENTER' AND page = 'p18') AS done_at,
-                           BOOL_OR(event_type IN ('TIMEOUT', 'CANCEL')) AS dropped
+                           BOOL_OR(event_type IN ('TIMEOUT', 'CANCEL')) AS dropped,
+                           BOOL_OR(event_type = 'TIMEOUT') AS timed_out
                     FROM ev WHERE session_id IS NOT NULL GROUP BY session_id
                   ) s
                   LEFT JOIN (SELECT session_id, MIN(done_at) AS done_at FROM orphan_done GROUP BY session_id) od
                     ON od.session_id = s.session_id
+                  LEFT JOIN ended en ON en.id = s.session_id
                 )
                 SELECT %s AS bucket,
                        COUNT(*) AS sessions,
                        COUNT(*) FILTER (WHERE done_at IS NOT NULL) AS completed,
                        COUNT(*) FILTER (WHERE done_at IS NULL AND dropped) AS dropped,
+                       COUNT(*) FILTER (WHERE done_at IS NULL AND dropped AND by_customer) AS customer_dropped,
+                       COUNT(*) FILTER (WHERE done_at IS NULL AND dropped AND resent AND NOT by_customer) AS resent,
                        percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (done_at - first_at)) * 1000)
                          FILTER (WHERE done_at IS NOT NULL) AS median_total_ms
                 FROM per GROUP BY 1 ORDER BY 1
                 """.formatted(bucket), (rs, n) -> new TrendPoint(rs.getObject("bucket", LocalDate.class),
                 rs.getLong("sessions"), rs.getLong("completed"), rs.getLong("dropped"),
-                roundOrNull(rs.getObject("median_total_ms"))), from, to);
+                roundOrNull(rs.getObject("median_total_ms")), rs.getLong("customer_dropped"), rs.getLong("resent")), from, to);
     }
 
     /** 版ごとに初めて／最後に見えた時刻。版の前後比較で「いつ上線したか」を選ぶため（期間に依らず全件） */

@@ -81,7 +81,9 @@ public class CounterUxEventService {
                            /** 完了しなかった受付の来源 × 止まった頁（D1「なぜやり直したか」）。無ければ空 */
                            List<CounterUxEventRepository.RestartStat> restarts,
                            /** 日ごとの口コミのお願い（④b-2）。記録の無い日は行が無い */
-                           List<CounterUxEventRepository.ReviewDay> reviewDaily) { }
+                           List<CounterUxEventRepository.ReviewDay> reviewDaily,
+                           /** 明細を見る時間と確認後の待ち（全体・初めて・2 回目以降・大王 12-21）。確認した受付が無ければ空 */
+                           List<CounterUxEventRepository.PhaseStat> phases) { }
 
     public Accepted append(UUID deviceId, String appVersion, List<EventIn> events) {
         if (events == null || events.isEmpty()) return new Accepted(0, 0);
@@ -159,9 +161,10 @@ public class CounterUxEventService {
                 repo.trend(start, end, includeTest, CounterUxEventRepository.Bucket.DAY),
                 repo.trend(start, end, includeTest, CounterUxEventRepository.Bucket.WEEK),
                 repo.trend(start, end, includeTest, CounterUxEventRepository.Bucket.ALL).stream().findFirst()
-                        .orElse(new CounterUxEventRepository.TrendPoint(null, 0, 0, 0, null)),
+                        .orElse(new CounterUxEventRepository.TrendPoint(null, 0, 0, 0, null, 0, 0)),
                 repo.restartStats(start, end, includeTest),
-                repo.reviewDaily(start, end, includeTest));
+                repo.reviewDaily(start, end, includeTest),
+                repo.phaseStats(start, end, includeTest));
     }
 
     public List<CounterUxEventRepository.VersionSeen> versions() {

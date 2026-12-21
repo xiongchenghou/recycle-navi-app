@@ -52,6 +52,7 @@ class CounterUxEventIntegrationTest {
     private static final LocalDateTime D2 = LocalDateTime.of(2026, 10, 20, 10, 0);
     private final UUID device = UUID.randomUUID();
     private final List<CounterUxEventRepository.Row> rows = new ArrayList<>();
+    private int slipSeq;
 
     @BeforeEach
     void clean() {
@@ -377,12 +378,98 @@ class CounterUxEventIntegrationTest {
                 new CounterUxEventRepository.RestartStat("PC_CANCEL_ZONE", "SIGNATURE", 2));
     }
 
-    private void tabSession(String tabKey, String status, String step, String reason, boolean testMode,
-                            LocalDateTime createdAt) {
-        tabSession(tabKey, status, step, reason, testMode, createdAt, createdAt);
+    @Test
+    @DisplayName("🔴 大王 12-21: 離脱は客が終えた便だけ（時間切れ・「私ではありません」）。係員の取消と送り直しは別に数える")
+    void dropSplitsCustomerFromStaff() {
+        jdbc.update("DELETE FROM counter_sessions");
+        completed(D1, 10, "v1");
+        // 送り直し: 係員が取り消し、同じ開単タブが 10 分内に渡し直した
+        UUID resent = tabSession("tab-1", "CANCELLED", "PROFILE", "PC_CANCEL_ZONE", false, D1.plusMinutes(1));
+        tabSession("tab-1", "IN_PROGRESS", "PROFILE", null, false, D1.plusMinutes(3));
+        UUID staff = tabSession("tab-2", "CANCELLED", "PROFILE", "PC_CANCEL_STRIP", false, D1.plusMinutes(5));
+        UUID notMe = tabSession("tab-3", "CANCELLED", "PROFILE", "NOT_ME", false, D1.plusMinutes(7));
+        UUID expired = tabSession("tab-4", "EXPIRED", "PROFILE", null, false, D1.plusMinutes(9));
+        for (UUID s : List.of(resent, staff, notMe, expired)) add(s, "PAGE_ENTER", "p09", null, null, D1.plusMinutes(10), "v1");
+        for (UUID s : List.of(resent, staff, notMe)) add(s, "CANCEL", "p09", null, null, D1.plusMinutes(11), "v1");
+        add(expired, "TIMEOUT", "p09", null, null, D1.plusMinutes(12), "v1");
+        repo.insertAll(rows);
+
+        CounterUxEventService.StatsOut out = service.stats(D1.toLocalDate(), D1.toLocalDate(), false);
+        CounterUxEventRepository.PageStat p09 = out.pages().stream().filter(p -> p.page().equals("p09")).findFirst().orElseThrow();
+        // 旧い画面が読む 2 つは意味を変えない（取消 3 件・時間切れ 1 件）
+        assertThat(p09.timeouts()).isEqualTo(1);
+        assertThat(p09.cancels()).isEqualTo(3);
+        assertThat(p09.resends()).isEqualTo(1);
+        assertThat(p09.notMe()).isEqualTo(1);
+        assertThat(out.total().dropped()).isEqualTo(4);
+        assertThat(out.total().resent()).isEqualTo(1);
+        assertThat(out.total().customerDropped()).as("時間切れ 1 ＋ 私ではありません 1").isEqualTo(2);
+        assertThat(out.daily()).singleElement().satisfies(d -> assertThat(d.customerDropped()).isEqualTo(2));
     }
 
-    private void tabSession(String tabKey, String status, String step, String reason, boolean testMode,
+    /**
+     * 明細を確認した受付。returning は「来たことのある客」の印。秒は始まりからの刻。
+     * printedAt は係員が「印刷成功」を押した刻（null＝まだ）、p18At は完了の頁が出た刻。
+     */
+    private UUID confirmed(LocalDateTime at, Boolean returning, int detailsAt, int okAt, Integer printedAt, int p18At) {
+        UUID s = UUID.randomUUID();
+        insertSession(s, false);
+        Long slip = printedAt == null ? null : jdbc.queryForObject("INSERT INTO slips (slip_no, transaction_date, customer_name, "
+                + "operator_name, total_net_weight, total_amount, tax_amount, slip_type, status, payment_method, version, printed_at) "
+                + "VALUES (?, ?, '架空 太郎', '試験担当', 10, 1000, 0, 'PURCHASE', 'PRINTED', 'CASH', 0, ?) RETURNING id",
+                Long.class, 970_000 + slipSeq++, at, at.plusSeconds(printedAt));
+        jdbc.update("UPDATE counter_sessions SET slip_id = ?, details_confirmed_at = ?, display_json = ? WHERE id = ?",
+                slip, at.plusSeconds(okAt), returning == null ? "{}" : "{\"returning\":" + returning + "}", s);
+        add(s, "PAGE_ENTER", "p09", null, null, at, "v1");
+        add(s, "PAGE_ENTER", "p17", null, null, at.plusSeconds(detailsAt), "v1");
+        add(s, "TAP", "p17", "details-ok", null, at.plusSeconds(okAt), "v1");
+        add(s, "PAGE_ENTER", "p18", null, null, at.plusSeconds(p18At), "v1");
+        return s;
+    }
+
+    @Test
+    @DisplayName("🔴 大王 12-21: 明細の頁を「見て押すまで」と「確認後に係員を待った時間」に分け、初めての客と来たことのある客を分ける")
+    void phasesSplitReadingFromWaiting() {
+        confirmed(D1, false, 50, 54, 94, 90);                    // 初めて: 見る 4 秒・待ち 40 秒
+        confirmed(D1.plusMinutes(5), true, 20, 22, 52, 55);      // 来た客: 2 秒・30 秒
+        // 🔴 待ち 90 秒の便。完了の頁は秒読みの後（40 秒）に出ているので、p18 で測ると 40 秒に化ける
+        confirmed(D1.plusMinutes(10), true, 22, 26, 116, 66);
+        // まだ印刷していない便は「待ち」に入れない（見る時間には入る）
+        confirmed(D1.plusMinutes(15), true, 20, 26, null, 66);
+        // 印の無い客は「初めて」側・二度押しても見る時間は最初の 1 回
+        UUID twice = confirmed(D1.plusMinutes(20), null, 40, 46, 106, 90);   // 6 秒・60 秒
+        add(twice, "TAP", "p17", "details-ok", null, D1.plusMinutes(20).plusSeconds(90), "v1");
+        // 後日の印刷（10 分超）は待ちではない
+        confirmed(D1.plusMinutes(25), true, 20, 24, 24 + 601, 60);
+        // 確認を押さなかった便は数えない
+        completed(D1.plusMinutes(30), 10, "v1");
+        repo.insertAll(rows);
+
+        List<CounterUxEventRepository.PhaseStat> phases =
+                service.stats(D1.toLocalDate(), D1.toLocalDate(), false).phases();
+        assertThat(phases).extracting(CounterUxEventRepository.PhaseStat::visit).containsExactly("ALL", "FIRST", "RETURN");
+        CounterUxEventRepository.PhaseStat all = phases.get(0);
+        assertThat(all.sessions()).isEqualTo(6);
+        assertThat(all.readMedianMs()).isEqualTo(4_000L);    // 2・4・4・4・6・6
+        assertThat(all.waitSamples()).isEqualTo(4);
+        assertThat(all.waitMedianMs()).isEqualTo(50_000L);   // 30・40・60・90
+        CounterUxEventRepository.PhaseStat first = phases.get(1);
+        assertThat(first.sessions()).isEqualTo(2);
+        assertThat(first.toOkMedianMs()).isEqualTo(50_000L);  // 54・46
+        assertThat(first.waitMedianMs()).isEqualTo(50_000L);  // 40・60
+        CounterUxEventRepository.PhaseStat back = phases.get(2);
+        assertThat(back.sessions()).isEqualTo(4);
+        assertThat(back.toOkMedianMs()).isEqualTo(25_000L);   // 22・24・26・26
+        assertThat(back.waitMedianMs()).isEqualTo(60_000L);   // 30・90
+        assertThat(service.stats(D2.toLocalDate(), D2.toLocalDate(), false).phases()).isEmpty();
+    }
+
+    private UUID tabSession(String tabKey, String status, String step, String reason, boolean testMode,
+                            LocalDateTime createdAt) {
+        return tabSession(tabKey, status, step, reason, testMode, createdAt, createdAt);
+    }
+
+    private UUID tabSession(String tabKey, String status, String step, String reason, boolean testMode,
                             LocalDateTime createdAt, LocalDateTime updatedAt) {
         UUID id = UUID.randomUUID();
         UUID dev = UUID.randomUUID();
@@ -396,6 +483,7 @@ class CounterUxEventIntegrationTest {
                                               pc_tab_key, created_at, updated_at, expires_at, test_mode)
                 VALUES (?, ?, 1, 'ux', ?, ?, ?, ?, ?, ?, ?, ?)
                 """, id, dev, step, status, reason, tabKey, createdAt, updatedAt, updatedAt, testMode);
+        return id;
     }
 
     private void endedSession(String status, String step, String reason, boolean collected, boolean testMode,
