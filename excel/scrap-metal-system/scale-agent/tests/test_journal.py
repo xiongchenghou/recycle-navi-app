@@ -6,6 +6,7 @@ from decimal import Decimal as D
 from pathlib import Path
 from urllib.error import URLError
 
+from scale_agent import journal as journal_module
 from scale_agent.journal import (CloseSpan, CloseStable, HistoryTracker, InsertPeak, InsertStable, Journal, JournalStore,
                                  OpenSpan, TouchSpan)
 
@@ -260,6 +261,109 @@ class StoreOpenTest(unittest.TestCase):
             b.apply("truck", [InsertStable(D("2000"), 3.0, 3.0), OpenSpan(3.0)])
             self.assertEqual([e["uid"] for e in b.unsent()[0]], [1, 2])
             b.close()
+
+
+class CurveApi:
+    """曲線を受けるサーバ（takes=False なら旧いサーバ: 知らない鍵は捨てて 200）"""
+
+    def __init__(self, takes=True):
+        self.takes, self.bodies = takes, []
+
+    def post(self, path, body, timeout=5.0):
+        self.bodies.append(body)
+        return {"accepted": 0, "curves": len(body.get("curves", []))} if self.takes else {"accepted": 0}
+
+    def curves(self):
+        return [c for b in self.bodies for c in b.get("curves", [])]
+
+
+class CurveTest(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.now = 1_800_000_000.0
+        self.api = CurveApi()
+        self.path = str(Path(d.name) / "h.db")
+        self.j = Journal(self.path, "t", self.api, log=lambda *_: None, clock=lambda: self.now)
+        self.addCleanup(self.j.store.close)
+
+    def feed(self, *frames):
+        for at, kg in frames:
+            self.j.process_one(("truck", D(kg), True, 1_800_000_000.0 + at))
+
+    def test_重さが変わった時だけ点を残し_降りきった点で終わる(self):
+        self.feed((0, "0"), (1, "3000"), (2, "6750"), (3, "6750"), (4, "6750"), (5, "2000"), (6, "0"), (7, "0"))
+        [c] = self.j.store.unsent_curves()
+        self.assertEqual(c["points"], [[0, 3000.0], [1000, 6750.0], [4000, 2000.0], [5000, 0.0]])
+        self.assertEqual(c["tripStartedMs"], 1_800_000_001_000)
+        self.assertEqual(c["endedMs"], 1_800_000_006_000)
+        self.assertEqual(c["tripStartedMs"], self.j.store.unsent()[0][0]["tripStartedMs"])
+
+    def test_空の間は残さない(self):
+        self.feed((0, "0"), (1, "10"), (2, "20"), (3, "0"))
+        self.assertEqual(self.j.store.unsent_curves(), [])
+
+    def test_線が切れたら最後の帧までで閉じる(self):
+        self.feed((0, "6750"), (2, "6760"))
+        self.now += 60
+        self.j.tick()
+        [c] = self.j.store.unsent_curves()
+        self.assertEqual((c["points"], c["endedMs"]), ([[0, 6750.0], [2000, 6760.0]], 1_800_000_002_000))
+        self.feed((60, "3000"), (61, "0"))
+        self.assertEqual(self.j.store.unsent_curves()[1]["points"], [[0, 3000.0], [1000, 0.0]])
+
+    def test_切れた後の最初の帧で閉じるときも_止まっていた間を伸ばさない(self):
+        self.feed((0, "6750"), (60, "0"))
+        [c] = self.j.store.unsent_curves()
+        self.assertEqual((c["points"], c["endedMs"]), ([[0, 6750.0]], 1_800_000_000_000))
+
+    def test_点は上限を超えない(self):
+        self.feed(*[(i, "30" if i % 2 else "40") for i in range(5000)], (5000, "0"))
+        [c] = self.j.store.unsent_curves()
+        self.assertLessEqual(len(c["points"]), journal_module.CURVE_MAX_POINTS)
+        self.assertEqual(c["points"][0][0], 0)
+        self.assertEqual(c["points"][-1], [5_000_000, 0.0])
+
+    def test_受けると言うサーバにだけ送り_届いたら手元から消す(self):
+        self.feed((0, "6750"), (1, "0"))
+        self.j.upload_once()  # 1 便目はサーバが曲線を受けるかまだ知らない
+        self.assertEqual(self.api.curves(), [])
+        self.assertTrue(self.j.upload_once())
+        self.assertEqual(len(self.api.curves()), 1)
+        self.assertEqual(self.j.store.unsent_curves(), [])
+        self.assertFalse(self.j.upload_once())
+
+    def test_旧いサーバには送らず_手元に溜めておく(self):
+        self.api.takes = False
+        self.feed((0, "6750"), (1, "0"))
+        for _ in range(3):
+            self.j.upload_once()
+        self.assertEqual(self.api.curves(), [])
+        self.assertEqual(len(self.j.store.unsent_curves()), 1)
+
+    def test_送れなければ残る(self):
+        self.feed((0, "6750"), (1, "0"))
+        self.j.upload_once()
+
+        def down(*_a, **_k):
+            raise URLError("down")
+        self.api.post = down
+        with self.assertRaises(URLError):
+            self.j.upload_once()
+        self.assertEqual(len(self.j.store.unsent_curves()), 1)
+
+    def test_曲線が書けなくても重さの記録は残り_writableは倒れない(self):
+        self.j.store.db.execute("DROP TABLE curves")
+        self.feed((0, "6750"))
+        with self.assertRaises(sqlite3.Error):
+            self.feed((1, "0"))
+        self.assertTrue(self.j.store.writable)
+        self.assertEqual(self.j.store.unsent()[0][0]["endedMs"], 1_800_000_001_000)
+
+    def test_管理者が消した日の曲線も手元から消す(self):
+        self.feed((0, "6750"), (1, "0"))
+        self.j.store.apply_purges([{"id": 1, "fromDay": None, "toDay": "2099-01-01", "purgedAtMs": 1_800_000_100_000}])
+        self.assertEqual(self.j.store.unsent_curves(), [])
 
 
 if __name__ == "__main__":
