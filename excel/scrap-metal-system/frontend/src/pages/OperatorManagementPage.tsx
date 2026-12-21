@@ -13,11 +13,12 @@ import PageShortcutDialog from '../components/PageShortcutDialog';
 import OperatorDetailPanel, { type DetailAction, type RecordsTab } from '../components/OperatorDetailPanel';
 import OperatorActionMenu from '../components/operators/OperatorActionMenu';
 import OperatorConfirmDialog from '../components/operators/OperatorConfirmDialog';
-import OperatorDrawer from '../components/operators/OperatorDrawer';
+import OperatorDrawer, { OPERATOR_DETAIL_LAYER } from '../components/operators/OperatorDrawer';
 import { ChangeRecordsTab, LoginRecordsTab } from '../components/operators/OperatorRecordTabs';
 import { RoleTag, RowTags, StatusPill, UnlockButton } from '../components/operators/OperatorBits';
 import { useI18n } from '../i18n/useI18n';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useBackClosesLayer } from '../hooks/useBackClosesLayer';
 import { useLayer } from '../hooks/useLayer';
 import { usePageShortcuts } from '../hooks/usePageShortcuts';
 import { OPERATOR_ADMIN_SHORTCUTS } from '../utils/operatorAdminShortcuts';
@@ -111,6 +112,8 @@ export default function OperatorManagementPage() {
   const counts = useMemo(() => statusCounts(operators), [operators]);
   const visible = useMemo(() => filterOperators(sorted, query, status), [sorted, query, status]);
   const openOp = openId == null ? null : operators.find(o => o.id === openId) ?? null;
+  const closeDrawer = useCallback(() => setOpenId(null), []);
+  useBackClosesLayer({ isOpen: openOp !== null, onClose: closeDrawer, token: OPERATOR_DETAIL_LAYER });
 
   /** ⋯ 菜单・詳細・快捷键の行き先は全部ここ */
   const runAction = (op: ManagedOperator, action: OperatorAction | DetailAction['kind'], initialRole?: TargetRole) => {
@@ -316,7 +319,7 @@ export default function OperatorManagementPage() {
       </div>
 
       {openOp && (
-        <OperatorDrawer title={openOp.name} mobile={isMobile} onClose={() => setOpenId(null)}>
+        <OperatorDrawer title={openOp.name} mobile={isMobile} onClose={closeDrawer}>
           {/* 人ごとに作り直す（抽屉を開いたまま別の人へ移っても、前の人の入力・状態を次の人へ持ち越さない・PR #1800 Codex P1） */}
           <OperatorDetailPanel
             key={openOp.id}

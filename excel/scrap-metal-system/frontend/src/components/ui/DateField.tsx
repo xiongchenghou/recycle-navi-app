@@ -794,7 +794,7 @@ export default function DateField(props: DateFieldProps) {
         }
       }}
       onKeyDown={e => onInputKeyDown(k, e)}
-      className={`h-full min-w-0 border-0 bg-transparent p-0 tabular-nums outline-none placeholder:text-content-tertiary ${k === 't' ? 'ml-1.5 w-[46px] flex-none max-md:w-14' : k === 'a' || k === 'b' ? 'w-0 flex-1 text-center' : 'w-0 flex-1'} ${disabled || readOnly ? 'cursor-not-allowed' : ''}`}
+      className={`h-full min-w-0 border-0 bg-transparent p-0 tabular-nums outline-none placeholder:text-content-tertiary ${k === 't' ? 'ml-1.5 w-[46px] flex-none max-md:w-14' : k === 'a' || k === 'b' ? 'w-0 flex-1 text-center max-md:w-[98px]' : 'w-0 flex-1 max-md:w-[98px]'} ${disabled || readOnly ? 'cursor-not-allowed' : ''}`}
     />
   );
 

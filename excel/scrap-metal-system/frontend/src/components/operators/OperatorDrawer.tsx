@@ -1,7 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../i18n/useI18n';
-import { useBackClosesLayer } from '../../hooks/useBackClosesLayer';
 import { isTopLayer } from '../../utils/layerStack';
 
 export const OPERATOR_DETAIL_LAYER = 'operator-detail';
@@ -9,7 +8,8 @@ export const OPERATOR_DETAIL_LAYER = 'operator-detail';
 /**
  * 操作員の詳細の入れ物（D 稿 ②⑥）。
  * PC: 右から 500px の浮き層（一覧の上に重ねる＝表の幅も行も 1px も動かない・111）。
- * 手機: 1 頁まるごと、上に「‹ 一覧」。戻る・Escape で閉じる（どちらも層の帳簿の一番上のときだけ）。
+ * 手機: 1 頁まるごと、上に「‹ 一覧」。Escape で閉じる（層の帳簿の一番上のときだけ）。
+ * 🔴 戻るは開閉を知っている頁が持つ（`useBackClosesLayer`）。ここで持つと × で閉じた瞬間に一緒に消え、積んだ履歴が残って次の戻るが空振りする。
  */
 export default function OperatorDrawer({ title, mobile, onClose, children }: {
   title: string;
@@ -18,7 +18,6 @@ export default function OperatorDrawer({ title, mobile, onClose, children }: {
   children: ReactNode;
 }) {
   const { t } = useI18n();
-  useBackClosesLayer({ isOpen: true, onClose, token: OPERATOR_DETAIL_LAYER });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
