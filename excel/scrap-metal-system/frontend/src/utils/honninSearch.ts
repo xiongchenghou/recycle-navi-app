@@ -333,8 +333,17 @@ export function detailCount(d: DetailFilters): number {
     .filter(Boolean).length;
 }
 
+/**
+ * 名前として探せる語が 1 つでも在るか。「株式会社」「(株)」だけは後端の比較用の鍵が空になり探せない
+ * （`NameSearchKey.tokens` と同じ規則: NFKC → 空白で分ける → 「・」と法人の語を落とす）。
+ */
+function hasNameToken(name: string): boolean {
+  return name.normalize('NFKC').split(/\s+/).some(w =>
+    ['・', '株式会社', '有限会社', '(株)', '(有)'].reduce((s, x) => s.split(x).join(''), w) !== '');
+}
+
 export type CriteriaProblem =
-  | 'empty' | 'filterOnly' | 'badRange' | 'badPhone' | 'badBirth' | 'badDocNo' | 'badSlipNo' | 'badPlate' | 'dateOrder';
+  | 'empty' | 'filterOnly' | 'badRange' | 'badPhone' | 'badBirth' | 'badDocNo' | 'badSlipNo' | 'badPlate' | 'badName' | 'dateOrder';
 
 /**
  * 検索箱（とその読み方）と詳しい条件から、後端へ送る条件を組む。
@@ -357,7 +366,10 @@ export function buildCriteria(
     if (a !== null) c.noFrom = a;
     if (b !== null) c.noTo = b;
   }
-  if (d.name.trim()) c.name = d.name.trim();
+  if (d.name.trim()) {
+    if (!hasNameToken(d.name)) return { problem: 'badName' };
+    c.name = d.name.trim();
+  }
   if (d.phone.trim()) {
     const p = parsePhone(d.phone);
     if (!p) return { problem: 'badPhone' };
@@ -422,7 +434,9 @@ export function buildCriteria(
         break;
       }
       case 'name':
-        c.name ??= query.trim();
+        if (c.name) break;
+        if (!hasNameToken(query)) return { problem: 'badName' };
+        c.name = query.trim();
         break;
       case 'plate': {
         const p = parsePlate(q);

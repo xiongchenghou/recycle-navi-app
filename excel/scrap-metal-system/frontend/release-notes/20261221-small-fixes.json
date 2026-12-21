@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-21",
+  "area": "other",
+  "visible": true,
+  "ja": "手機で期間の日付が最後まで見え、右の詳細を × で閉じた後も「戻る」が 1 回で効きます",
+  "zh": "手机上期间日期能完整显示；右侧详情用 × 关掉后，按一次返回就能回上一页",
+  "en": "Date ranges show in full on phones, and Back works on the first press after closing a side panel with ×"
+}

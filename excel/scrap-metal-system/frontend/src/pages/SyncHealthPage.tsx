@@ -735,7 +735,7 @@ export default function SyncHealthPage() {
           <span className="system-caption system-number text-xs text-content-tertiary tabular-nums">
             {t('syncHealth.trend.days', { count: rangeRows.length })}
           </span>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2 max-md:w-full">
             <DateField kind="range" size="l" from={rangeInput.from} to={rangeInput.to} max={today}
               ariaLabelFrom={t('syncHealth.trend.from')} ariaLabelTo={t('syncHealth.trend.to')}
               onChange={r => applyRange(r.from, r.to)} />

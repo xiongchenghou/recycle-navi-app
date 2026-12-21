@@ -601,3 +601,17 @@ describe('DateField 欄が消えるとき', () => {
     expect(onErrorChange).not.toHaveBeenCalled();
   });
 });
+
+describe('手機の幅（外側が中身の幅に縮む箱でも潰れない）', () => {
+  // jsdom は幅を測れない。実測（390px）: 自前の幅が無いと「2026/12/21」に 90px 要る欄が 25px まで縮んだ
+  it('🔴 期間と日時の日付の欄は、手機では自前の幅を持つ（縮むことはできる）', () => {
+    render(<><Range from="2026-12-01" to="2026-12-21" />
+      <DateField kind="datetime" testId="dt" ariaLabel="日時" value="2026-12-21T10:00" onChange={() => undefined} /></>);
+    for (const id of ['a', 'b', 'dt']) {
+      const c = screen.getByTestId(id).className;
+      expect(c, id).toContain('max-md:w-[98px]');
+      expect(c, id).toContain('min-w-0');
+      expect(c, id).toContain('flex-1');
+    }
+  });
+});

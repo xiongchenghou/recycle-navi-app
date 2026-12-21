@@ -184,6 +184,76 @@ describe('探して、人を選ぶ', () => {
   });
 });
 
+describe('会社の種類だけの名前', () => {
+  it('🔴 「株式会社」だけなら探しに行かず、画面の言葉で理由を言う', () => {
+    show();
+    search('株式会社');
+    expect(honninSearchApi.search).not.toHaveBeenCalled();
+    expect(screen.getByTestId('honnin-search').textContent).toContain('请再输入公司的名字');
+  });
+});
+
+describe('追い越された古い応答は捨てる', () => {
+  /** 答えを手で返す（どの順でも） */
+  const byHand = () => {
+    const waiting: { c: SearchCriteria; ok: (r: SearchResult) => void; ng: () => void }[] = [];
+    vi.mocked(honninSearchApi.search).mockImplementation(c => new Promise((res, rej) => {
+      waiting.push({ c, ok: r => res({ data: r } as never), ng: () => rej(new Error('x')) });
+    }) as never);
+    return waiting;
+  };
+  const C = person('P5', [5, 6], { plate: '横浜 300 あ 3333' });
+  const LIST = result([...ROWS, row(5, 'P5')], [A, B, C]);
+  const byPlate = (no: string) => people().find(b => b.textContent?.includes(no))!;
+  const listed = async () => {
+    const waiting = byHand();
+    show();
+    search('架空');
+    await act(async () => waiting[0].ok(LIST));
+    expect(shown()).toEqual([5, 4, 2, 1]);
+    return waiting;
+  };
+
+  it('🔴 消した後に前の検索が届いても（失敗しても）、最初の画面のまま', async () => {
+    for (const end of ['ok', 'ng'] as const) {
+      const waiting = byHand();
+      show();
+      search('架空');
+      fireEvent.click(screen.getByTestId('honnin-search-reset'));
+      const before = screen.getByTestId('honnin-search').innerHTML;
+      await act(async () => (end === 'ok' ? waiting[0].ok(LIST) : waiting[0].ng()));
+      expect(screen.getByTestId('honnin-search-idle')).toBeTruthy();
+      expect(screen.getByTestId('honnin-search').innerHTML).toBe(before);
+      cleanup();
+    }
+  });
+
+  it('🔴 前の人の分が先に届いても、まだ届いていない今の人の伝票を「これで全部」と出さない', async () => {
+    const waiting = await listed();
+    fireEvent.click(byPlate('1111'));
+    fireEvent.click(byPlate('3333'));
+    expect(waiting.map(w => w.c.slipIds)).toEqual([undefined, [1, 2, 3], [5, 6]]);
+    await act(async () => waiting[1].ok(result([row(1, 'X'), row(2, 'X'), row(3, 'X')], [A])));
+    expect(screen.queryByTestId('honnin-search-row-900005')).toBeNull();
+    await act(async () => waiting[2].ok(result([row(5, 'X'), row(6, 'X')], [C])));
+    expect(shown()).toEqual([6, 5]);
+    expect(checked()).toEqual([6, 5]);
+  });
+
+  it('🔴 前の人の取り寄せが後から失敗しても、今の人から引き戻さず、誤りも出さない', async () => {
+    const waiting = await listed();
+    fireEvent.click(byPlate('1111'));
+    fireEvent.click(byPlate('2222'));
+    expect(shown()).toEqual([4]);
+    await act(async () => undefined);   // 合計が届き終わるのを待つ
+    const before = screen.getByTestId('honnin-search').innerHTML;
+    await act(async () => waiting[1].ng());
+    expect(byPlate('2222').getAttribute('aria-pressed')).toBe('true');
+    expect(checked()).toEqual([4]);
+    expect(screen.getByTestId('honnin-search').innerHTML).toBe(before);
+  });
+});
+
 describe('紙を画面の中で見る', () => {
   beforeEach(() => { answer(() => result(ROWS, [A, B])); });
   const pressView = async (no = 900004) => {
