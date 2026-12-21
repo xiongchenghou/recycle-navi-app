@@ -97,6 +97,8 @@ button{font:inherit}
 
 
 /* 売鉄を送る（裁定 307）。結果の枠は送る釦の下に 1 つ・上は動かさない（111） */
+/* 開単の断り: 出ても下の結果・ボタンを動かさない（裁定 111）→ 狭い面板で折れる 2 行ぶんをいつも取る */
+.sl-no{line-height:1.4;min-height:2.8em}
 .sl-res{display:grid;gap:6px;margin-top:10px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--card)}
 .sl-res[hidden]{display:none}
 .sl-res>b{font-size:17px}

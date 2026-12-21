@@ -58,7 +58,6 @@ export function createSalePanel(o: { api: Api; toLogin: () => void; operatorName
     const kept = !$('sl-res').hidden && $('sl-res-p').textContent !== SALE_NO_KAITAN;
     if (!kept) return paint({ k: 'notSent', reason: SALE_NO_KAITAN });
     $('sl-no').textContent = SALE_NO_KAITAN;
-    $('sl-no').hidden = false;
   }
 
   async function finish(out: Awaited<ReturnType<typeof sender.send>> | null) {
@@ -73,7 +72,7 @@ export function createSalePanel(o: { api: Api; toLogin: () => void; operatorName
   async function send() {
     if (running) return;
     running = true;
-    $('sl-no').hidden = true;
+    $('sl-no').textContent = '';
     try {
       paint({ k: 'sending' });
       let read;
@@ -102,7 +101,7 @@ export function createSalePanel(o: { api: Api; toLogin: () => void; operatorName
   async function resend() {
     if (running) return;
     running = true;
-    $('sl-no').hidden = true;
+    $('sl-no').textContent = '';
     try {
       paint({ k: 'sending', rows: sender.pending()?.body.rows.length });
       await finish(await sender.resend(() => paint({ k: 'sending', retry: true })));

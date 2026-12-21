@@ -121,7 +121,6 @@ describe('送信の状態が出ているときに「開単」を押しても、�
     expect(show).toHaveBeenCalledTimes(1);
     expect(res()).toBe(before);
     expect(($('sl-send') as HTMLButtonElement).disabled).toBe(true);
-    expect($('sl-no').hidden).toBe(false);
     expect($('sl-no').textContent).toBe(REASON);
   });
 
@@ -137,7 +136,7 @@ describe('送信の状態が出ているときに「開単」を押しても、�
     btn.click(); await flush();
     expect(sync.mock.calls.length).toBeGreaterThan(n);
     expect(new Set(sync.mock.calls.map((c) => c[0].snapshotId)).size).toBe(1);
-    expect($('sl-no').hidden).toBe(true);
+    expect($('sl-no').textContent).toBe('');
   });
 
   it('送り終わった結果も残る。もう一度押しても断りは 1 行のまま', async () => {
@@ -148,6 +147,22 @@ describe('送信の状態が出ているときに「開単」を押しても、�
     await press(cmds.openBig); await press(cmds.fixSelected);
     expect(res()).toBe(before);
     expect($('sl-no').textContent).toBe(REASON);
+  });
+
+  it('断りの行は初めから場所を取り、出ても消えても下の結果とボタンを動かさない（裁定 111）', async () => {
+    const { cmds } = setup({ sync: async () => { throw new TypeError('Failed to fetch'); } });
+    const no = $('sl-no');
+    const shape = () => [no.hidden, no.className, no.getAttribute('style')];
+    const first = shape();
+    expect(no.hidden).toBe(false);
+    $('sl-send').click(); await flush();
+    await press(cmds.openBig);
+    expect(no.textContent).toBe(REASON);
+    expect(shape()).toEqual(first); // 変わるのは文字だけ
+    // 一番狭い面板で 2 行に折れる → いつも 2 行ぶん
+    const css = /\.sl-no\{([^}]*)\}/.exec(read('style.css'))?.[1] ?? '';
+    const lh = Number(/line-height:([\d.]+)/.exec(css)?.[1]);
+    expect(Number(/min-height:([\d.]+)em/.exec(css)?.[1])).toBeGreaterThanOrEqual(lh * 2);
   });
 
   it('ログイン切れで止まった: 開単を押した後でも、ログインし直せば自動で送る', async () => {
