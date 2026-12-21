@@ -148,7 +148,7 @@ export function CounterNextAction({ target, disabled = false, paused = false, la
         && event.target.closest('button')?.getAttribute('data-testid') === target) setHandled(true);
     }}>
     {/* 席を常に取る（1 行を持つ釦だけ）。合図が消えたときに釦を飛ばさず、画布の上にも重ねない。 */}
-    {actionKey && <p data-no-jump="reserved" className="counter-next-action__hint" aria-live="polite" aria-atomic="true"
+    {actionKey && <p data-no-jump="reserved" className="counter-next-action__hint" lang={locale} aria-live="polite" aria-atomic="true"
       aria-hidden={!ready && !shownReason}>
       <span>{shownReason ? t(shownReason.key, shownReason.params) : t('counterTablet.nextAction.press', { action: t(labelKey ?? actionKey) })}</span>
     </p>}

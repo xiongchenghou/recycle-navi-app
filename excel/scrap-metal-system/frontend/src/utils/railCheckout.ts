@@ -12,6 +12,7 @@
  */
 import type { TranslateParams, TranslationKey } from '../i18n';
 import type { HandOverBox, PayBreakdown } from './slipCashAdjustments';
+import { cashPrepLabelKey, type CashPrep } from './counterCashPrep';
 import { isLockedVisualState, type LockedToolbarActions, type TabVisualState } from './slipTabState';
 import { printCueWaitingKey } from './printCue';
 import type { SlipExit } from './slipExit';
@@ -56,6 +57,8 @@ export interface RailMoneyRow {
 export interface RailMoney {
   tone: RailMoneyTone;
   label: string;
+  /** 客が署名に入った合図。見出しの字だけ替わる（`counterCashPrep`） */
+  prep?: CashPrep | null;
   /** 見出しの右の小札（無ければ null） */
   em: string | null;
   /** 大きな数（字）。現金なし・上限超過のときは big=null で bigText を出す */
@@ -92,6 +95,8 @@ export interface RailCheckoutInput {
   bundleTotal: number | null;
   breakdown: PayBreakdown | null;
   box: HandOverBox;
+  /** 客が署名に入った合図（`counterCashPrep`・無ければ今までどおり） */
+  prep?: CashPrep | null;
   /** 扣税の前の額（無ければ null） */
   beforeDeduction: number | null;
   amountOverflow: boolean;
@@ -203,7 +208,8 @@ function moneyOf(i: RailCheckoutInput, t: T): RailMoney {
     : box.kind === 'none' ? t('slip.totalBreakdown.noCash', { method: methodLabel })
       : box.kind === 'collect' ? t(done ? 'slip.rail.money.collected' : 'slip.totalBreakdown.collectLabel')
         : done ? t('slip.rail.money.gave')
-          : bundled ? t('slip.totalBreakdown.giveBundleLabel') : t('slip.totalBreakdown.giveLabel');
+          : i.prep ? t(cashPrepLabelKey(i.prep, bundled))
+            : bundled ? t('slip.totalBreakdown.giveBundleLabel') : t('slip.totalBreakdown.giveLabel');
   const deductEm = i.breakdown
     ? (i.breakdown.stamp != null && i.breakdown.gomi != null ? 'slip.rail.money.emStampGomi'
       : i.breakdown.stamp != null ? 'slip.rail.money.emStamp' : 'slip.rail.money.emGomi') as TranslationKey
@@ -217,7 +223,7 @@ function moneyOf(i: RailCheckoutInput, t: T): RailMoney {
     : box.kind === 'none' ? 'none' : box.kind === 'collect' ? 'collect' : 'pay';
   const big = bigAmount == null ? null : yen(bigAmount);
   return {
-    tone, label, em, big, bigText: big == null ? t('slip.rail.money.noCash') : null, bigSub: null,
+    tone, label, prep: tone === 'pay' ? i.prep ?? null : null, em, big, bigText: big == null ? t('slip.rail.money.noCash') : null, bigSub: null,
     tier: big == null ? 72 : railDigitTier(big), rows,
   };
 }

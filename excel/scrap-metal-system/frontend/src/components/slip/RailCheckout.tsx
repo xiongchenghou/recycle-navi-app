@@ -59,7 +59,7 @@ export default function RailCheckout({
         </span>
       </div>
 
-      <div className="rail-co__money" data-tone={money.tone} data-testid="rail-money" data-tour="total-amount">
+      <div className="rail-co__money" data-tone={money.tone} data-prep={money.prep ?? undefined} data-testid="rail-money" data-tour="total-amount">
         <div className="rail-co__money-label">
           <span>{money.label}</span>
           {money.em && <em>{money.em}</em>}

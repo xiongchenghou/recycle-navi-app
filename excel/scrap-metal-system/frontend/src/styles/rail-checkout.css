@@ -78,6 +78,11 @@
   white-space: nowrap; font-size: 16px; font-weight: 800; color: var(--m-label);
 }
 .rail-co__money-label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 客が署名に入った合図（大王 2026-12-21）: 見出しの字の地だけ塗る。広げた分は同じ幅の負の余白で打ち消す（111） */
+.rail-co__money[data-prep] .rail-co__money-label > span { margin: 0 -6px; padding: 0 6px; border-radius: 6px; background: #1a7f37; color: #fff; }
+.rail-co__money[data-prep='changed'] .rail-co__money-label > span { background: #8a4d00; }
+.dark .rail-co__money[data-prep] .rail-co__money-label > span { background: #30d158; color: #06210f; }
+.dark .rail-co__money[data-prep='changed'] .rail-co__money-label > span { background: #ffb340; color: #2a1a00; }
 .rail-co__money-label em { flex: 0 0 auto; font-style: normal; font-size: 12.5px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: rgba(0, 0, 0, .06); color: #48484a; }
 .rail-co__money[data-tone='done'] .rail-co__money-label em { background: #e9f6ed; color: #1a7f37; }
 .dark .rail-co__money-label em { background: rgba(255, 255, 255, .1); color: #d1d1d6; }

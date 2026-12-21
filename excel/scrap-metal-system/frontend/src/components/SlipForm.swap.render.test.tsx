@@ -269,3 +269,37 @@ describe('渡した後に「個人／法人」を直す', () => {
     expect(screen.queryByTestId('zone-swap')).toBeNull();
   });
 });
+
+/**
+ * 客が署名に入ったら、同じ格の見出しで「先に用意できます」と言う（大王 2026-12-21 第 3 批）。
+ * 出す・出さないの判断は `utils/counterCashPrep.test.ts`。ここは受付 → 見出し → 額の変わり目の配線だけ。
+ */
+describe('署名に入ったら現金を先に用意できると言う', () => {
+  const box = () => screen.getByTestId('rail-money');
+  const label = () => box().querySelector('.rail-co__money-label > span')!.textContent;
+  const feed = (over: Record<string, unknown>) => act(() => stripCallbacks.read!({ ...live(over), id: oldId } as never));
+  const row = (amount: string, grossWeight = '5') => [{ productId: 7, productName: 'テスト鉄', amount, netWeight: grossWeight, unitPrice: '1000', grossWeight, emptyWeight: '', dustRate: '', weightDeduction: '' }];
+  const amountIs = (n: number, items = row(String(n), String(n / 1000))) => act(() => store().updateTabFields(tabId, { customerId: 38, items: items as never, totalAmount: n, taxAmount: 0, paymentMethod: 'CASH' }));
+
+  it('🔴 署名の頁で見出しが替わり、客へ送った後に額が変わったらそう言う。格も額の字も 1 つのまま', async () => {
+    await handOver(); amountIs(5000);
+    feed({ step: 'PROFILE' });
+    expect(label()).toBe('お渡しする現金'); expect(box().dataset.prep).toBeUndefined();
+    feed({ step: 'SIGNATURE' });
+    expect(label()).toBe('先に用意できます'); expect(box().dataset.prep).toBe('ready');
+    expect(box().textContent).toContain('¥5,000');
+    amountIs(6000);
+    expect(label(), 'まだ送っていない間は打ち足しただけ').toBe('先に用意できます');
+    feed({ step: 'DETAILS', signedAt: '2026-12-21T10:00:00', details: { rev: 'r1', total: 6000 } });
+    amountIs(8000);
+    expect(label()).toBe('金額が変わりました'); expect(box().dataset.prep).toBe('changed');
+    expect(box().textContent).toContain('¥8,000');
+    expect(screen.getAllByTestId('slip-handover-amount')).toHaveLength(1);
+  });
+
+  it('品名だけ入れた行が残っている間は言わない', async () => {
+    await handOver(); amountIs(5000, [...row('5000'), { ...row('')[0], grossWeight: '', unitPrice: '', productName: '打ちかけ' }]);
+    feed({ step: 'SIGNATURE' });
+    expect(box().dataset.prep).toBeUndefined();
+  });
+});

@@ -26,6 +26,19 @@ const SLIP: CounterDrinkNotice = { pay: 'SLIP', cue: 'p17_drink_slip', textKey: 
 const props = { items: ITEMS as never, total: '¥18,600', onConfirm: vi.fn(), onBack: vi.fn() };
 
 describe('正中の大枠', () => {
+  it('英語だけ 1 行目を小さくして 1 行に収める（折り返すと「伝票とお金」の行が枠の外へ切れる）', () => {
+    const sizeOf = (locale: 'ja-JP' | 'zh-CN' | 'en-US') => {
+      useLayoutStore.setState({ locale });
+      render(<DetailsFace {...props} awaitingPc drinkNotice={CASH} drinkBigBox onDrinkBigBoxClosed={() => {}} />);
+      const size = screen.getByTestId('counter-drink-big-line1').style.fontSize;
+      cleanup();
+      return size;
+    };
+    expect(sizeOf('ja-JP')).toBe('38px');
+    expect(sizeOf('zh-CN')).toBe('38px');
+    expect(sizeOf('en-US')).toBe('31px');
+  });
+
   it('776×640 の枠に 640×480 の無音・自動・その場再生の動画、2 行の大字は声と同じ言葉', () => {
     render(<DetailsFace {...props} awaitingPc drinkNotice={CASH} drinkBigBox onDrinkBigBoxClosed={() => {}} />);
     const box = screen.getByTestId('counter-drink-big-box');

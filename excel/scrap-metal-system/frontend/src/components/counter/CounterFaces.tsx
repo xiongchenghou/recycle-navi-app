@@ -98,6 +98,8 @@ import { COUNTER_DRINK_BAND_HEIGHT, CounterDrinkBand } from './CounterDrinkBand'
 import { CounterDrinkBigBox } from './CounterDrinkBigBox';
 import type { CounterDrinkNotice, CounterDrinkPay } from '../../utils/counterDrinkPerk';
 import { type CounterOffSlipLine } from '../../utils/counterStampLine';
+import { counterReceiveView } from '../../utils/counterReceiveView';
+import { CounterReceiveFace } from './CounterReceiveFace';
 import { counterReceipt, type CounterReceipt, type CounterReceiptSlot } from '../../utils/counterReceipt';
 import { CounterPerkBand, CounterPerkOverlay, type CounterPerkView } from './CounterPerkTray';
 import { counterDetailsWaiting, counterProfileOkReason } from '../../utils/counterDisabledReason';
@@ -339,7 +341,9 @@ export function FaceLayout({
             <div className="flex min-w-0 shrink-0 items-center gap-3.5" style={{ height: titleRowH }}>
               {heading}
               <div className="counter-face-in counter-stagger-1 shrink-0">{titleInline}</div>
-              {titleAside && <div className="counter-face-in counter-stagger-1 ml-auto min-w-0">{titleAside}</div>}
+              {/* 縮むのは片方だけ: 見出し（2 行まで折れる名前）が縮む便で右も縮めると、縮まない釦が画面の右端からはみ出す
+                  （英語の種別 3 釦が 22px 切れていた・2026-12-21 実測） */}
+              {titleAside && <div className={`counter-face-in counter-stagger-1 ml-auto ${titleStyle?.flexShrink === 1 ? 'shrink-0' : 'min-w-0'}`}>{titleAside}</div>}
             </div>
           );
         }
@@ -2437,6 +2441,9 @@ export function ContactFace({
   );
 }
 
+/** 携帯電話の頭 3 桁（鍵盤の近道） */
+const PHONE_PREFIXES = ['090', '080', '070'] as const;
+
 export function PhonePad({
   value, onChange, onClose, titleKey, onSkip,
 }: {
@@ -2544,8 +2551,9 @@ export function PhonePad({
         </button>
       </div>
         {/* 番号は鍵盤と同じ幅で左揃え。狭い画面でも戻る釦に幅を奪われない。 */}
+        <div className="relative mx-auto w-full max-w-[720px]">
         <p
-          className="mx-auto min-h-[56px] w-full max-w-[720px] break-all text-left text-[clamp(1.5rem,4vw,3rem)] font-bold leading-tight tracking-wide"
+          className="min-h-[56px] w-full break-all text-left text-[clamp(1.5rem,4vw,3rem)] font-bold leading-tight tracking-wide"
           data-testid="counter-phone-value"
         >
           {/* 🔴 打っている最中も区切りが入る（③・大王の指摘 2026-09-17:
@@ -2554,6 +2562,20 @@ export function PhonePad({
           {formatJapanesePhone(digits)
             || <span className="text-neutral-300">{t('counterTablet.phone.placeholder')}</span>}
         </p>
+        {/* 携帯の頭 3 桁を 1 回で（大王 2026-12-21・12 押しが 10 押し）。空のときだけ番号の行の右端に浮かべる —— 行を足さないので
+            鍵の高さも 1 画面の収まりも変わらない（裁定 111・counterPhonePadFit.ts）。会社の電話には出さない（市外局番が多い） */}
+        {!titleKey && digits === '' && (
+          <div className="absolute inset-y-0 right-0 flex items-center gap-2" role="group" aria-label={t('counterTablet.phone.prefixes')} data-testid="counter-phone-prefixes">
+            {PHONE_PREFIXES.map(prefix => (
+              <button key={prefix} type="button" data-testid={`counter-phone-prefix-${prefix}`}
+                onClick={() => { if (latestDigits.current === '') pressDigit(prefix); }}
+                className="counter-press h-[52px] w-16 rounded-2xl border-2 border-[#0071e3] bg-white text-xl font-bold tabular-nums text-[#0071e3] sm:w-24 sm:text-2xl">
+                {prefix}
+              </button>
+            ))}
+          </div>
+        )}
+        </div>
       {/* 横置きでは幅を使い、低い窓ではキー高を縮める。画面全体のスクロールは残す。 */}
       <div className="mx-auto mt-3 grid w-full max-w-[720px] grid-cols-3 gap-3" data-testid="counter-phone-keys">
         {KEYS.map((k, i) =>
@@ -3002,7 +3024,14 @@ export function DetailsFace({
   onReviewShown,
   priceNotify = null,
   withdrawn = false,
+  receive = null,
 }: {
+  /**
+   * 「確定する」の後を「お受け取り」画面にする便だけ渡す（大王 2026-12-21・裁定 232／264 の改め）。拆単・販売・古い特典は渡さない／
+   * 出さない（判断は utils/counterReceiveView.ts）。firstVisit は後端の答え（分からなければ null）。
+   * detailsHeld は特典の頁の「明細を見る」で下を見ている間 —— 釦の字どおり明細の表を出し、戻る釦は特典の側の 1 つだけにする
+   */
+  receive?: { firstVisit: boolean | null; detailsHeld?: boolean } | null;
   /** 係員が明細を撤回したまま（大王 2026-11-25）。明細が無い間の 2 か所の字を橙の「係員が明細を直しています」へ */
   withdrawn?: boolean;
   /** 主釦の字（拆単 B2 は署名の前に見るので「この内容でご署名へ」） */
@@ -3155,6 +3184,17 @@ export function DetailsFace({
   const titleAsideTaken = topNotice ?? (forgetReminder ? <CounterForgetStrip showSub={layout.stripSub} showArt={layout.stripArt} /> : undefined);
   const priceChip = priceNotify?.kind === 'chip' && priceNotifyChipSeatFree({ chipOn: true, asideTaken: titleAsideTaken != null });
   const [pricePopOpen, setPricePopOpen] = useState(false);
+  const closing = closingPay ?? (paymentMethod === 'CASH' ? 'CASH' : 'SLIP');
+  const receiveView = counterReceiveView({
+    confirmed: awaitingPc && receive != null, slipType: summary?.slipType, total: showTotal ? total : undefined, receipt, pay: closing, autoCloseSeconds,
+    bandTaken: perk != null || backToMachine != null, drink: drinkNotice != null, drinkBigBox,
+    priceCard: priceNotify?.kind === 'card', review: reviewUrl != null, firstVisit: receive?.firstVisit ?? null,
+  });
+  /* 「明細を見る」を押したか。PC が送り直して確定がやり直しになったら最初から */
+  const [receiveDetails, setReceiveDetails] = useState<'never' | 'open' | 'closed'>('never');
+  useEffect(() => { if (!awaitingPc) setReceiveDetails('never'); }, [awaitingPc]);
+  const receiveShown = receiveView != null && receiveDetails !== 'open' && receive?.detailsHeld !== true;
+  const closingLine = counterDetailsClosingLine({ autoCloseSeconds, pay: closing, slipType: summary?.slipType });
   return (
     <div ref={pageRef} className="relative h-full min-h-0 w-full">
     {priceChip && pricePopOpen && priceNotify && (
@@ -3162,8 +3202,9 @@ export function DetailsFace({
         onClose={() => setPricePopOpen(false)} />
     )}
     <FaceLayout
-      title={t('counterTablet.details.title')}
-      titleStyle={layout.narrow ? { fontSize: 18 } : undefined}
+      title={receiveShown ? `✓ ${t('counterTablet.details.confirmed')}` : t('counterTablet.details.title')}
+      titleTestId={receiveShown ? 'counter-details-confirmed' : undefined}
+      titleStyle={{ ...(layout.narrow ? { fontSize: 18 } : {}), ...(receiveShown ? { color: '#15803d' } : {}) }}
       titleRowH={layout.headH}
       padY={layout.padY}
       tightGap
@@ -3209,7 +3250,9 @@ export function DetailsFace({
       titleInline={
         /* 🔴 11-01 方案 D の青字を見出しの隣へ（裁定 232〔仮番〕①）。届く前は同じ席の字だけが替わる（裁定 111）。税の区分は表頭 */
         <span className="whitespace-nowrap" style={{ fontSize: layout.narrow ? 13.5 : 18 }}>
-          {items.length > 0
+          {receiveShown
+            ? <span className="font-semibold text-[#1d1d1f]" data-testid="counter-receive-thanks">{t('counterTablet.details.thanks')}</span>
+            : items.length > 0
             /* 明細の見た目改善 G（大王 11-24・裁定 172 の青い太字を改める）: 青は「▼」だけ、文は黒の中太 */
             ? <span className="font-semibold text-[#1d1d1f]" data-testid="counter-details-look-here"><span className="text-[#0071e3]">▼ </span>{t('counterTablet.details.lookHere', { n: items.length })}</span>
             : !withdrawn && weighingItems != null && weighingItems > 0
@@ -3247,13 +3290,14 @@ export function DetailsFace({
           /* 🔴 明細 v2（10-18 D 草稿・大王「可以，就照这个做」）: 上の見出しと下の合計・確認釦は動かさず、
              <b>この箱の中の表だけが滾る</b>。表頭は貼り付く。入らない行は隠さず「▼ 下にあと N 品目」と数で言う
              （6 行しか見えないのに何も出ず、客が 6 品だと思った・D の検収 P1）。 */
-          <div className="relative flex h-full min-h-0 flex-col gap-2">
-            {/* 裁定 280〔仮番〕: 待つ間は表の上に同じ寸法で重ねる（表は測ったまま下に居る・外したら元の表がそのまま見える） */}
-            {awaitingPc && reviewUrl && priceNotify?.kind !== 'card' && (
+          <div className="relative flex h-full min-h-0 flex-col gap-2" inert={receiveShown}>
+            {/* 裁定 280〔仮番〕: 待つ間は表の上に同じ寸法で重ねる（表は測ったまま下に居る・外したら元の表がそのまま見える）。
+                「お受け取り」画面の便は右の席に出すので、ここでは重ねない（「明細を見る」で表が見えなくなる・表示を 2 回数える） */}
+            {awaitingPc && reviewUrl && priceNotify?.kind !== 'card' && receiveView == null && (
               <div className="absolute inset-0 z-[5]"><CounterReviewAskCard url={reviewUrl} narrow={layout.narrow} onShown={onReviewShown} /></div>
             )}
             {/* 裁定 306〔仮番〕第③便: 価格のお知らせのカードも同じ席に同じ寸法で（口コミより優先・表はその下に測ったまま居る） */}
-            {priceNotify?.kind === 'card' && (
+            {priceNotify?.kind === 'card' && receiveView == null && (
               <div className="absolute inset-0 z-[5]">
                 <CounterPriceNotifyCard phoneMasked={priceNotify.phoneMasked} sw={priceNotify.sw} covered={priceNotify.covered}
                   onToggle={priceNotify.onToggle} onShown={priceNotify.onShown} />
@@ -3417,7 +3461,7 @@ export function DetailsFace({
           {/* 他の頁と同じ席・同じ寸法。桁数に左右されない */}
           <div className="relative" style={{ '--counter-primary-h': `${layout.primaryH}px` } as React.CSSProperties}>
           {/* 飲み物・特典の帯のときは同じ秒読みを帯の右下へ浮かせる（帯の中身は 1px も動かさない・裁定 111） */}
-          {awaitingPc && (perk || drinkNotice) && autoCloseSeconds != null && (
+          {awaitingPc && receiveView == null && (perk || drinkNotice) && autoCloseSeconds != null && (
             <span className="pointer-events-none absolute bottom-1.5 right-3 z-10 rounded-full bg-white/90 px-2 text-sm font-semibold tabular-nums text-neutral-700"
                   data-testid="counter-details-closes-in-pill">
               {t('counterTablet.details.closesIn', { n: autoCloseSeconds })}
@@ -3428,6 +3472,21 @@ export function DetailsFace({
               /* 盆が開いている間（開場・盆・大きく）も帯は同じ高さで置いておく —— 重ねた層を閉じたとき表が動かない */
               perk.flow.phase === 'band' ? <CounterPerkBand {...perk} />
                 : <div className="rounded-2xl bg-white" style={{ height: COUNTER_DRINK_BAND_HEIGHT }} aria-hidden data-testid="counter-perk-band-slot" />
+            ) : receiveView ? (
+              /* 「明細を見る」の間の席: 待つ一行（48px）＋戻る釦。席の高さは確定前と同じ（裁定 111）。上に画面が載っている間は空けておく */
+              <div className="flex flex-col justify-end" style={{ height: COUNTER_DRINK_BAND_HEIGHT }} data-confirmed-seat>
+                {!receiveShown && (<>
+                  <p role="status" aria-live="polite" data-testid="counter-details-closing-line"
+                    className={`flex h-12 items-center justify-center overflow-hidden text-center font-semibold leading-tight tabular-nums text-neutral-700 ${layout.narrow ? 'text-base' : 'text-xl'}`}>
+                    {t(closingLine.key, closingLine.params)}
+                  </p>
+                  <button type="button" onClick={() => setReceiveDetails('closed')} data-testid="counter-receive-back"
+                    className={`counter-press w-full rounded-2xl border-2 border-[#0071e3] bg-white px-3 text-2xl font-bold text-[#0071e3] ${receive?.detailsHeld ? 'invisible' : ''}`}
+                    style={{ height: 'var(--counter-primary-h, 72px)' }}>
+                    {t('counterTablet.receive.back')}
+                  </button>
+                </>)}
+              </div>
             ) : awaitingPc && drinkNotice ? (
               <CounterDrinkBand notice={drinkNotice} quiet={drinkBigBox} />
             ) : awaitingPc ? (
@@ -3443,7 +3502,7 @@ export function DetailsFace({
                   <span className="ml-3 text-xl font-normal">{t('counterTablet.details.thanks')}</span>
                 </p>
                 <p className="text-xl leading-snug tabular-nums text-neutral-700" data-testid="counter-details-closing-line">
-                  {(() => { const l = counterDetailsClosingLine({ autoCloseSeconds, pay: closingPay ?? (paymentMethod === 'CASH' ? 'CASH' : 'SLIP'), slipType: summary?.slipType }); return t(l.key, l.params); })()}
+                  {t(closingLine.key, closingLine.params)}
                 </p>
               </div>
               </div>
@@ -3467,6 +3526,21 @@ export function DetailsFace({
         </>
       }
     />
+    {receiveShown && receiveView && (
+      <CounterReceiveFace view={receiveView} top={layout.padY + layout.headH + 1} colW={pageBox?.width ?? 984} narrow={layout.narrow}
+        note={receiveView.amount !== total && receipt.note
+          ? (receipt.note.key === 'stamp' ? t('counterTablet.details.stampLine', { stamp: receipt.note.stamp, pay: receipt.note.pay })
+            : t(`counterTablet.details.receipt.note.${receipt.note.key}`, receipt.note))
+          : undefined}
+        pop={receiveDetails === 'never'} drink={drinkNotice} drinkQuiet={drinkBigBox}
+        side={receiveView.side === 'price' && priceNotify ? (
+          <CounterPriceNotifyCard side phoneMasked={priceNotify.phoneMasked} sw={priceNotify.sw} covered={priceNotify.covered}
+            onToggle={priceNotify.onToggle} onShown={priceNotify.onShown} />
+        ) : receiveView.side === 'review' && reviewUrl ? (
+          <CounterReviewAskCard side url={reviewUrl} narrow={layout.narrow} onShown={onReviewShown} />
+        ) : undefined}
+        onSeeDetails={() => { setPricePopOpen(false); setReceiveDetails('open'); }} />
+    )}
     {awaitingPc && perk && <CounterPerkOverlay {...perk} />}
     {awaitingPc && drinkNotice && drinkBigBox && (
       <CounterDrinkBigBox pay={drinkNotice.pay} onClosed={() => onDrinkBigBoxClosed?.()} />

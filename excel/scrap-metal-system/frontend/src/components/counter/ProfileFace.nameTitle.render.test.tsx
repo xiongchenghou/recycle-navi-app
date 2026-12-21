@@ -61,6 +61,16 @@ describe('個人の確認頁', () => {
     expect(empty).toBe('64px');
   });
 
+  it('🔴 長い名前が折れても種別の 3 釦は縮めない（英語で右端の釦が画面からはみ出していた・2026-12-21）', () => {
+    useLayoutStore.setState({ locale: 'en-US' });
+    render(<ProfileFace {...base} name="グエン ヴァン ミホン アレクサンドル クリストファー" />);
+    expect(title().style.fontSize).toBe('26px');
+    expect(title().style.flexShrink).toBe('1');
+    const seat = screen.getByTestId('counter-kind-options').parentElement as HTMLElement;
+    expect(seat.classList.contains('shrink-0')).toBe(true);
+    expect(seat.classList.contains('min-w-0')).toBe(false);
+  });
+
   it('署名し直し・印刷後の帯が出ている便は今までの見出し', () => {
     render(<ProfileFace {...base} resignNotice={{ kind: 'printed' }} />);
     expect(title().textContent).toBe('ご確認ください');

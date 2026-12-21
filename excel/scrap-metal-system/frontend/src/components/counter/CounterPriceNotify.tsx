@@ -83,7 +83,9 @@ function Dot() {
  * 明細の表の席に重ねるカード（親が `absolute inset-0` で席の寸法を渡す・下の帯と合計は 1px も動かない＝裁定 111）。
  * 「聞いた」は隠れずに 5 秒載ったときだけ 1 回（covered の間は数え直し）。
  */
-export function CounterPriceNotifyCard({ phoneMasked, sw, covered, onToggle, onShown }: {
+export function CounterPriceNotifyCard({ phoneMasked, sw, covered, onToggle, onShown, side = false }: {
+  /** 「お受け取り」画面の右の席（細長い）。<b>文は 1 字も変えない</b> —— 同意した文言の版（PRICE_NOTIFY_TEXT_VERSION）が同じなので */
+  side?: boolean;
   phoneMasked: string | null;
   sw: PriceNotifySwitch;
   covered: boolean;
@@ -101,6 +103,52 @@ export function CounterPriceNotifyCard({ phoneMasked, sw, covered, onToggle, onS
   const line = priceNotifyLine(sw);
   const tone = LINE_TONE[line];
   const canToggle = priceNotifyCanToggle(sw);
+  const bigSwitch = (w: number, h: number) => (
+    <BigSwitch s={sw} w={w} h={h} knob={h - 12} disabled={!canToggle} label={t('counterTablet.priceNotify.switch')}
+      testId="counter-price-notify-switch" onPress={() => { trackCounterUx('TAP', 'price-notify-switch'); onToggle(); }} />
+  );
+  if (side) {
+    return (
+      <div className="counter-face-in flex w-full flex-col gap-3 rounded-[20px] border bg-white"
+        style={{ borderColor: '#d2d2d7', padding: '18px 18px 16px' }}
+        data-testid="counter-price-notify-card" data-side="yes" role="region" aria-label={t('counterTablet.priceNotify.title1') + t('counterTablet.priceNotify.title2')}>
+        <div className="flex flex-wrap items-center gap-2 text-[15px]">
+          <span className="rounded-full bg-[#f5f5f7] px-3 py-0.5 font-semibold text-[#6e6e73]">{t('counterTablet.priceNotify.tag')}</span>
+          <span className="font-semibold text-[#6e6e73]">{t('counterTablet.priceNotify.for')}</span>
+        </div>
+        <p className="text-[21px] font-extrabold leading-snug text-[#1d1d1f]" data-testid="counter-price-notify-title">
+          {t('counterTablet.priceNotify.title1')}<br />{t('counterTablet.priceNotify.title2')}
+        </p>
+        <ul className="flex flex-col gap-1 text-[16px] leading-snug text-[#1d1d1f]">
+          <li className="flex flex-wrap items-baseline gap-x-2">
+            <span>
+              {t('counterTablet.priceNotify.to')}{' '}
+              <b className="tabular-nums" data-testid="counter-price-notify-phone">{phoneMasked ?? '—'}</b>
+            </span>
+            {/* 折り返すときは注記ごと次の行へ（「番／号」と 1 字だけ残さない） */}
+            <span className="text-[14px] text-[#6e6e73]">{t('counterTablet.priceNotify.toNote')}</span>
+          </li>
+          <li>{t('counterTablet.priceNotify.max')}</li>
+          <li style={{ textWrap: 'balance' }}>{t('counterTablet.priceNotify.stop')}</li>
+        </ul>
+        <div className="flex items-center justify-between gap-3 rounded-[16px] bg-[#f5f5f7] px-4 py-3">
+          <span className="flex min-w-0 flex-col">
+            <span className="text-[22px] font-extrabold leading-tight text-[#1d1d1f]">{t('counterTablet.priceNotify.switch')}</span>
+            <span className="text-[17px] font-bold" style={{ color: sw.value ? '#1a7f37' : '#6e6e73' }}>
+              {sw.value ? t('counterTablet.priceNotify.on') : t('counterTablet.priceNotify.off')}
+            </span>
+          </span>
+          {bigSwitch(124, 70)}
+        </div>
+        {/* 状態の一行は 2 行ぶんの席に固定（字と色だけ替わる＝裁定 111） */}
+        <div aria-live="polite" data-testid="counter-price-notify-line" data-line={line}
+          className="flex shrink-0 items-center rounded-xl px-4 text-[15px] font-semibold leading-snug"
+          style={{ height: 56, background: tone.bg, color: tone.fg }}>
+          <span style={{ textWrap: 'balance' }}>{t(LINE_KEY[line])}</span>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="counter-face-in flex h-full min-h-0 flex-col overflow-hidden rounded-xl border bg-white"
       style={{ borderColor: '#d2d2d7', padding: '24px 26px 20px' }}
@@ -129,8 +177,7 @@ export function CounterPriceNotifyCard({ phoneMasked, sw, covered, onToggle, onS
         </div>
         <div className="flex flex-col items-center justify-center gap-4 rounded-[18px] bg-[#f5f5f7]">
           <span className="font-extrabold text-[#1d1d1f]" style={{ fontSize: 26 }}>{t('counterTablet.priceNotify.switch')}</span>
-          <BigSwitch s={sw} w={148} h={84} knob={72} disabled={!canToggle} label={t('counterTablet.priceNotify.switch')}
-            testId="counter-price-notify-switch" onPress={() => { trackCounterUx('TAP', 'price-notify-switch'); onToggle(); }} />
+          {bigSwitch(148, 84)}
           <span className="font-bold tabular-nums" style={{ fontSize: 20, color: sw.value ? '#1a7f37' : '#6e6e73' }}>
             {sw.value ? t('counterTablet.priceNotify.on') : t('counterTablet.priceNotify.off')}
           </span>
@@ -180,8 +227,9 @@ export function CounterPriceNotifyPop({ phoneMasked, sw, onToggle, onClose }: {
       <p className="font-extrabold text-[#1d1d1f]" style={{ fontSize: 22 }}>{t('counterTablet.priceNotify.popTitle')}</p>
       <div className="flex items-center justify-between gap-4">
         <span className="min-w-0 text-[#1d1d1f]" style={{ fontSize: 19 }}>
-          <b>{sw.value ? t('counterTablet.priceNotify.popOn') : t('counterTablet.priceNotify.popOff')}</b>
-          {phoneMasked && <span className="tabular-nums text-[#6e6e73]"> · {phoneMasked}</span>}
+          {/* 状態と番号は 2 行に分ける。1 行に続けると日本語で「受け取っていま／す」と語の途中で折れた（2026-12-21 実測） */}
+          <b className="block">{sw.value ? t('counterTablet.priceNotify.popOn') : t('counterTablet.priceNotify.popOff')}</b>
+          {phoneMasked && <span className="block whitespace-nowrap tabular-nums text-[#6e6e73]">{phoneMasked}</span>}
         </span>
         <BigSwitch s={sw} w={112} h={64} knob={52} disabled={!canToggle} label={t('counterTablet.priceNotify.popTitle')}
           testId="counter-price-notify-pop-switch" onPress={() => { trackCounterUx('TAP', 'price-notify-pop-switch'); onToggle(); }} />

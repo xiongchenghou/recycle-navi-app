@@ -39,7 +39,9 @@ function Stars({ px }: { px: number }) {
 /**
  * 明細の表の席に差し替える大きい画面。席の寸法は表の箱と同じ（親が h-full で渡す）—— 下の帯・合計は 1px も動かない（裁定 111）。
  */
-export function CounterReviewAskCard({ url, narrow, onShown }: { url: string; narrow: boolean; onShown?: () => void }) {
+export function CounterReviewAskCard({ url, narrow, onShown, side = false }: { url: string; narrow: boolean; onShown?: () => void;
+  /** 「お受け取り」画面の右の席（細長い・縦に積む）。文は同じ（「右の四角い模様」だけは位置が合わないので出さない） */
+  side?: boolean }) {
   const { t } = useI18n();
   const qrPx = narrow ? 200 : 240;
   // 「見た」は画面に載っている間だけ数える（親の条件では出ていても、拆単の次の人の面などで描かれない便がある）。
@@ -50,6 +52,22 @@ export function CounterReviewAskCard({ url, narrow, onShown }: { url: string; na
     const id = window.setTimeout(() => onShownRef.current?.(), REVIEW_SHOWN_AFTER_MS);
     return () => window.clearTimeout(id);
   }, []);
+  if (side) {
+    return (
+      <div className="counter-face-in flex w-full flex-col items-center gap-2.5 rounded-[20px] border border-[#d2d2d7] bg-white px-5 py-4 text-center"
+        data-testid="counter-review-card" data-side="yes" role="region" aria-label={t('counterTablet.review.title')}>
+        <Stars px={28} />
+        {/* 折り目は読点の所（狭い席で「マ／ップ」と語の途中で切らない）。後読みの正規表現は旧い iPad で頁ごと落ちるので使わない */}
+        <p className="text-[19px] font-bold leading-snug text-slate-900" data-testid="counter-review-title">
+          {t('counterTablet.review.title').match(/[^、，,]+[、，,]?/g)?.map((part, i) => <span key={i} className="inline-block">{part.trim()}&nbsp;</span>)}
+        </p>
+        <ReviewQr url={url} px={190} testId="counter-review-qr" />
+        <p className="text-[16px] leading-snug text-slate-700" data-testid="counter-review-how">{t('counterTablet.review.howToHere')}</p>
+        <p className="text-[17px] font-semibold leading-snug text-[#0071e3]" data-testid="counter-review-stars-only">{t('counterTablet.review.starsOnly')}</p>
+        <p className="text-[16px] leading-snug text-slate-500">{t('counterTablet.review.free')}</p>
+      </div>
+    );
+  }
   return (
     <div className="counter-face-in flex h-full min-h-0 items-center gap-6 overflow-hidden rounded-xl border border-slate-200 bg-white px-6"
       data-testid="counter-review-card" role="region" aria-label={t('counterTablet.review.title')}>

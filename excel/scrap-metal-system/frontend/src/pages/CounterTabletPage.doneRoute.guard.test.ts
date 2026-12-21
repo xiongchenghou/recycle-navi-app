@@ -8,7 +8,7 @@ describe('CounterTabletPage の G4・G5 接線', () => {
   it('G4: 完了の面は CounterDoneFace・中身は finish の瞬間の受付から', () => {
     expect(src).toContain("{face === 'done' && <CounterDoneFace view={doneView} />}");
     expect(src).toMatch(/const finish = useCallback\(\(\) => \{[\s\S]{0,400}?\n\s+setDoneView\(counterDoneView\(doneInputRef\.current\)\);/);
-    expect(src).toContain("if (session) doneInputRef.current = { sale: display.mode === 'SALE', keyedPhone: phoneKeyedFor.current === session.id };");
+    expect(src).toContain("if (session) doneInputRef.current = { sale: display.mode === 'SALE', keyedPhone: phoneKeyedFor.current === session.id, pay: counterDrinkPay(session.displayJson) };");
     expect(src).toContain('if (value.trim()) phoneKeyedFor.current = session?.id ?? null;');
   });
 

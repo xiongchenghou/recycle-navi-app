@@ -299,3 +299,8 @@
   pointer-events: none;
   font-size: clamp(20px, 2.15vw, 22px);
 }
+
+/* 英語は釦の字が長く、道具の行が右半へ食い込む（2026-12-21 実測: 案内の字が「Show example」に 55px 重なって読めない）→ 英語だけ席を右の空きに収める */
+.counter-next-action[data-hint-placement="toolrow"] .counter-next-action__hint:lang(en) {
+  width: 33%;
+}

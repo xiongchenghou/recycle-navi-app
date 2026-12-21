@@ -278,6 +278,7 @@ import {
 } from '../stores/useIdScanStore';
 import { resolveCustomerKind, type CustomerKind } from '../utils/customerKind';
 import { counterCustomerKind, counterKindChoice, counterKindGate } from '../utils/counterCustomerKind';
+import { cashPrep, hasUnfinishedRow, nextCashPrepBase, type CashPrepBase, type CashPrepInput } from '../utils/counterCashPrep';
 import { counterCustomerSwap, counterKindSwitchable, type CounterSentParty } from '../utils/counterCustomerSwap';
 import {
   firstUnreviewedSide,
@@ -7059,6 +7060,15 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
     cash: isCashPayment(tab?.paymentMethod), breakdown: tabPayBreakdown, cashPay: tabCashPay,
     collectInCash: tabOffSlip?.collectInCash ? tabOffSlip.total : 0,
   });
+  // 客が署名に入ったら、同じ格の見出しで「先に用意できます」と言う（大王 2026-12-21・判断は counterCashPrep）
+  const cashPrepInput: CashPrepInput = {
+    live: counterLiveSession, sessionId: counterSession?.id, managementOnly: !!counterSession?.managementOnly,
+    slipLocked: isLocked, slipIncomplete: !tab || hasUnfinishedRow(tab.items), isSale: isSaleSlip, box: tabHandOverBox,
+  };
+  const [cashPrepBase, setCashPrepBase] = useState<CashPrepBase | null>(null);
+  const nextPrepBase = nextCashPrepBase(cashPrepBase, cashPrepInput);
+  if (nextPrepBase !== cashPrepBase) setCashPrepBase(nextPrepBase);
+  const tabCashPrep = cashPrep(cashPrepInput, nextPrepBase);
   const totalBarTaxToggleHoverCls = isSaleSlip ? 'disabled:hover:text-orange-100/90' : 'disabled:hover:text-blue-200/80';
   // トップバー常駐の大モード徽章（大王の依頼: 実行ボタンの周りに区分が一目で分かる表示を）
 
@@ -9701,6 +9711,7 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
                             bundleTotal={stampTotal}
                             breakdown={tabPayBreakdown}
                             box={tabHandOverBox}
+                            prep={tabCashPrep}
                             paymentMethod={tab.paymentMethod}
                             beforeDeduction={(tab.deductionAmount ?? 0) > 0 ? tab.totalBeforeDeduction ?? null : null}
                           />
@@ -9764,7 +9775,7 @@ export default function SlipForm({ tabId, products, operators, isActive, onPrice
   const railView = wideRail ? resolveRailCheckout({
     visualState, isSale: isSaleSlip, paymentMethod: tab.paymentMethod,
     totalAmount: tab.totalAmount ?? 0, taxAmount: tab.taxAmount ?? 0, taxRate: slipTaxRate,
-    bundleTotal: stampTotal ?? null, breakdown: tabPayBreakdown, box: tabHandOverBox,
+    bundleTotal: stampTotal ?? null, breakdown: tabPayBreakdown, box: tabHandOverBox, prep: tabCashPrep,
     beforeDeduction: (tab.deductionAmount ?? 0) > 0 ? tab.totalBeforeDeduction ?? null : null,
     amountOverflow, locked: lockedToolbarActions, exit: slipExit,
     executeLabel: actionPresentation.primaryLabelKeys.map(key => t(key)).join(' · '),

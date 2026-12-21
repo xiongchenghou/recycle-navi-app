@@ -1,5 +1,6 @@
 import { useI18n } from '../i18n/useI18n';
 import type { HandOverBox, PayBreakdown } from '../utils/slipCashAdjustments';
+import { cashPrepLabelKey, type CashPrep } from '../utils/counterCashPrep';
 import { payBreakdownParts } from './PayBreakdownLine';
 import type { TranslationKey } from '../i18n/types';
 
@@ -15,7 +16,7 @@ const METHOD_KEYS: Record<string, TranslationKey> = {
  * 2 つの格は買取なら常に在り、中の字だけ入れ替わる（裁定 111: 引く物が出ても消えても他を動かさない）。
  * 数は呼ぶ側の payBreakdown／handOverBox をそのまま出す（ここで計算しない）。
  */
-export default function CashHandOverZone({ totalAmount, bundleTotal, breakdown, box, paymentMethod, beforeDeduction }: {
+export default function CashHandOverZone({ totalAmount, bundleTotal, breakdown, box, paymentMethod, beforeDeduction, prep = null }: {
   totalAmount: number;
   /** 続き伝票の束の合計（1 枚なら null）。緑の格は束で数えるので、そのときだけ「束の合計」と添える（A 審査 #1283 ②） */
   bundleTotal?: number | null;
@@ -24,6 +25,8 @@ export default function CashHandOverZone({ totalAmount, bundleTotal, breakdown, 
   paymentMethod?: string | null;
   /** 扣税の前の額（画面だけの補助・紙には印らない）。無ければ null */
   beforeDeduction?: number | null;
+  /** 客が署名に入った合図（見出しの字だけ替わる・大王 2026-12-21） */
+  prep?: CashPrep | null;
 }) {
   const { t } = useI18n();
   const methodLabel = paymentMethod && METHOD_KEYS[paymentMethod] ? t(METHOD_KEYS[paymentMethod]) : (paymentMethod ?? '');
@@ -45,9 +48,9 @@ export default function CashHandOverZone({ totalAmount, bundleTotal, breakdown, 
         </span>
         <span className="entry-form__say-detail" data-testid="slip-pay-breakdown" title={detail}>{detail}</span>
       </div>
-      <div className="entry-form__give" data-kind={box.kind} data-testid="slip-handover">
+      <div className="entry-form__give" data-kind={box.kind} data-prep={prep ?? undefined} data-testid="slip-handover">
         <span className="entry-form__give-label">
-          {box.kind === 'collect' ? t('slip.totalBreakdown.collectLabel')
+          {prep ? t(cashPrepLabelKey(prep, bundle)) : box.kind === 'collect' ? t('slip.totalBreakdown.collectLabel')
             : box.kind === 'give' && bundle ? t('slip.totalBreakdown.giveBundleLabel')
               : box.kind === 'give' && box.plain ? t('slip.totalBreakdown.givePlainLabel')
                 : t('slip.totalBreakdown.giveLabel')}

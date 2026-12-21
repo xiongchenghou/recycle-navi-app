@@ -60,7 +60,7 @@ import type { CounterPriceNotifyView } from '../components/counter/CounterPriceN
 import DeviceLockdownOverlay from '../components/DeviceLockdownOverlay';
 import { NO_REVIEW_ASK, reviewAskFor, reviewBigHoldLeft, reviewDoneOpensBig, reviewOnDetails, reviewOnDone, type ReviewAskState } from '../utils/counterReviewAsk';
 import { CounterReviewCorner } from '../components/counter/CounterReviewAsk';
-import { greetReturningFor } from '../utils/counterFaceGates';
+import { greetReturningFor, nextGreetReturning } from '../utils/counterFaceGates';
 import { toast } from 'sonner';
 import {
   plateBaseline,
@@ -399,8 +399,8 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
   const [online, setOnline] = useState(true);
   const [justFinished, setJustFinished] = useState(false);
   /** G4: 完了の面の中身。finish の瞬間の受付から決める（session は finish で null になる） */
-  const [doneView, setDoneView] = useState<CounterDoneView>(() => counterDoneView({ sale: false, keyedPhone: false }));
-  const doneInputRef = useRef({ sale: false, keyedPhone: false });
+  const [doneView, setDoneView] = useState<CounterDoneView>(() => counterDoneView({ sale: false, keyedPhone: false, pay: 'SLIP' }));
+  const doneInputRef = useRef<Parameters<typeof counterDoneView>[0]>({ sale: false, keyedPhone: false, pay: 'SLIP' });
   /** A1: 接客中に受付の読み込みが続けて落ちている（見出しの会社名の席を差し替えて知らせる） */
   const [linkUnstable, setLinkUnstable] = useState(false);
   /** A2: 「私ではありません」が届かなかった受付（届くまで裏で送り続け、画面は「送れませんでした」） */
@@ -613,7 +613,7 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
   const [editedAddress, setEditedAddress] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
   const phoneTouched = useRef(false);
-  /** G4: この受付で客が携帯の鍵盤から番号を打ったか（打った便の id）。完了の面の「次回は証明書を置くだけ」に使う */
+  /** G4: この受付で客が携帯の鍵盤から番号を打ったか（打った便の id）。完了の面の「次回からは、もっと早く終わります」に使う */
   const phoneKeyedFor = useRef<string | null>(null);
   const selectedPersonSelection = useRef<CounterPartySelection | null>(null);
   const rescanManual = useRef<CounterRescanManual | null>(null);
@@ -1250,7 +1250,7 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
           if (!looping || !alive.current || currentSessionIdRef.current !== sessionId) return;
           version = nextVersion;
           // 3-10: 確認頁の挨拶。受付ごとに持つ（替われば効かない）。表示だけで流れは変えない
-          setGreetReturning(prev => prev.sessionId === sessionId && prev.value === (greet ?? null) ? prev : { sessionId, value: greet ?? null });
+          setGreetReturning(prev => nextGreetReturning(prev, sessionId, greet, ended));
           // 裁定 280: 口コミのお願い。確定の後だけ後端が答える（それ以外は null）。一度もらった答えは同じ受付の間は消さない（古い後端の空振りで消えない）
           // 裁定 306③: 価格のお知らせ。一度もらった ASK／CHIP は同じ受付の間は変えない（判断は utils/counterPriceNotify.ts）
           setPriceLatch(prev => latchPriceNotify(prev, sessionId, priceNotify));
@@ -3019,7 +3019,7 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
   const splitDrinkProgress = useRef(progress);
   if (!splitDrink || session?.id === splitDrink.sessionId) splitDrinkProgress.current = progress;
   // G4: 受付が生きている間だけ写す（finish で session が null になった後も最後の便の値が残る）
-  if (session) doneInputRef.current = { sale: display.mode === 'SALE', keyedPhone: phoneKeyedFor.current === session.id };
+  if (session) doneInputRef.current = { sale: display.mode === 'SALE', keyedPhone: phoneKeyedFor.current === session.id, pay: counterDrinkPay(session.displayJson) };
 
   /* 🔴 未登録の面も<b>同じ外枠の中</b>へ入れた（2026-09-16）。ここで早退していたので
      この面だけヘッダごと差し替わり、<b>言語釦が 1 つも無かった</b>（裁定 B-7:
@@ -3350,6 +3350,9 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
                 backToMachine={awaitingPc && session != null && slotAfterFor === session.id && slotAfterViewing ? () => setSlotAfterViewing(false) : undefined}
                 reviewUrl={reviewCard}
                 onReviewShown={handleReviewShown}
+                /* 「お受け取り」画面（大王 2026-12-21）。本当に確定した便だけ・拆単は今までの帯のまま */
+                receive={awaitingPc && splitTurn == null && splitResign == null
+                  ? { firstVisit: (r => r == null ? null : !r)(greetReturningFor(greetReturning, session?.id)), detailsHeld: perkNewCore?.state.sheet === true } : null}
                 priceNotify={priceView}
               />
             )}

@@ -469,7 +469,7 @@
     display: flex; flex-direction: column; align-items: stretch; gap: 0; align-self: stretch; width: 100%;
   }
   .entry-form .entry-zone-more__panel button {
-    --zm-icon: none;
+    --zm-icon: linear-gradient(transparent, transparent);   /* 図標を決めていない項は「何も出さない」。none だと mask が効かず 20px の黒い四角が出る（2026-12-21） */
     display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 48px; height: auto;
     padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: rgb(var(--text-primary));
     font-size: 15px; font-weight: 400; line-height: 1.3; text-align: left; text-decoration: none; cursor: pointer;
@@ -511,7 +511,19 @@
      白字が消えた（大王 2026-10-10 截图）。hover/active も汎用の灰色へ戻さない。守衛 moreMenuCancelConfirm.cascade.test.ts */
   .entry-form .entry-zone-more__panel [data-testid='counter-strip-cancel-confirm'] button[data-testid='counter-strip-cancel-yes'] { background: #d70015; border-color: #d70015; color: #fff; }
   .entry-form .entry-zone-more__panel [data-testid='counter-strip-cancel-confirm'] button[data-testid='counter-strip-cancel-yes']:is(:hover, :active):not(:disabled) { background: #b5000f; border-color: #b5000f; }
+  /* 「iPad を閉じますか？」の 2 つも、受付取消の確認と同じ形（横に並べる・図標なし）*/
+  .entry-form .entry-zone-more__panel [data-testid='counter-confirm-close-ask'] { gap: 8px; padding: 8px 12px; }
+  .entry-form .entry-zone-more__panel [data-testid='counter-confirm-close-ask'] button { width: auto; min-height: 44px; flex: 1; justify-content: center; border: 1px solid rgb(var(--border-color)); background: rgb(var(--card-bg)); font-weight: 600; }
+  .entry-form .entry-zone-more__panel [data-testid='counter-confirm-close-ask'] button::before { display: none; }
   /* 图标（线描き・20px）。mask なので色は文字色に従う */
+  .entry-form .entry-zone-more__panel button[data-testid='counter-strip-collect-manual'] { --zm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11M8 11l4 4 4-4M5 19h14'/%3E%3C/svg%3E"); }
+  .entry-form .entry-zone-more__panel button[data-testid='zone-watch-ocr'] { --zm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='16' height='18' rx='2'/%3E%3Cpath d='M11 18h2'/%3E%3C/svg%3E"); }
+  .entry-form .entry-zone-more__panel button[data-testid='zone-ocr-test'] { --zm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M8 15h8'/%3E%3C/svg%3E"); }
+  .entry-form .entry-zone-more__panel button[data-testid='counter-confirm-signature-toggle'] { --zm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h16M5 16l1-4 9-9 3 3-9 9-4 1z'/%3E%3C/svg%3E"); }
+  .entry-form .entry-zone-more__panel button[data-testid='counter-strip-dismiss'] { --zm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E"); }
+  .entry-form .entry-zone-more__panel button[data-testid='counter-confirm-reshow'] { --zm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5'/%3E%3C/svg%3E"); }
+  .entry-form .entry-zone-more__panel button[data-testid='counter-confirm-close'] { --zm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='16' height='18' rx='2'/%3E%3Cpath d='M9 9l6 6M15 9l-6 6'/%3E%3C/svg%3E"); }
+  .entry-form .entry-zone-more__panel button[data-testid='counter-strip-signature-thumb']::before { display: none; }
   .entry-form .entry-zone-more__panel button[data-testid='counter-strip-suspend'] { --zm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='5' width='4' height='14' rx='1'/%3E%3Crect x='14' y='5' width='4' height='14' rx='1'/%3E%3C/svg%3E"); }
   .entry-form .entry-zone-more__panel button[data-testid='counter-strip-id-exit'] { --zm-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Ccircle cx='9' cy='11' r='2'/%3E%3Cpath d='M14 10h4M14 14h4M6 16c.6-1.4 1.8-2 3-2s2.4.6 3 2'/%3E%3C/svg%3E"); }
   .entry-form .entry-zone-more__panel button[data-testid='counter-strip-ipad-bypass'],
@@ -559,6 +571,10 @@
 .entry-form__give-label { font-size: 12px; line-height: 16px; font-weight: 800; }
 /* 金額の 2 格は右栏と同じ数字書体（大王 2026-12-05「旧的底部条也换成同样的字体」・定義は index.css・600 だけ同梱） */
 .entry-form__give-value { font-family: "Amount Digits", var(--font-sans); font-size: var(--slip-total-font, 32px); line-height: 1.1; font-weight: 600; letter-spacing: -.02em; }
+.entry-form__give[data-prep] .entry-form__give-label { margin: 0 -4px; padding: 0 4px; border-radius: 5px; background: #1a7f37; color: #fff; }   /* 客が署名に入った合図（大王 2026-12-21） */
+.entry-form__give[data-prep='changed'] .entry-form__give-label { background: #8a4d00; }
+.dark .entry-form__give[data-prep] .entry-form__give-label { background: #4cc76f; color: #06210f; }
+.dark .entry-form__give[data-prep='changed'] .entry-form__give-label { background: #ffb340; color: #2a1a00; }
 .entry-form__give[data-kind='collect'] { border-color: #c9342b; background: #fdecea; color: #b42318; }
 .entry-form__give[data-kind='none'] { border: 2px dashed var(--entry-border); background: transparent; color: var(--entry-muted); }
 .entry-form__give[data-kind='none'] .entry-form__give-value { font-family: var(--font-sans); font-size: 15px; line-height: 1.4; font-weight: 600; letter-spacing: 0; }

@@ -1,0 +1,24 @@
+/* 「お受け取り」画面（大王 2026-12-21・草稿 PdJywwsAKPCoebN57Umim6）。動くのは色・透明度・拡大だけ —— 寸法と位置は動かさない（裁定 111） */
+
+/* 金額は確定した瞬間に 1 回だけ現れる。明細から戻った時は動かさない（data-pop が無い） */
+.crv-amount[data-pop="yes"] {
+  animation: crv-pop .7s cubic-bezier(.2, .9, .25, 1.12) both;
+  transform-origin: center bottom;
+}
+
+@keyframes crv-pop {
+  from { opacity: .2; transform: translateY(40%) scale(.45); }
+  to { opacity: 1; transform: none; }
+}
+
+.crv-beat { animation: crv-beat 1.4s ease-in-out infinite; }
+
+@keyframes crv-beat {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .45; transform: scale(.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crv-amount[data-pop="yes"],
+  .crv-beat { animation: none; }
+}

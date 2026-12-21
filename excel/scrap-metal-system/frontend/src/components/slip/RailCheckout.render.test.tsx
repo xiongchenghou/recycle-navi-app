@@ -203,3 +203,27 @@ describe('RailSlipWeighing（甲: 鎖定した伝票の計量表・実時の読�
     expect(screen.getByTestId('rail-slip-weighing').textContent).not.toContain('大秤から');
   });
 });
+
+describe('RailCheckout: 客が署名に入った合図（大王 2026-12-21）', () => {
+  const money = () => screen.getByTestId('rail-money');
+  const label = () => money().querySelector('.rail-co__money-label > span')!.textContent;
+  it('見出しの字だけ替わり、行の数も大きな数も同じ', () => {
+    draw(); const rows = money().querySelectorAll('tr').length; const big = screen.getByTestId('slip-handover-amount').textContent;
+    expect(money().dataset.prep).toBeUndefined(); cleanup();
+    draw({ prep: 'ready' });
+    expect(label()).toBe('先に用意できます'); expect(money().dataset.prep).toBe('ready');
+    expect(money().querySelectorAll('tr')).toHaveLength(rows); expect(screen.getByTestId('slip-handover-amount').textContent).toBe(big);
+    cleanup(); draw({ prep: 'changed' });
+    expect(label()).toBe('金額が変わりました'); expect(money().dataset.prep).toBe('changed');
+  });
+  it('続き伝票の束では、束の額だと分かる字にする', () => {
+    draw({ prep: 'ready', bundleTotal: 90000 });
+    expect(label()).toBe('先に用意できます（束の合計）');
+  });
+  it('記入済・作廃・客から頂く・現金なしでは、合図が来ても塗らない', () => {
+    for (const over of [{ visualState: 'confirmed' }, { visualState: 'void' }, { box: { kind: 'collect', amount: 500 } }, { box: { kind: 'none' }, paymentMethod: 'MONTHLY' }] as const) {
+      draw({ prep: 'ready', ...over } as never);
+      expect(money().dataset.prep).toBeUndefined(); expect(label()).not.toBe('先に用意できます'); cleanup();
+    }
+  });
+});

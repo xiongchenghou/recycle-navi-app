@@ -30,7 +30,7 @@ function tryPlay(el: HTMLVideoElement | null) {
  * 出すかどうかは {@code utils/counterDrinkBigBox.ts}（5,000 円以上・特典の下限〔既定 10 万円〕未満・同じ受付で 1 回）。</p>
  */
 export function CounterDrinkBigBox({ pay, onClosed }: { pay: CounterDrinkPay; onClosed: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const boxRef = useRef<HTMLButtonElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [shrink, setShrink] = useState<CSSProperties | null>(null);
@@ -92,7 +92,9 @@ export function CounterDrinkBigBox({ pay, onClosed }: { pay: CounterDrinkPay; on
           aria-label={t('counterTablet.details.drinkVideo')}
           className="pointer-events-none h-[480px] w-[640px] max-w-full flex-none rounded-[18px] bg-slate-200 object-cover"
           data-testid="counter-drink-big-video" />
-        <span className="mt-[18px] block text-[38px] font-black leading-tight text-slate-900" data-testid="counter-drink-big-line1">
+        {/* 英語は 38px だと 871px で折り返し、下の 1 行が枠の外へ切れる（枠の内側は 720px）→ 1 行に収まる 31px */}
+        <span className="mt-[18px] block font-black leading-tight text-slate-900" style={{ fontSize: locale === 'en-US' ? 31 : 38 }}
+          data-testid="counter-drink-big-line1">
           {t('counterTablet.details.drinkBigLine1')}
         </span>
         <span className="mt-2 block text-2xl font-bold text-slate-700" data-testid="counter-drink-big-line2">
