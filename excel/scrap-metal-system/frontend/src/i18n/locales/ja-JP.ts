@@ -9271,6 +9271,7 @@ export const jaJP = {
   'scaleHistory.admin.purgeWord': '{n} 件を削除',
   'scaleHistory.admin.purgeType': '確認のため「{word}」と入力してください',
   'scaleHistory.admin.purgeGo': '{n} 件を削除する',
+  'scaleHistory.admin.purgeChanged': '件数が変わったため、まだ何も消していません。今の件数で入力し直してください',
   'scaleHistory.admin.purgeDone': '{n} 件を削除しました',
   'scaleHistory.admin.failed': 'できませんでした。もう一度試してください',
   'scaleHistory.admin.log': '削除の記録',

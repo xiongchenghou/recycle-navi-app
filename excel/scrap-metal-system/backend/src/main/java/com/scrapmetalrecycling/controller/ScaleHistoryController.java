@@ -173,7 +173,7 @@ public class ScaleHistoryController {
 
     // ── 管理者 ──
 
-    public record PurgeRequest(LocalDate from, LocalDate to) {}
+    public record PurgeRequest(LocalDate from, LocalDate to, Integer count) {}
     public record RetentionRequest(Integer months) {}
 
     @RequireRole({"ADMIN"})
@@ -210,7 +210,8 @@ public class ScaleHistoryController {
     public ScaleHistoryAdminService.PurgeResult purge(@RequestBody PurgeRequest req, HttpServletRequest http) {
         if (req == null) throw new ResponseStatusException(BAD_REQUEST, "日付の範囲が必要です");
         checkRange(req.from(), req.to());
-        return admin.purge(req.from(), req.to(), actors.requireActor(http).name());
+        if (req.count() == null) throw new ResponseStatusException(BAD_REQUEST, "確かめた件数が必要です");
+        return admin.purge(req.from(), req.to(), req.count(), actors.requireActor(http).name());
     }
 
     @RequireRole({"ADMIN"})

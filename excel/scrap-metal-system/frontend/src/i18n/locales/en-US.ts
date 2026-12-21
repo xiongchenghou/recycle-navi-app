@@ -9257,6 +9257,7 @@ export const enUS: Messages = {
   'scaleHistory.admin.purgeWord': 'Delete {n}',
   'scaleHistory.admin.purgeType': 'Type “{word}” to confirm',
   'scaleHistory.admin.purgeGo': 'Delete {n}',
+  'scaleHistory.admin.purgeChanged': 'The count changed, so nothing was deleted. Type the new count to confirm',
   'scaleHistory.admin.purgeDone': 'Deleted {n}',
   'scaleHistory.admin.failed': 'Failed. Please try again',
   'scaleHistory.admin.log': 'Deletion log',

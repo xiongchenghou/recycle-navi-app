@@ -9257,6 +9257,7 @@ export const zhCN: Messages = {
   'scaleHistory.admin.purgeWord': '删除 {n} 笔',
   'scaleHistory.admin.purgeType': '请输入「{word}」来确认',
   'scaleHistory.admin.purgeGo': '删除 {n} 笔',
+  'scaleHistory.admin.purgeChanged': '笔数变了，什么都没删。请按现在的笔数重新输入',
   'scaleHistory.admin.purgeDone': '已删除 {n} 笔',
   'scaleHistory.admin.failed': '没做成，请再试一次',
   'scaleHistory.admin.log': '删除记录',

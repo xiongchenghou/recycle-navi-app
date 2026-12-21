@@ -32,6 +32,7 @@ export default function ScaleHistoryAdminPanel({ today, recordStart, onClose, on
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [typed, setTyped] = useState('');
+  const [note, setNote] = useState('');
   const [ask, setAsk] = useState<null | { type: 'purge'; n: number } | { type: 'keep'; months: number | null; n: number }>(null);
 
   const label = useCallback((m: number | null | undefined) => {
@@ -82,15 +83,27 @@ export default function ScaleHistoryAdminPanel({ today, recordStart, onClose, on
       onChanged();
     } catch { setFailed(true); } finally { setBusy(false); }
   };
-  const doPurge = async () => {
+  const doPurge = async (n: number) => {
     setBusy(true);
+    setNote('');
     try {
-      const r = await scaleHistoryApi.purge(from, to);
+      const r = await scaleHistoryApi.purge(from, to, n);
       setMsg(t('scaleHistory.admin.purgeDone', { n: kg(r.events) }));
       setAsk(null);
       await reload();
       onChanged();
-    } catch { setFailed(true); } finally { setBusy(false); }
+    } catch (e) {
+      setTyped('');
+      if ((e as { response?: { status?: number } }).response?.status !== 409) { setNote(t('scaleHistory.admin.failed')); return; }
+      // 確かめた後に件数が変わった。何も消えていないので、今の件数で打ち直してもらう
+      try {
+        const now = await scaleHistoryApi.purgePreview(from, to);
+        setCount(now);
+        if (now === 0) { setAsk(null); return; }
+        setAsk({ type: 'purge', n: now });
+        setNote(t('scaleHistory.admin.purgeChanged'));
+      } catch { setAsk(null); setCount(null); setFailed(true); }
+    } finally { setBusy(false); }
   };
 
   if (ask?.type === 'purge') {
@@ -107,9 +120,10 @@ export default function ScaleHistoryAdminPanel({ today, recordStart, onClose, on
             {t('scaleHistory.admin.purgeType', { word })}
             <input className="shv-in" autoFocus autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
           </label>
+          <div className="shv-msg" role="status"><span className="shv-red">{note}</span></div>
           <div className="shv-pnb">
             <button type="button" className="shv-bt pl" onClick={() => setAsk(null)}>{t('scaleHistory.admin.cancel')}</button>
-            <button type="button" className="shv-bt del" disabled={busy || !confirmWordTyped(typed, word)} onClick={doPurge}>{t('scaleHistory.admin.purgeGo', { n: kg(ask.n) })}</button>
+            <button type="button" className="shv-bt del" disabled={busy || !confirmWordTyped(typed, word)} onClick={() => doPurge(ask.n)}>{t('scaleHistory.admin.purgeGo', { n: kg(ask.n) })}</button>
           </div>
         </div>
       </div>
@@ -170,7 +184,7 @@ export default function ScaleHistoryAdminPanel({ today, recordStart, onClose, on
               {cal && <RangeCalendar today={today} recordStart={recordStart} from={from} to={to} onPick={(a, b) => { setFrom(a); setTo(b); setCal(false); }} />}
             </div>
             <span className="shv-cnt">{count == null ? '—' : t('scaleHistory.admin.nRows', { n: kg(count) })}</span>
-            <button type="button" className="shv-bt del shv-ml" disabled={!count || busy} onClick={() => { if (count) { setTyped(''); setAsk({ type: 'purge', n: count }); } }}>{t('scaleHistory.admin.purgeNext')}</button>
+            <button type="button" className="shv-bt del shv-ml" disabled={!count || busy} onClick={() => { if (count) { setTyped(''); setNote(''); setAsk({ type: 'purge', n: count }); } }}>{t('scaleHistory.admin.purgeNext')}</button>
           </div>
           <p>{t('scaleHistory.admin.purgeNote')}</p>
         </div>
