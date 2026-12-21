@@ -252,6 +252,24 @@ describe('渡した後に「個人／法人」を直す', () => {
     await waitFor(() => expect(store().getTab(tabId)?.customerKindChoice).toMatchObject({ kind: 'INDIVIDUAL', customerId: 38 }));
   });
 
+  it('🔴 切り替えを送っている間は区分を押せない（途中で押し戻しても前の選択で送られるため）。断られたらまた押せる', async () => {
+    await handOver();
+    const kind = (k: string) => screen.getByTestId(`customer-kind-${k}`) as HTMLButtonElement;
+    await waitFor(() => expect(kind('INDIVIDUAL').disabled).toBe(false));
+    act(() => { fireEvent.click(kind('INDIVIDUAL')); });
+    const button = await swapButton();
+    let answer: (v: unknown) => void = () => {};
+    readSession.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    await act(async () => { fireEvent.click(button); });
+    expect(kind('CORPORATE').disabled).toBe(true);
+    expect(kind('INDIVIDUAL').disabled).toBe(true);
+    request.mockRejectedValueOnce(new Error('offline'));
+    readSession.mockImplementation(async () => A_SESSION.current);
+    await act(async () => { answer(live()); });
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(kind('CORPORATE').disabled).toBe(false));
+  });
+
   it('もとの区分へ押し戻せば、切り替えの釦は消える', async () => {
     await handOver();
     await waitFor(() => expect((screen.getByTestId('customer-kind-INDIVIDUAL') as HTMLButtonElement).disabled).toBe(false));
