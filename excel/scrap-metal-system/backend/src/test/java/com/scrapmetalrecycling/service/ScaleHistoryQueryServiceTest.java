@@ -1383,8 +1383,12 @@ class ScaleHistoryQueryServiceTest {
 
     /** 記録機の時計が skewMs 遅れているときの読数（直した時刻で残り、agent の時計は trip − skew） */
     private long journaled(String agent, LocalDateTime trip, long startMs, long endMs, int skewMs) {
+        return journaled("STABLE", agent, trip, startMs, endMs, skewMs);
+    }
+
+    private long journaled(String kind, String agent, LocalDateTime trip, long startMs, long endMs, int skewMs) {
         return jdbc.queryForObject("INSERT INTO scale_history_events (source, kind, value, trip_started_at, started_at, ended_at, agent_id, agent_uuid, agent_uid, clock_skew_ms) "
-                        + "VALUES ('truck', 'STABLE', 6750, ?, ?, ?, 'office', ?, ?, ?) RETURNING id", Long.class, Timestamp.valueOf(trip),
+                        + "VALUES ('truck', ?, 6750, ?, ?, ?, 'office', ?, ?, ?) RETURNING id", Long.class, kind, Timestamp.valueOf(trip),
                 Timestamp.valueOf(trip.plusNanos(startMs * 1_000_000)), Timestamp.valueOf(trip.plusNanos(endMs * 1_000_000)), agent, nextSeq++, skewMs);
     }
 
@@ -1412,6 +1416,20 @@ class ScaleHistoryQueryServiceTest {
         assertThat(List.of(other, next, old)).allSatisfy(id -> assertThat(svc.curve(id)).isNull());
         assertThat(only(ev).curve()).isTrue();
         assertThat(List.of(other, next, old)).allSatisfy(id -> assertThat(only(id).curve()).isNull());
+    }
+
+    @Test
+    @DisplayName("重さの動き: 一度も止まらなかった記録（PEAK）の位置は、乗り始めでなく最大値に初めて届いた時")
+    void curveOfPeak() {
+        LocalDateTime trip = at("10:12:04");
+        long ev = journaled("PEAK", "a", trip, 0, 60_000, 0);
+        curve("a", trip, trip.plusSeconds(60), 0);
+        var c = svc.curve(ev);
+        assertThat(c.atMs()).isEqualTo(2000);
+        assertThat(c.holds()).isEmpty();
+
+        jdbc.update("UPDATE scale_history_curves SET points = '[[0,3000],[1000,-6750],[2000,5000],[3000,6750],[60000,0]]'");
+        assertThat(svc.curve(ev).atMs()).as("記録機と同じく絶対値で比べ、同じなら先のほう").isEqualTo(1000);
     }
 
     @Test

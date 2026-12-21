@@ -861,7 +861,7 @@ public class ScaleHistoryQueryService {
 
     /** 止まっていた間（乗り始めからのミリ秒） */
     public record Hold(long fromMs, long toMs) {}
-    /** {@code points}＝[[乗り始めからのミリ秒, kg], …]（次の点までは同じ重さ）。{@code atMs}＝この読数を記録した位置 */
+    /** {@code points}＝[[乗り始めからのミリ秒, kg], …]（次の点までは同じ重さ）。{@code atMs}＝この読数を記録した位置（止まらなかった記録は最大値に届いた位置） */
     public record Curve(LocalDateTime startedAt, LocalDateTime endedAt, @com.fasterxml.jackson.annotation.JsonRawValue String points,
                         List<Hold> holds, long atMs) {}
 
@@ -871,10 +871,13 @@ public class ScaleHistoryQueryService {
      */
     public Curve curve(long readingId) {
         record Found(LocalDateTime start, LocalDateTime end, String points, String agent, long tripMs, long at) {}
-        List<Found> found = jdbc.query("SELECT c.trip_started_at, c.ended_at, c.points::text, c.agent_uuid, c.agent_trip_ms, e.trip_started_at, e.started_at "
+        List<Found> found = jdbc.query("SELECT c.trip_started_at, c.ended_at, c.points::text, c.agent_uuid, c.agent_trip_ms, e.trip_started_at, e.started_at, "
+                        // PEAK の started_at は乗り始めなので、最大値に初めて届いた点を探す（絶対値で比べるのは記録機と同じ）
+                        + "CASE WHEN e.kind = 'PEAK' THEN (SELECT CAST(p.v->>0 AS BIGINT) FROM jsonb_array_elements(c.points) WITH ORDINALITY p(v, n) "
+                        + "ORDER BY abs(CAST(p.v->>1 AS NUMERIC)) DESC, p.n LIMIT 1) END "
                         + "FROM scale_history_events e JOIN scale_history_curves c ON " + SAME_TRIP + " WHERE e.id = ? ORDER BY c.id LIMIT 1",
                 (rs, i) -> new Found(rs.getTimestamp(1).toLocalDateTime(), rs.getTimestamp(2).toLocalDateTime(), rs.getString(3),
-                        rs.getString(4), rs.getLong(5), millis(rs, 6, 7)), readingId);
+                        rs.getString(4), rs.getLong(5), rs.getObject(8) == null ? millis(rs, 6, 7) : rs.getLong(8)), readingId);
         if (found.isEmpty()) return null;
         Found f = found.get(0);
         long length = Duration.between(f.start(), f.end()).toMillis();
