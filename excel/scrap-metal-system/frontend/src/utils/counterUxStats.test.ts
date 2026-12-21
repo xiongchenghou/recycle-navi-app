@@ -9,6 +9,10 @@ import {
   uxDropRows,
   uxDwellRows,
   uxFillDays,
+  uxPageCode,
+  uxPageLabel,
+  uxPageName,
+  uxPhaseTable,
   uxPreviousRange,
   uxRangePreset,
   uxReleaseMarks,
@@ -17,9 +21,11 @@ import {
   uxTrendValue,
   uxVersionLabel,
   type UxPageStat,
+  type UxPhaseStat,
   type UxStats,
   uxReviewTable,
 } from './counterUxStats';
+import { UX_PAGES } from './counterUxVocabulary';
 
 const page = (p: Partial<UxPageStat> & { page: string }): UxPageStat => ({
   enters: 0, sessions: 0, dwellSamples: 0, timeouts: 0, cancels: 0, ...p,
@@ -200,5 +206,76 @@ describe('④b-2: 口コミのお願いの表', () => {
   });
   it('旧い後端（無い）は空', () => {
     expect(uxReviewTable(undefined)).toEqual({ rows: [], total: { fullShown: 0, smallShown: 0, smallTaps: 0, bigClosed: 0, shown: 0 } });
+  });
+});
+
+describe('大王 12-21: 係員の都合と客の都合を混ぜない', () => {
+  const phase = (p: Partial<UxPhaseStat> & { visit: UxPhaseStat['visit'] }): UxPhaseStat => ({
+    sessions: 0, waitSamples: 0, ...p,
+  });
+  const phases = [
+    phase({ visit: 'ALL', sessions: 80, toOkMedianMs: 31_000, toOkP90Ms: 120_000, readMedianMs: 3_100, readP90Ms: 9_000, waitMedianMs: 34_300, waitP90Ms: 89_800, waitSamples: 78 }),
+    phase({ visit: 'FIRST', sessions: 12, toOkMedianMs: 95_000, toOkP90Ms: 200_000, readMedianMs: 5_000, readP90Ms: 12_000, waitMedianMs: 36_000, waitP90Ms: 91_000, waitSamples: 12 }),
+    phase({ visit: 'RETURN', sessions: 68, toOkMedianMs: 28_000, toOkP90Ms: 80_000, readMedianMs: 3_000, readP90Ms: 8_000, waitMedianMs: 34_000, waitP90Ms: 88_000, waitSamples: 66 }),
+  ];
+  const p17 = page({ page: 'p17', sessions: 82, medianMs: 38_300, p90Ms: 95_000, dwellSamples: 81 });
+  const p18 = page({ page: 'p18', sessions: 80, medianMs: 8_000, p90Ms: 9_000, dwellSamples: 80 });
+
+  it('🔴 滞在: 明細の頁を「見て押すまで」と「確認後の待ち」の 2 行に分ける（待ちが客の迷いに見えない）', () => {
+    const rows = uxDwellRows([p18, p17], 'flow', phases);
+    expect(rows.map(r => r.page)).toEqual(['p17', 'p17_after', 'p18']);
+    expect(rows[0]).toMatchObject({ label: '明細の確認', medianMs: 3_100, p90Ms: 9_000, samples: 80, worst: false });
+    expect(rows[1]).toMatchObject({ code: 'P17', label: '確認後の待ち', medianMs: 34_300, samples: 78, worst: true });
+    // 旧い後端（phases 無し）・確認した受付が無い期間は今までどおり 1 行
+    expect(uxDwellRows([p18, p17], 'flow').map(r => r.medianMs)).toEqual([38_300, 8_000]);
+    expect(uxDwellRows([p18, p17], 'flow', []).map(r => r.medianMs)).toEqual([38_300, 8_000]);
+    // まだ 1 枚も印刷していなければ待ちの行は出さない（0 秒と読ませない）
+    const none = [{ ...phases[0], waitSamples: 0, waitMedianMs: null, waitP90Ms: null }];
+    expect(uxDwellRows([p18, p17], 'flow', none).map(r => r.page)).toEqual(['p17', 'p18']);
+  });
+
+  it('🔴 離脱: 率は客の側（時間切れ・私ではありません）だけ。係員の送り直し・取消は別の数', () => {
+    const [r] = uxDropRows([page({ page: 'p09', sessions: 200, timeouts: 2, cancels: 14, resends: 11, notMe: 1 })]);
+    expect(r).toMatchObject({ split: true, ratePct: 1.5, timeoutPct: 1, notMePct: 0.5, staffPct: 6.5,
+      timeouts: 2, notMe: 1, resends: 11, staffCancels: 2 });
+    const [old] = uxDropRows([page({ page: 'p09', sessions: 200, timeouts: 2, cancels: 14 })]);
+    expect(old).toMatchObject({ split: false, ratePct: 8, cancelPct: 7, staffPct: 0 });
+  });
+
+  it('🔴 要約・推移・前後比較の離脱も同じ数え方（係員の送り直しが増えても赤くしない）', () => {
+    const t = { sessions: 100, completed: 88, dropped: 12, customerDropped: 2, resent: 9 };
+    const s = uxSummary(stats({ total: t }), stats({ total: { ...t, customerDropped: 3 } }));
+    expect(s).toMatchObject({ dropPct: 2, prevDropPct: 3, dropDeltaPt: -1, resent: 9, staffCancelled: 1 });
+    expect(uxSummary(stats({ total: { sessions: 100, completed: 88, dropped: 12 } }), null))
+      .toMatchObject({ dropPct: 12, resent: null, staffCancelled: null });
+    expect(uxTrendValue(t, 'leave')).toBe(2);
+    const b = stats({ phases, pages: [p17, page({ page: 'p09', medianMs: 9_000, dwellSamples: 50, sessions: 100, timeouts: 1, cancels: 0, resends: 0, notMe: 0 })] });
+    const a = stats({ phases: [{ ...phases[0], waitMedianMs: 20_300 }],
+      pages: [p17, page({ page: 'p09', medianMs: 9_000, dwellSamples: 50, sessions: 100, timeouts: 1, cancels: 20, resends: 20, notMe: 0 })] });
+    const rows = uxCompareRows(b, a);
+    expect(rows.find(r => r.page === 'p09')).toMatchObject({ beforeDropPct: 1, afterDropPct: 1, deltaPt: 0, bad: false });
+    expect(rows.find(r => r.page === 'p17')).toMatchObject({ beforeSec: 3.1, afterSec: 3.1 });
+    expect(rows.find(r => r.page === 'p17_after')).toMatchObject({ deltaSec: -14, beforeDropPct: null, deltaPt: null, bad: false });
+    const none = stats({ phases: [{ ...phases[0], waitSamples: 0, waitMedianMs: null, waitP90Ms: null }], pages: [p17] });
+    expect(uxCompareRows(none, none).map(r => r.page)).toEqual(['p17']);   // 待ちが 1 件も無ければ空の行を足さない
+  });
+
+  it('初めての客と来たことのある客を 3 つの時間で並べる。片方が無ければその欄だけ空', () => {
+    const t = uxPhaseTable(phases);
+    expect(t).toMatchObject({ first: 12, back: 68, firstFew: true, backFew: false });
+    expect(t?.rows.map(r => [r.label, r.first?.medianMs, r.back?.medianMs])).toEqual([
+      ['受付開始から確認まで', 95_000, 28_000], ['明細の確認', 5_000, 3_000], ['確認後の待ち', 36_000, 34_000]]);
+    expect(uxPhaseTable([phases[0], phases[2]])?.rows[0]).toMatchObject({ first: null, back: { medianMs: 28_000 } });
+    expect(uxPhaseTable(undefined)).toBeNull();
+    expect(uxPhaseTable([])).toBeNull();
+  });
+
+  it('🔴 平板が送る頁の名前は全部、日本語の名前を持つ（内部の名前を看板に出さない）', () => {
+    expect(UX_PAGES.length).toBeGreaterThan(25);
+    for (const p of UX_PAGES) expect(uxPageLabel(p), p).not.toBe(p);
+    expect(uxPageName('p15_company')).toBe('P15 会社名の確認');
+    expect(uxPageName('step_profile')).toBe('切替の途中（確認）');
+    expect(uxPageCode('p11_phone')).toBe('P11');
+    expect(uxPageName('unseen_page')).toBe('unseen_page');   // 名前の無い頁は隠さない（足し忘れに気づける）
   });
 });

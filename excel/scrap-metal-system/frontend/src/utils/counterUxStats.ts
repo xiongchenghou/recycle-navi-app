@@ -17,7 +17,25 @@ export interface UxPageStat {
   p90Ms?: number | null;
   dwellSamples: number;
   timeouts: number;
+  /** その頁での取消の全部（客・係員・差し替え）。内訳は resends と notMe */
   cancels: number;
+  /** うち係員が同じ伝票を送り直した分。旧い後端は持たない → 内訳なしとして扱う */
+  resends?: number | null;
+  /** うち客の「私ではありません」。旧い後端は持たない */
+  notMe?: number | null;
+}
+
+/** 後端 `CounterUxEventRepository.PhaseStat` の写し。visit=FIRST は「初めて・見分けられなかった」 */
+export interface UxPhaseStat {
+  visit: 'ALL' | 'FIRST' | 'RETURN';
+  sessions: number;
+  toOkMedianMs?: number | null;
+  toOkP90Ms?: number | null;
+  readMedianMs?: number | null;
+  readP90Ms?: number | null;
+  waitMedianMs?: number | null;
+  waitP90Ms?: number | null;
+  waitSamples: number;
 }
 
 export interface UxControlStat {
@@ -34,8 +52,13 @@ export interface UxTrendPoint {
   bucket?: string | null;
   sessions: number;
   completed: number;
+  /** 完了しなかった受付の全部（客・係員・差し替え） */
   dropped: number;
   medianTotalMs?: number | null;
+  /** うち客の側（時間切れ・「私ではありません」）。旧い後端は持たない → dropped をそのまま使う */
+  customerDropped?: number | null;
+  /** うち係員が同じ伝票を送り直した分。旧い後端は持たない */
+  resent?: number | null;
 }
 
 export interface UxStats {
@@ -51,6 +74,8 @@ export interface UxStats {
   restarts?: UxRestartStat[] | null;
   /** 日ごとの口コミのお願い（④b-2）。旧い後端は持たない → 空として扱う */
   reviewDaily?: UxReviewDay[] | null;
+  /** 明細を確認した受付の 3 つの時間（大王 12-21）。旧い後端は持たない → 明細の頁は 1 行のまま */
+  phases?: UxPhaseStat[] | null;
 }
 
 /** 後端 `CounterUxEventRepository.ReviewDay` の写し */
@@ -103,6 +128,9 @@ export const UX_HOT_BLOCKS = 50;
 export const UX_SLOWER_SEC = 1;
 export const UX_SLOWER_DROP_PT = 0.2;
 
+/** 数え方を変えた日（大王 2026-12-21）。看板の注記に出す —— これより前に撮った画面とは数字が合わない */
+export const UX_METHOD_CHANGED_ON = '2026-12-22';
+
 /** 客の時間ではない面（滞在・離脱・前後比較に出さない） */
 const NON_CUSTOMER = new Set(['idle', 'unregistered', 'offline', 'cancelled']);
 
@@ -124,14 +152,25 @@ const PAGES: Array<[string, string]> = [
   ['p12', '車両の選択'],
   ['p13', '読み直し'],
   ['p14', '本人ではない'],
+  ['p15_company', '会社名の確認'],
+  ['p15_company_wait', '会社名 係員を待つ'],
   ['p15', '法人の担当者'],
   ['quick', '法人の簡易確認'],
   ['p16', '署名'],
   ['p17', '明細の確認'],
+  ['p17_after', '確認後の待ち'],   // 平板の頁ではない: 明細の頁を後端の phases で 2 つに分けた後ろ半分
   ['p18', '完了'],
   ['s0', '販売 明細待ち'],
   ['s1', '販売 明細'],
   ['s2', '販売 署名'],
+  // 段と画面が切り替わる一瞬の頁
+  ['step_identity', '切替の途中（証明書）'],
+  ['step_profile', '切替の途中（確認）'],
+  ['step_done', '切替の途中（完了）'],
+  ['idle', '待機中'],
+  ['unregistered', '端末が未登録'],
+  ['offline', '通信が切れた'],
+  ['cancelled', '取消の画面'],
 ];
 const PAGE_LABEL = new Map(PAGES);
 const PAGE_ORDER = new Map(PAGES.map(([p], i) => [p, i]));
@@ -140,9 +179,14 @@ export function uxPageLabel(page: string): string {
   return PAGE_LABEL.get(page) ?? page;
 }
 
-/** 看板に出す頁の番号（P03・S1 のように大文字）。step_x 等の内部名はそのまま */
+/** 看板に出す頁の番号（P03・P11・S1）。番号の無い頁（待機など）は空 */
 export function uxPageCode(page: string): string {
-  return /^[ps][0-9]/.test(page) ? page.toUpperCase() : page;
+  return /^[ps][0-9]+/.exec(page)?.[0].toUpperCase() ?? '';
+}
+
+/** 番号＋名前（番号の無い頁は名前だけ） */
+export function uxPageName(page: string): string {
+  return [uxPageCode(page), uxPageLabel(page)].filter(Boolean).join(' ');
 }
 
 function pageOrder(page: string): number {
@@ -211,9 +255,25 @@ export interface UxDwellRow {
   p90Pct: number;
 }
 
+/**
+ * 明細の頁を「見て押すまで」（p17）と「確認後の待ち」（p17_after）に分ける（大王 12-21）。
+ * 分けないと、係員が印刷して持って行くまでの時間が「客が迷っている」に見える。
+ */
+function splitDetails(pages: UxPageStat[], phases: UxPhaseStat[] | null | undefined): UxPageStat[] {
+  const all = phases?.find(p => p.visit === 'ALL');
+  if (!all || all.sessions <= 0 || all.readMedianMs == null) return pages;
+  return pages.flatMap<UxPageStat>(p => {
+    if (p.page !== 'p17') return [p];
+    const read = { ...p, medianMs: all.readMedianMs, p90Ms: all.readP90Ms, dwellSamples: all.sessions };
+    if (all.waitSamples <= 0 || all.waitMedianMs == null) return [read];
+    return [read, { page: 'p17_after', enters: 0, sessions: 0, medianMs: all.waitMedianMs, p90Ms: all.waitP90Ms,
+      dwellSamples: all.waitSamples, timeouts: 0, cancels: 0 }];
+  });
+}
+
 /** ① 頁ごとの滞在。尺は表の中の最大の P90 */
-export function uxDwellRows(pages: UxPageStat[], sort: 'flow' | 'slow'): UxDwellRow[] {
-  const src = pages.filter(p => !NON_CUSTOMER.has(p.page) && p.dwellSamples > 0 && p.medianMs != null);
+export function uxDwellRows(pages: UxPageStat[], sort: 'flow' | 'slow', phases?: UxPhaseStat[] | null): UxDwellRow[] {
+  const src = splitDetails(pages, phases).filter(p => !NON_CUSTOMER.has(p.page) && p.dwellSamples > 0 && p.medianMs != null);
   const max = Math.max(1, ...src.map(p => p.p90Ms ?? p.medianMs ?? 0));
   let worst: string | null = null;
   let worstMs = -1;
@@ -242,24 +302,72 @@ export interface UxDropRow {
   sessions: number;
   timeouts: number;
   cancels: number;
+  notMe: number;
+  resends: number;
+  /** 送り直しを除く係員側の取消（取消のまま・差し替え・強制印刷） */
+  staffCancels: number;
+  /** 内訳を持つ後端か。false なら今までどおり取消を全部率に入れる */
+  split: boolean;
   ratePct: number;
   timeoutPct: number;
   cancelPct: number;
+  notMePct: number;
+  staffPct: number;
   few: boolean;
 }
 
-/** ② 頁ごとの離脱。その頁に入った受付のうち、そこで時間切れ／係員の取消になった割合 */
+const hasSplit = (p: UxPageStat): boolean => p.resends != null && p.notMe != null;
+/** 客の側で終わった数（時間切れ・私ではありません）。内訳の無い後端は取消を全部含む */
+const customerDrops = (p: UxPageStat): number => p.timeouts + (hasSplit(p) ? p.notMe ?? 0 : p.cancels);
+
+/** ② 頁ごとの離脱。その頁に入った受付のうち、そこで客の側が終わった割合。係員の送り直し・取消は別に持つ（大王 12-21） */
 export function uxDropRows(pages: UxPageStat[]): UxDropRow[] {
   return pages
     .filter(p => !NON_CUSTOMER.has(p.page) && p.page !== 'p18' && p.sessions > 0)
     .sort((a, b) => byFlow(a.page, b.page))
-    .map(p => ({
-      page: p.page, code: uxPageCode(p.page), label: uxPageLabel(p.page), sessions: p.sessions,
-      timeouts: p.timeouts, cancels: p.cancels,
-      ratePct: pct(p.timeouts + p.cancels, p.sessions),
-      timeoutPct: pct(p.timeouts, p.sessions), cancelPct: pct(p.cancels, p.sessions),
-      few: p.sessions < UX_FEW_SAMPLES,
-    }));
+    .map(p => {
+      const split = hasSplit(p);
+      const notMe = p.notMe ?? 0;
+      const resends = p.resends ?? 0;
+      const staff = split ? Math.max(0, p.cancels - notMe) : 0;
+      return {
+        page: p.page, code: uxPageCode(p.page), label: uxPageLabel(p.page), sessions: p.sessions,
+        timeouts: p.timeouts, cancels: p.cancels, notMe, resends, staffCancels: Math.max(0, staff - resends), split,
+        ratePct: pct(customerDrops(p), p.sessions),
+        timeoutPct: pct(p.timeouts, p.sessions), cancelPct: pct(p.cancels, p.sessions),
+        notMePct: pct(notMe, p.sessions), staffPct: pct(staff, p.sessions),
+        few: p.sessions < UX_FEW_SAMPLES,
+      };
+    });
+}
+
+export interface UxPhaseCell { medianMs: number; p90Ms: number }
+
+export interface UxPhaseTable {
+  first: number;
+  back: number;
+  firstFew: boolean;
+  backFew: boolean;
+  rows: Array<{ key: 'toOk' | 'read' | 'wait'; label: string; first: UxPhaseCell | null; back: UxPhaseCell | null }>;
+}
+
+/** ③ 初めての客と来たことのある客の 3 つの時間。確認した受付が無ければ null（区画ごと出さない） */
+export function uxPhaseTable(phases: UxPhaseStat[] | null | undefined): UxPhaseTable | null {
+  const f = phases?.find(p => p.visit === 'FIRST');
+  const b = phases?.find(p => p.visit === 'RETURN');
+  if (!f && !b) return null;
+  const cell = (m?: number | null, p?: number | null): UxPhaseCell | null => (m == null ? null : { medianMs: m, p90Ms: p ?? m });
+  return {
+    first: f?.sessions ?? 0,
+    back: b?.sessions ?? 0,
+    firstFew: (f?.sessions ?? 0) < UX_FEW_SAMPLES,
+    backFew: (b?.sessions ?? 0) < UX_FEW_SAMPLES,
+    rows: [
+      { key: 'toOk', label: '受付開始から確認まで', first: cell(f?.toOkMedianMs, f?.toOkP90Ms), back: cell(b?.toOkMedianMs, b?.toOkP90Ms) },
+      { key: 'read', label: uxPageLabel('p17'), first: cell(f?.readMedianMs, f?.readP90Ms), back: cell(b?.readMedianMs, b?.readP90Ms) },
+      { key: 'wait', label: uxPageLabel('p17_after'), first: cell(f?.waitMedianMs, f?.waitP90Ms), back: cell(b?.waitMedianMs, b?.waitP90Ms) },
+    ],
+  };
 }
 
 export interface UxControlRow {
@@ -302,6 +410,9 @@ export interface UxSummary {
   dropPct: number | null;
   dropDeltaPt: number | null;
   prevDropPct: number | null;
+  /** 係員が同じ伝票を送り直した数・そのほかの係員側の取消。離脱には数えない。旧い後端は null */
+  resent: number | null;
+  staffCancelled: number | null;
   calls: number;
   noId: number;
   staffCalls: number;
@@ -311,14 +422,16 @@ function totalOf(s: UxStats | null | undefined): UxTrendPoint {
   return s?.total ?? { sessions: 0, completed: 0, dropped: 0 };
 }
 
+const customerDropped = (p: UxTrendPoint): number => p.customerDropped ?? p.dropped;
+
 /** 要約の 4 枚。前の期間（同じ長さ）と比べる。前が無ければ差は null */
 export function uxSummary(cur: UxStats, prev: UxStats | null): UxSummary {
   const t = totalOf(cur);
   const p = prev ? totalOf(prev) : null;
   const medianSec = t.medianTotalMs != null ? sec(t.medianTotalMs) : null;
   const prevMedianSec = p?.medianTotalMs != null ? sec(p.medianTotalMs) : null;
-  const dropPct = t.sessions > 0 ? pct(t.dropped, t.sessions) : null;
-  const prevDropPct = p && p.sessions > 0 ? pct(p.dropped, p.sessions) : null;
+  const dropPct = t.sessions > 0 ? pct(customerDropped(t), t.sessions) : null;
+  const prevDropPct = p && p.sessions > 0 ? pct(customerDropped(p), p.sessions) : null;
   let noId = 0;
   let staffCalls = 0;
   for (const c of cur.controls) {
@@ -336,6 +449,8 @@ export function uxSummary(cur: UxStats, prev: UxStats | null): UxSummary {
     dropPct,
     prevDropPct,
     dropDeltaPt: dropPct != null && prevDropPct != null ? Math.round((dropPct - prevDropPct) * 10) / 10 : null,
+    resent: t.resent ?? null,
+    staffCancelled: t.resent != null && t.customerDropped != null ? Math.max(0, t.dropped - t.customerDropped - t.resent) : null,
     calls: noId + staffCalls,
     noId,
     staffCalls,
@@ -376,7 +491,7 @@ export function uxTrendValue(p: UxTrendPoint | null | undefined, metric: UxTrend
   if (!p || p.sessions <= 0) return null;
   if (metric === 'done') return p.completed;
   if (metric === 'med') return p.medianTotalMs != null ? sec(p.medianTotalMs) : null;
-  return pct(p.dropped, p.sessions);
+  return pct(customerDropped(p), p.sessions);
 }
 
 /** 線を切る区間（null で途切れる連続した添字の並び） */
@@ -443,8 +558,8 @@ export interface UxCompareRow {
 
 /** ⑤ 更新の前後。遅くなった（中央値 +1 秒）か離脱が増えた（+0.2pt）頁を赤。サンプル少は判定しない */
 export function uxCompareRows(before: UxStats, after: UxStats): UxCompareRow[] {
-  const b = new Map(before.pages.map(p => [p.page, p]));
-  const a = new Map(after.pages.map(p => [p.page, p]));
+  const b = new Map(splitDetails(before.pages, before.phases).map(p => [p.page, p]));
+  const a = new Map(splitDetails(after.pages, after.phases).map(p => [p.page, p]));
   const names = Array.from(new Set([...b.keys(), ...a.keys()]))
     .filter(p => !NON_CUSTOMER.has(p) && p !== 'p18')
     .sort(byFlow);
@@ -453,8 +568,8 @@ export function uxCompareRows(before: UxStats, after: UxStats): UxCompareRow[] {
     const y = a.get(page);
     const beforeSec = x?.medianMs != null ? sec(x.medianMs) : null;
     const afterSec = y?.medianMs != null ? sec(y.medianMs) : null;
-    const beforeDropPct = x && x.sessions > 0 ? pct(x.timeouts + x.cancels, x.sessions) : null;
-    const afterDropPct = y && y.sessions > 0 ? pct(y.timeouts + y.cancels, y.sessions) : null;
+    const beforeDropPct = x && x.sessions > 0 ? pct(customerDrops(x), x.sessions) : null;
+    const afterDropPct = y && y.sessions > 0 ? pct(customerDrops(y), y.sessions) : null;
     const deltaSec = beforeSec != null && afterSec != null ? Math.round((afterSec - beforeSec) * 10) / 10 : null;
     const deltaPt = beforeDropPct != null && afterDropPct != null ? Math.round((afterDropPct - beforeDropPct) * 10) / 10 : null;
     const few = (x?.dwellSamples ?? 0) < UX_FEW_SAMPLES || (y?.dwellSamples ?? 0) < UX_FEW_SAMPLES;

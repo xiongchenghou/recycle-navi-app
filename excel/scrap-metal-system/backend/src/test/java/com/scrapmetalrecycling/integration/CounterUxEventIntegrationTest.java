@@ -436,9 +436,11 @@ class CounterUxEventIntegrationTest {
         confirmed(D1.plusMinutes(10), true, 22, 26, 116, 66);
         // まだ印刷していない便は「待ち」に入れない（見る時間には入る）
         confirmed(D1.plusMinutes(15), true, 20, 26, null, 66);
-        // 印の無い客は「初めて」側・二度押しても見る時間は最初の 1 回
-        UUID twice = confirmed(D1.plusMinutes(20), null, 40, 46, 106, 90);   // 6 秒・60 秒
-        add(twice, "TAP", "p17", "details-ok", null, D1.plusMinutes(20).plusSeconds(90), "v1");
+        // 印の無い客は「初めて」側。明細を直して 76 秒に確認し直した便: 見る時間は最初の 1 回・待ちは最後の確認から
+        UUID twice = confirmed(D1.plusMinutes(20), null, 40, 46, 106, 90);   // 6 秒・30 秒
+        add(twice, "TAP", "p17", "details-ok", null, D1.plusMinutes(20).plusSeconds(76), "v1");
+        jdbc.update("UPDATE counter_sessions SET details_confirmed_at = ? WHERE id = ?",
+                D1.plusMinutes(20).plusSeconds(76), twice);
         // 後日の印刷（10 分超）は待ちではない
         confirmed(D1.plusMinutes(25), true, 20, 24, 24 + 601, 60);
         // 確認を押さなかった便は数えない
@@ -452,11 +454,11 @@ class CounterUxEventIntegrationTest {
         assertThat(all.sessions()).isEqualTo(6);
         assertThat(all.readMedianMs()).isEqualTo(4_000L);    // 2・4・4・4・6・6
         assertThat(all.waitSamples()).isEqualTo(4);
-        assertThat(all.waitMedianMs()).isEqualTo(50_000L);   // 30・40・60・90
+        assertThat(all.waitMedianMs()).isEqualTo(35_000L);   // 30・30・40・90
         CounterUxEventRepository.PhaseStat first = phases.get(1);
         assertThat(first.sessions()).isEqualTo(2);
         assertThat(first.toOkMedianMs()).isEqualTo(50_000L);  // 54・46
-        assertThat(first.waitMedianMs()).isEqualTo(50_000L);  // 40・60
+        assertThat(first.waitMedianMs()).isEqualTo(35_000L);  // 30・40
         CounterUxEventRepository.PhaseStat back = phases.get(2);
         assertThat(back.sessions()).isEqualTo(4);
         assertThat(back.toOkMedianMs()).isEqualTo(25_000L);   // 22・24・26・26

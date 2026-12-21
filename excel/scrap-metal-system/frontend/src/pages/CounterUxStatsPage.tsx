@@ -13,8 +13,8 @@ import {
   uxDropRows,
   uxDwellRows,
   uxFillDays,
-  uxPageCode,
-  uxPageLabel,
+  uxPageName,
+  uxPhaseTable,
   uxPreviousRange,
   uxRangePreset,
   uxReleaseMarks,
@@ -25,7 +25,9 @@ import {
   uxTrendValue,
   uxVersionLabel,
   UX_FEW_SAMPLES,
+  UX_METHOD_CHANGED_ON,
   UX_RESTART_STEPS,
+  type UxPhaseCell,
   type UxStats,
   type UxTrendMetric,
   type UxVersionSeen,
@@ -137,6 +139,11 @@ function TrendChart({ labels, values, marks, metric }: {
   );
 }
 
+function PhaseCell({ c }: { c: UxPhaseCell | null }) {
+  if (!c) return <span className="text-content-secondary">—</span>;
+  return <><b>{fmtSec(c.medianMs)}</b><small className="text-content-secondary"> / {fmtSec(c.p90Ms)} 秒</small></>;
+}
+
 const mmdd = (d: string) => `${d.slice(5, 7)}/${d.slice(8, 10)}`;
 const fmtSec = (ms: number) => `${Math.round(ms / 1000)}`;
 
@@ -201,11 +208,13 @@ export default function CounterUxStatsPage() {
 
   const total = cur?.total?.sessions ?? 0;
   const summary = useMemo(() => (cur ? uxSummary(cur, prev) : null), [cur, prev]);
-  const dwell = useMemo(() => uxDwellRows(cur?.pages ?? [], sortSlow ? 'slow' : 'flow'), [cur, sortSlow]);
+  const dwell = useMemo(() => uxDwellRows(cur?.pages ?? [], sortSlow ? 'slow' : 'flow', cur?.phases), [cur, sortSlow]);
   const drops = useMemo(() => uxDropRows(cur?.pages ?? []), [cur]);
   const restart = useMemo(() => uxRestartTable(cur?.restarts), [cur]);
   const review = useMemo(() => uxReviewTable(cur?.reviewDaily), [cur]);
-  const dropMax = Math.max(5, ...drops.map(d => d.ratePct));
+  const dropSplit = drops.some(d => d.split);
+  const dropMax = Math.max(5, ...drops.map(d => d.ratePct + d.staffPct));
+  const phaseTable = useMemo(() => uxPhaseTable(cur?.phases), [cur]);
   const ctlPages = useMemo(() => Array.from(new Set((cur?.controls ?? []).map(c => c.page))), [cur]);
   const ctlRows = useMemo(() => uxControlRows(cur?.controls ?? [], ctlPage, total), [cur, ctlPage, total]);
   const trend = useMemo(() => {
@@ -271,7 +280,8 @@ export default function CounterUxStatsPage() {
               : <span className="text-content-secondary">記録待ち</span>} />
           <Kpi label="途中で終わった割合" value={summary?.dropPct != null ? String(summary.dropPct) : '—'} unit="%"
             note={summary?.dropPct != null
-              ? <><Delta v={summary.dropDeltaPt} unit=" pt" upIsBad flat={0.2} />{summary.prevDropPct != null && <span className="text-content-secondary">（前 {summary.prevDropPct}%）</span>}</>
+              ? <><Delta v={summary.dropDeltaPt} unit=" pt" upIsBad flat={0.2} />{summary.prevDropPct != null && <span className="text-content-secondary">（前 {summary.prevDropPct}%）</span>}
+                {summary.resent != null && <div className="text-content-secondary">別に 係員の送り直し {summary.resent}・取消 {summary.staffCancelled}</div>}</>
               : <span className="text-content-secondary">記録待ち</span>} />
           <Kpi label="係員呼び出し・証明書なし" value={summary && !empty ? String(summary.calls) : '—'} unit="回"
             note={summary && !empty
@@ -300,7 +310,8 @@ export default function CounterUxStatsPage() {
                 <h2 id="ux-h1" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-content">
                   <span className="text-sm font-bold text-blue-600 dark:text-blue-400">1</span>ページ別の滞在時間
                 </h2>
-                <p className="mb-3 mt-0.5 text-xs text-content-secondary">お客様が各画面にいた時間。濃い青＝中央値、薄い青＝10 人中 9 人が収まる時間（P90）。</p>
+                <p className="mb-3 mt-0.5 text-xs text-content-secondary">お客様が各画面にいた時間。濃い青＝中央値、薄い青＝10 人中 9 人が収まる時間（P90）。
+                  {phaseTable && <> 「確認後の待ち」は、お客様が明細を確認してから係員が「印刷成功」を押すまで（閉じるまでの 30 秒は入れません）。</>}</p>
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex gap-3 text-xs text-content-secondary">
                     <span><i className="mr-1 inline-block h-2 w-3 rounded-sm bg-blue-600 align-middle" />中央値</span>
@@ -314,7 +325,7 @@ export default function CounterUxStatsPage() {
                 <div className="grid gap-1">
                   {dwell.length === 0 && <p className="text-sm text-content-secondary">この期間の記録はまだありません</p>}
                   {dwell.map(r => (
-                    <div key={r.page} title={`${r.code} ${r.label} ${r.samples} 件`}
+                    <div key={r.page} title={`${[r.code, r.label].filter(Boolean).join(' ')} ${r.samples} 件`}
                       className="grid min-h-[28px] grid-cols-[96px_minmax(0,1fr)_84px] items-center gap-2 text-xs md:grid-cols-[150px_minmax(0,1fr)_96px] md:text-[13px]">
                       <div className={`truncate ${r.worst ? 'font-bold' : ''} text-content`}>
                         <span className="mr-1 text-[11px] text-content-secondary max-md:hidden">{r.code}</span>{r.label}
@@ -336,10 +347,13 @@ export default function CounterUxStatsPage() {
                 <h2 id="ux-h2" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-content">
                   <span className="text-sm font-bold text-blue-600 dark:text-blue-400">2</span>ページ別の離脱
                 </h2>
-                <p className="mb-3 mt-0.5 text-xs text-content-secondary">その画面に入った受付のうち、そこで完了せずに終わった割合。行を押すと内訳。</p>
-                <div className="mb-2.5 flex gap-3 text-xs text-content-secondary">
+                <p className="mb-3 mt-0.5 text-xs text-content-secondary">その画面に入った受付のうち、{dropSplit
+                  ? 'お客様の側（時間切れ・「私ではありません」）で終わった割合。係員の送り直し・取消は灰色で、割合には入れません。行を押すと内訳。'
+                  : 'そこで完了せずに終わった割合。行を押すと内訳。'}</p>
+                <div className="mb-2.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-content-secondary">
                   <span><i className="mr-1 inline-block h-2 w-3 rounded-sm bg-red-600 align-middle" />時間切れ</span>
-                  <span><i className="mr-1 inline-block h-2 w-3 rounded-sm bg-amber-500 align-middle" />係員が取消</span>
+                  <span><i className="mr-1 inline-block h-2 w-3 rounded-sm bg-amber-500 align-middle" />{dropSplit ? '「私ではありません」' : '係員が取消'}</span>
+                  {dropSplit && <span><i className="mr-1 inline-block h-2 w-3 rounded-sm bg-gray-400 align-middle dark:bg-gray-500" />係員の送り直し・取消</span>}
                 </div>
                 {drops.length === 0 && <p className="text-sm text-content-secondary">この期間の記録はまだありません</p>}
                 {drops.map(r => (
@@ -352,7 +366,11 @@ export default function CounterUxStatsPage() {
                         </div>
                         <div className={`relative h-3.5 rounded bg-surface-alt ${r.few ? 'opacity-45' : ''}`}>
                           <div className="absolute inset-y-0 left-0 rounded-l bg-red-600" style={{ width: `${(r.timeoutPct / dropMax) * 100}%` }} />
-                          <div className="absolute inset-y-0 bg-amber-500" style={{ left: `${(r.timeoutPct / dropMax) * 100}%`, width: `${(r.cancelPct / dropMax) * 100}%` }} />
+                          <div className="absolute inset-y-0 bg-amber-500" style={{ left: `${(r.timeoutPct / dropMax) * 100}%`, width: `${((r.split ? r.notMePct : r.cancelPct) / dropMax) * 100}%` }} />
+                          {r.split && (
+                            <div className="absolute inset-y-0 bg-gray-400 dark:bg-gray-500"
+                              style={{ left: `${((r.timeoutPct + r.notMePct) / dropMax) * 100}%`, width: `${(r.staffPct / dropMax) * 100}%` }} />
+                          )}
                         </div>
                         <div className="text-right tabular-nums text-content">
                           <b>{r.ratePct.toFixed(1)}%</b>{r.few && <div><FewTag n={r.sessions} /></div>}
@@ -362,21 +380,58 @@ export default function CounterUxStatsPage() {
                     <div className="grid grid-cols-3 gap-2 pb-2.5 pl-3 pt-1.5 text-xs tabular-nums text-content-secondary">
                       <div className="rounded-lg bg-surface-alt px-2 py-1.5">入った受付<b className="block text-[15px] text-content">{r.sessions.toLocaleString()}</b></div>
                       <div className="rounded-lg bg-surface-alt px-2 py-1.5">時間切れ<b className="block text-[15px] text-content">{r.timeouts} 件</b></div>
-                      <div className="rounded-lg bg-surface-alt px-2 py-1.5">係員が取消<b className="block text-[15px] text-content">{r.cancels} 件</b></div>
+                      {r.split ? (
+                        <>
+                          <div className="rounded-lg bg-surface-alt px-2 py-1.5">私ではありません<b className="block text-[15px] text-content">{r.notMe} 件</b></div>
+                          <div className="rounded-lg bg-surface-alt px-2 py-1.5">係員の送り直し<b className="block text-[15px] text-content">{r.resends} 件</b></div>
+                          <div className="rounded-lg bg-surface-alt px-2 py-1.5">係員の取消<b className="block text-[15px] text-content">{r.staffCancels} 件</b></div>
+                        </>
+                      ) : (
+                        <div className="rounded-lg bg-surface-alt px-2 py-1.5">係員が取消<b className="block text-[15px] text-content">{r.cancels} 件</b></div>
+                      )}
                     </div>
                   </details>
                 ))}
               </section>
             </div>
 
-            <section className={card} aria-labelledby="ux-h3">
-              <h2 id="ux-h3" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-content">
-                <span className="text-sm font-bold text-blue-600 dark:text-blue-400">3</span>ボタン・入力欄ランキング
+            {phaseTable && (
+              <section className={card} aria-labelledby="ux-h3" data-testid="ux-phases">
+                <h2 id="ux-h3" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-content">
+                  <span className="text-sm font-bold text-blue-600 dark:text-blue-400">3</span>初めての方と来たことのある方
+                </h2>
+                <p className="mb-3 mt-0.5 text-xs text-content-secondary">明細を確認した受付だけ。太字＝中央値、小さい字＝10 人中 9 人が収まる時間。「初めて」には、見分けられなかった方も入ります。</p>
+                <div className="-mx-1 overflow-x-auto">
+                  <table className="w-full border-collapse text-[13px]">
+                    <thead>
+                      <tr className="text-[11px] text-content-secondary">
+                        <th className="border-b border-line px-2 py-1.5 text-left font-semibold">時間</th>
+                        <th className="border-b border-line px-2 py-1.5 text-right font-semibold">初めて {phaseTable.first.toLocaleString()} 件{phaseTable.firstFew && <FewTag n={phaseTable.first} />}</th>
+                        <th className="border-b border-line px-2 py-1.5 text-right font-semibold">来たことがある {phaseTable.back.toLocaleString()} 件{phaseTable.backFew && <FewTag n={phaseTable.back} />}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="tabular-nums text-content">
+                      {phaseTable.rows.map(r => (
+                        <tr key={r.key}>
+                          <td className="border-b border-line px-2 py-1.5">{r.label}</td>
+                          <td className="whitespace-nowrap border-b border-line px-2 py-1.5 text-right"><PhaseCell c={r.first} /></td>
+                          <td className="whitespace-nowrap border-b border-line px-2 py-1.5 text-right"><PhaseCell c={r.back} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
+            <section className={card} aria-labelledby="ux-h4">
+              <h2 id="ux-h4" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-content">
+                <span className="text-sm font-bold text-blue-600 dark:text-blue-400">4</span>ボタン・入力欄ランキング
               </h2>
               <p className="mb-3 mt-0.5 text-xs text-content-secondary">押された回数・お客様が直した回数・入力不足で止められた回数。止められた回数が多い欄は赤。</p>
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <SelectMenu ariaLabel="ページで絞り込み" testId="ux-ctl-page" value={ctlPage} onChange={setCtlPage}
-                  options={[{ value: '', label: 'すべての画面' }, ...ctlPages.map(p => ({ value: p, label: `${uxPageCode(p)} ${uxPageLabel(p)}` }))]} />
+                  options={[{ value: '', label: 'すべての画面' }, ...ctlPages.map(p => ({ value: p, label: uxPageName(p) }))]} />
                 <span className="text-xs text-content-secondary">{ctlRows.length} 項目・受付 {total.toLocaleString()} 件中</span>
               </div>
               <div className="-mx-1 overflow-x-auto">
@@ -400,7 +455,7 @@ export default function CounterUxStatsPage() {
                         <td className="whitespace-nowrap border-b border-line px-2 py-1.5">
                           {r.label}{r.label !== r.control && <span className="ml-1.5 text-[11px] text-content-secondary">{r.control}</span>}
                         </td>
-                        <td className="whitespace-nowrap border-b border-line px-2 py-1.5 text-xs text-content-secondary">{r.pageCode} {r.pageLabel}</td>
+                        <td className="whitespace-nowrap border-b border-line px-2 py-1.5 text-xs text-content-secondary">{uxPageName(r.page)}</td>
                         <td className="border-b border-line px-2 py-1.5 text-right">{r.taps || '—'}</td>
                         <td className="border-b border-line px-2 py-1.5 text-right">{r.edits || '—'}</td>
                         <td className="border-b border-line px-2 py-1.5 text-right">
@@ -414,9 +469,9 @@ export default function CounterUxStatsPage() {
               </div>
             </section>
 
-            <section className={card} aria-labelledby="ux-h4">
-              <h2 id="ux-h4" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-content">
-                <span className="text-sm font-bold text-blue-600 dark:text-blue-400">4</span>推移
+            <section className={card} aria-labelledby="ux-h5">
+              <h2 id="ux-h5" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-content">
+                <span className="text-sm font-bold text-blue-600 dark:text-blue-400">5</span>推移
               </h2>
               <p className="mb-3 mt-0.5 text-xs text-content-secondary">
                 {metricName[metric]}。{unit === 'day' ? '日別（記録の無い日＝定休日などは 0 ではなく空白）。' : '週別（月曜から）。'}
@@ -432,9 +487,9 @@ export default function CounterUxStatsPage() {
               <TrendChart labels={trend.labels} values={trend.values} marks={trend.marks} metric={metric} />
             </section>
 
-            <section className={card} aria-labelledby="ux-h5">
-              <h2 id="ux-h5" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-content">
-                <span className="text-sm font-bold text-blue-600 dark:text-blue-400">5</span>更新の前後比較
+            <section className={card} aria-labelledby="ux-h6">
+              <h2 id="ux-h6" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-content">
+                <span className="text-sm font-bold text-blue-600 dark:text-blue-400">6</span>更新の前後比較
               </h2>
               <p className="mb-3 mt-0.5 text-xs text-content-secondary">選んだ更新の前 N 日と後 N 日を比べる。遅くなった・離脱が増えたところは赤。</p>
               {comparable.length === 0 ? (
@@ -470,7 +525,7 @@ export default function CounterUxStatsPage() {
                         {cmpRows.map(r => (
                           <tr key={r.page}>
                             <td className={`whitespace-nowrap border-b border-line px-2 py-1.5 ${r.bad ? 'shadow-[inset_3px_0_0_theme(colors.red.600)]' : ''}`}>
-                              {r.code} {r.label}{r.few && <FewTag />}
+                              {uxPageName(r.page)}{r.few && <FewTag />}
                             </td>
                             <td className="border-b border-line px-2 py-1.5 text-right">{r.beforeSec != null ? `${Math.round(r.beforeSec)} 秒` : '—'}</td>
                             <td className="border-b border-line px-2 py-1.5 text-right">{r.afterSec != null ? `${Math.round(r.afterSec)} 秒` : '—'}</td>
@@ -491,9 +546,9 @@ export default function CounterUxStatsPage() {
               )}
             </section>
 
-            <section className={card} aria-labelledby="ux-h6" data-testid="ux-restart">
-              <h2 id="ux-h6" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-content">
-                <span className="text-sm font-bold text-blue-600 dark:text-blue-400">6</span>なぜやり直したか
+            <section className={card} aria-labelledby="ux-h7" data-testid="ux-restart">
+              <h2 id="ux-h7" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-content">
+                <span className="text-sm font-bold text-blue-600 dark:text-blue-400">7</span>なぜやり直したか
               </h2>
               <p className="mb-3 mt-0.5 text-xs text-content-secondary">
                 完了しなかった受付を「どこで止めたか」と「どの画面で止まったか」で数える。店員が押した釦から自動で記録（理由の入力はなし）。
@@ -540,9 +595,9 @@ export default function CounterUxStatsPage() {
               )}
             </section>
 
-            <section className={card} aria-labelledby="ux-h7" data-testid="ux-review">
-              <h2 id="ux-h7" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-content">
-                <span className="text-sm font-bold text-blue-600 dark:text-blue-400">7</span>Google 口コミのお願い
+            <section className={card} aria-labelledby="ux-h8" data-testid="ux-review">
+              <h2 id="ux-h8" className="flex flex-wrap items-baseline gap-2 text-base font-semibold text-content">
+                <span className="text-sm font-bold text-blue-600 dark:text-blue-400">8</span>Google 口コミのお願い
               </h2>
               <p className="mb-3 mt-0.5 text-xs text-content-secondary">
                 iPad がお願いを見せた回数（週の転化率の分母）。口コミが何件増えたかは Google のビジネス プロフィールで見て、この「見せた」で割ります。
@@ -589,6 +644,11 @@ export default function CounterUxStatsPage() {
           </>
         )}
 
+        {phaseTable && (
+          <p className="text-xs text-content-secondary" data-testid="ux-method-note">
+            {UX_METHOD_CHANGED_ON.replace(/-/g, '/')} に数え方を変えました（明細の時間を 2 つに分け、係員の送り直し・取消を離脱から外しました）。古い期間も新しい数え方で出し直すので、それより前に控えた数字とは合いません。
+          </p>
+        )}
         <p className="text-xs text-content-secondary">
           集計は開くたびにその場で数え直します（締めの時刻はありません）。氏名・住所・電話・証明書の内容は記録していません。受付番号は内部の番号だけ。
         </p>

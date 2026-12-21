@@ -2680,7 +2680,14 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
     if (!noticeKey || !signalSessionId || !noticeBody.current) return;
     const body = noticeBody.current;
     let cancelled = false;
-    let beat: number | undefined;
+    // 同じ頁に留まっている間も {@link TABLET_NOTICE_HEARTBEAT_MS} ごとに送り直す（A #1537 意見①）:
+    // 後端は知らせを内存に持つので、営業中の配布で再起動すると、客が頁を変えるまで赤い角標が消えたままになる。
+    // 後端は同じ頁なら最初の時刻を保つので、送り直しで「停太久」の秒は巻き戻らない
+    const beat = window.setInterval(() => {
+      const now = noticeBody.current;
+      if (!cancelled && now) void sendCounterTabletNotice(signalSessionId, now, 8000)
+        .catch((error) => { if (isAlreadyEnded(error)) stop(); /* ほかは次の拍で送り直す */ });
+    }, TABLET_NOTICE_HEARTBEAT_MS);
     const stop = () => { cancelled = true; window.clearInterval(beat); };
     void (async () => {
       for (let attempt = 0; attempt < 2 && !cancelled; attempt++) {
@@ -2692,14 +2699,6 @@ function CounterTabletBody({ compact }: { compact: boolean }) {
         }
       }
     })();
-    // 同じ頁に留まっている間も {@link TABLET_NOTICE_HEARTBEAT_MS} ごとに送り直す（A #1537 意見①）:
-    // 後端は知らせを内存に持つので、営業中の配布で再起動すると、客が頁を変えるまで赤い角標が消えたままになる。
-    // 後端は同じ頁なら最初の時刻を保つので、送り直しで「停太久」の秒は巻き戻らない
-    beat = window.setInterval(() => {
-      const now = noticeBody.current;
-      if (!cancelled && now) void sendCounterTabletNotice(signalSessionId, now, 8000)
-        .catch((error) => { if (isAlreadyEnded(error)) stop(); /* ほかは次の拍で送り直す */ });
-    }, TABLET_NOTICE_HEARTBEAT_MS);
     return stop;
   }, [noticeKey, signalSessionId]);
   // 使用統計の頁（声の黙る頁にも名前を付ける・確認頁の内側は ProfileFace が持つ。判断は utils/counterUxPage.ts）

@@ -74,6 +74,41 @@ describe('OCR 利用統計の看板', () => {
     expect((await screen.findByTestId('ux-restart')).textContent).toContain('この期間にやり直した受付はありません');
   });
 
+  it('🔴 大王 12-21: 明細の時間を分け、係員の送り直しを離脱に入れず、数え方を変えた日を書く。旧い後端では出さない', async () => {
+    const ph = { sessions: 34, toOkMedianMs: 31_000, toOkP90Ms: 60_000, readMedianMs: 3_000, readP90Ms: 9_000, waitMedianMs: 34_000, waitP90Ms: 90_000, waitSamples: 34 };
+    vi.mocked(counterUxStatsApi.stats).mockResolvedValue({ data: { ...full,
+      pages: [
+        { ...full.pages[0], timeouts: 1, cancels: 9, resends: 7, notMe: 1 },
+        { page: 'p17', enters: 36, sessions: 36, medianMs: 38_000, p90Ms: 95_000, dwellSamples: 36, timeouts: 0, cancels: 0, resends: 0, notMe: 0 },
+        { page: 'p15_company', enters: 25, sessions: 25, medianMs: 6_000, p90Ms: 9_000, dwellSamples: 25, timeouts: 0, cancels: 0, resends: 0, notMe: 0 },
+      ],
+      total: { ...full.total!, customerDropped: 1, resent: 2 },
+      phases: [{ visit: 'ALL', ...ph }, { visit: 'FIRST', ...ph, sessions: 6, toOkMedianMs: 95_000 }, { visit: 'RETURN', ...ph, sessions: 28 }],
+    } } as never);
+    const { container } = renderPage();
+    const phases = await screen.findByTestId('ux-phases');
+    expect(phases.textContent).toContain('初めて 6 件サンプル少');
+    expect(phases.textContent).toContain('来たことがある 28 件');
+    expect(phases.textContent).toContain('受付開始から確認まで95 / 60 秒31 / 60 秒');
+    expect(screen.getByTitle('P17 明細の確認 34 件').textContent).toContain('3 / 9 秒');
+    expect(screen.getByTitle('P17 確認後の待ち 34 件').textContent).toContain('34 / 90 秒');
+    expect(screen.getByTitle('P15 会社名の確認 25 件')).toBeTruthy();
+    expect(container.textContent).not.toContain('p15_company');
+    const drop = container.querySelector('[aria-labelledby="ux-h2"]')!;
+    expect(drop.textContent).toContain('P09内容の確認5.0%');   // (1+1)/40。係員の 8 件は入れない
+    expect(drop.textContent).toContain('係員の送り直し7 件');
+    expect(drop.textContent).toContain('係員の取消1 件');
+    expect(screen.getByText('別に 係員の送り直し 2・取消 0')).toBeTruthy();
+    expect(screen.getByTestId('ux-method-note').textContent).toContain('2026/12/22 に数え方を変えました');
+    cleanup();
+    vi.mocked(counterUxStatsApi.stats).mockResolvedValue({ data: full } as never);
+    renderPage();
+    await screen.findByText('ページ別の滞在時間');
+    expect(screen.queryByTestId('ux-phases')).toBeNull();
+    expect(screen.queryByTestId('ux-method-note')).toBeNull();
+    expect(screen.getAllByText('係員が取消').length).toBeGreaterThan(0);
+  });
+
   it('読み込みに失敗したら理由を出す（画面は落とさない）', async () => {
     vi.mocked(counterUxStatsApi.stats).mockRejectedValue(new Error('boom'));
     renderPage();
