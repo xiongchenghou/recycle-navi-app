@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   uxRestartTable, uxRestartStepLabel, uxRestartSourceLabel,
+  UX_CONTROL_LABEL,
   UX_FEW_SAMPLES,
   uxAddDays,
   uxCompareRows,
@@ -25,7 +26,7 @@ import {
   type UxStats,
   uxReviewTable,
 } from './counterUxStats';
-import { UX_PAGES } from './counterUxVocabulary';
+import { UX_PAGES, uxControlName } from './counterUxVocabulary';
 
 const page = (p: Partial<UxPageStat> & { page: string }): UxPageStat => ({
   enters: 0, sessions: 0, dwellSamples: 0, timeouts: 0, cancels: 0, ...p,
@@ -274,8 +275,20 @@ describe('大王 12-21: 係員の都合と客の都合を混ぜない', () => {
     expect(UX_PAGES.length).toBeGreaterThan(25);
     for (const p of UX_PAGES) expect(uxPageLabel(p), p).not.toBe(p);
     expect(uxPageName('p15_company')).toBe('P15 会社名の確認');
-    expect(uxPageName('step_profile')).toBe('切替の途中（確認）');
+    expect(uxPageName('step_profile')).toBe('切替（確認）');
     expect(uxPageCode('p11_phone')).toBe('P11');
     expect(uxPageName('unseen_page')).toBe('unseen_page');   // 名前の無い頁は隠さない（足し忘れに気づける）
+  });
+
+  it('控件の名前は平板の語彙に在る物だけ（打ち間違いは名前が出ないまま気付けない）・よく押される物は番号で出さない', () => {
+    const named = Object.keys(UX_CONTROL_LABEL);
+    expect(named.length).toBeGreaterThan(80);
+    // stand-video-again は 11 月の版だけに在った釦（記録は残っているので名前は残す）
+    expect(named.filter(c => uxControlName(c) !== c)).toEqual(['stand-video-again']);
+    // 本番 60 日で 100 回を超えた控件（2026-12-21 実測）
+    const busy = ['phone-key', 'sign-submit', 'details-ok', 'profile-ok', 'review-small-shown', 'scan-read', 'phone',
+      'row-phone-edit', 'phone-open-empty', 'company-yes', 'phone-done', 'perk-item', 'review-full-shown',
+      'phone-key-back', 'price-notify-shown', 'sale-ok', 'drink-big-box'];
+    expect(busy.filter(c => !UX_CONTROL_LABEL[c])).toEqual([]);
   });
 });

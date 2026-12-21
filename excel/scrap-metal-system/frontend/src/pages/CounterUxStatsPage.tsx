@@ -132,8 +132,9 @@ function TrendChart({ labels, values, marks, metric }: {
         <text x={x(last) - 6} y={y(values[last] as number) - 10} textAnchor="end"
           className="fill-content text-[13px] font-bold">{values[last]}</text>
       )}
-      {labels.map((d, i) => (i % every === 0 || i === last) && (
-        <text key={`l${i}`} x={x(i)} y={H - 8} textAnchor="middle" className="fill-content-secondary text-[11px]">{d}</text>
+      {/* 最後の日付は右端で切れないように右寄せ・すぐ手前の目盛りは重なるので出さない */}
+      {labels.map((d, i) => (i === last || (i % every === 0 && last - i >= every)) && (
+        <text key={`l${i}`} x={i === last && last > 0 ? W : x(i)} y={H - 8} textAnchor={i === last && last > 0 ? 'end' : 'middle'} className="fill-content-secondary text-[11px]">{d}</text>
       ))}
     </svg>
   );
@@ -328,7 +329,7 @@ export default function CounterUxStatsPage() {
                     <div key={r.page} title={`${[r.code, r.label].filter(Boolean).join(' ')} ${r.samples} 件`}
                       className="grid min-h-[28px] grid-cols-[96px_minmax(0,1fr)_84px] items-center gap-2 text-xs md:grid-cols-[150px_minmax(0,1fr)_96px] md:text-[13px]">
                       <div className={`truncate ${r.worst ? 'font-bold' : ''} text-content`}>
-                        <span className="mr-1 text-[11px] text-content-secondary max-md:hidden">{r.code}</span>{r.label}
+                        {r.code && <span className="mr-1 text-[11px] text-content-secondary max-md:hidden">{r.code}</span>}{r.label}
                       </div>
                       <div className={`relative h-3.5 rounded bg-surface-alt ${r.few ? 'opacity-45' : ''}`}>
                         <div className="absolute inset-y-0 left-0 rounded bg-blue-300/60 dark:bg-blue-800/70" style={{ width: `${r.p90Pct}%` }} />
@@ -362,7 +363,7 @@ export default function CounterUxStatsPage() {
                       <div className="grid min-h-[28px] grid-cols-[96px_minmax(0,1fr)_84px] items-center gap-2 text-xs max-md:min-h-touch md:grid-cols-[150px_minmax(0,1fr)_96px] md:text-[13px]">
                         <div className="truncate text-content">
                           <span className="mr-1 inline-block w-3 text-content-secondary transition-transform group-open:rotate-90">›</span>
-                          <span className="mr-1 text-[11px] text-content-secondary max-md:hidden">{r.code}</span>{r.label}
+                          {r.code && <span className="mr-1 text-[11px] text-content-secondary max-md:hidden">{r.code}</span>}{r.label}
                         </div>
                         <div className={`relative h-3.5 rounded bg-surface-alt ${r.few ? 'opacity-45' : ''}`}>
                           <div className="absolute inset-y-0 left-0 rounded-l bg-red-600" style={{ width: `${(r.timeoutPct / dropMax) * 100}%` }} />
