@@ -5,6 +5,7 @@
  *   - 隠した列をテーブルから外そうとすると FilteredRangeConflict（列を出してからなら通る）
  *   - シートを写すと写しが前に出て、隠すと隣のシートが前に出る
  *   - 書けないファイルは、1 回目の save だけ例外。2 回目からは「成功」・isDirty=false と返るのに、元のファイルには書かれていない
+ *   - 読み取り専用で開いた本（ActiveX のある本は必ず）の save は例外にならず、別の場所の新しいファイルに書かれ、場所もそちらに変わる
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ID_HEADER, SALE_SHEET } from './saleLedger';
@@ -31,6 +32,8 @@ class Book {
   mergeAreas = (all: Box[]) => all; resizeWorks = true;
   /** 保存できるか・まだ保存していない変更があるか */
   saveWorks = true; staysDirty = false; failNext = ''; dirty = false; saves = 0;
+  /** 読み取り専用で開いた・いまの場所・保存すると行ってしまう別の場所 */
+  readOnly = false; url = '/tmp/売鉄.xlsx'; savesTo = '';
   /** 番号を足すと元の表が変わる（試し） */
   breaksOnId = false;
 }
@@ -83,8 +86,8 @@ function fake(book: Book) {
   const ctx: any = {
     sync: () => { if (book.failNext) { const code = book.failNext; book.failNext = ''; return Promise.reject({ code, message: 'x' }); } return Promise.resolve(); },
     workbook: {
-      load() {}, name: '売鉄.xlsx', get isDirty() { return book.dirty; },
-      save() { book.saves++; if (book.saveWorks) { book.savedActive = book.active; book.dirty = false; } else if (!book.staysDirty) { if (book.saves === 1) book.failNext = 'GeneralException'; book.dirty = false; } },
+      load() {}, name: '売鉄.xlsx', get isDirty() { return book.dirty; }, get readOnly() { return book.readOnly; },
+      save() { book.saves++; if (book.savesTo) { book.url = book.savesTo; book.readOnly = false; } if (book.saveWorks) { book.savedActive = book.active; book.dirty = false; } else if (!book.staysDirty) { if (book.saves === 1) book.failNext = 'GeneralException'; book.dirty = false; } },
       worksheets: {
         getItem: (n: string) => sheet(book.sheets.find((s) => s.name === n)!),
         getItemOrNullObject: (n: string) => ({ isNullObject: !book.sheets.some((s) => s.name === n) }),
@@ -97,7 +100,10 @@ function fake(book: Book) {
     },
   };
   vi.stubGlobal('Excel', { run: (f: (c: any) => unknown) => f(ctx), WorksheetPositionType: { end: 'End' }, SheetVisibility: { hidden: 'Hidden' }, SaveBehavior: { save: 'Save' } });
-  vi.stubGlobal('Office', { context: { requirements: { isSetSupported: () => true }, document: { url: '/tmp/売鉄.xlsx' } } });
+  vi.stubGlobal('Office', { context: { requirements: { isSetSupported: () => true }, document: {
+    url: book.url, // 開いた時のまま変わらない
+    getFilePropertiesAsync(cb: (r: unknown) => void) { cb({ status: 'succeeded', value: { url: this.url && book.url } }); },
+  } } });
 }
 
 const HEAD = ['日付', '品名', '空車重量', '総重量', '重量', 'ダスト引き', '正味重量', '単価(税抜き)', '単価(税込み)', '金額計', '列1', '会社名', '', '車両番号'];
@@ -215,6 +221,70 @@ describe('番号がファイルに残るまで送らない（Codex P1・2026-12-
     await expect(send()).rejects.toThrow(/元の表が変わりました/);
     await expect(send()).rejects.toThrow(/元の表が変わりました/);
     expect(b.saves).toBe(0);
+  });
+});
+
+describe('別の場所に保存されたら送らない（2026-12-21 実測）', () => {
+  const COPY = '/Users/me/Library/Containers/com.microsoft.Excel/Data/Documents/売鉄.xlsx';
+  it('読み取り専用で開いた本は、何も書かず・保存せずに止める。手で保存した後も、開き直すまで送らない', async () => {
+    const { b, s } = make();
+    const cells = JSON.stringify(s.cells);
+    b.readOnly = true; b.savesTo = COPY;
+    await expect(send()).rejects.toThrow(/読み取り専用.*Windows の Excel で元のブック/);
+    expect([b.saves, b.sheets.length, b.props.size, JSON.stringify(s.cells), b.dirty]).toEqual([0, 2, 0, cells, false]);
+    b.readOnly = false; b.url = COPY;
+    await expect(send()).rejects.toThrow(/読み取り専用/);
+    expect(b.saves).toBe(0);
+  });
+  it('準備の済んだ本でも、読み取り専用で新しい行があれば書かずに止める。書くものが無ければ送れる', async () => {
+    const { b, s } = make();
+    await send();
+    b.readOnly = true; b.savesTo = COPY;
+    expect((await send()).built.rows).toHaveLength(3);
+    s.cells.push(row('架空商会', '1'));
+    await expect(send()).rejects.toThrow(/読み取り専用/);
+    expect(s.cells[4][14]).toBeUndefined();
+    expect(b.saves).toBe(1);
+  });
+  it('読み取り専用と分からないまま別の場所に保存されたら、送らず、場所と「使わないで」を出す。もう一度押しても送らない', async () => {
+    const { b } = make();
+    b.savesTo = COPY;
+    const e = await send().catch((x) => x);
+    expect(e).toBeInstanceOf(mod.NotSent);
+    for (const w of ['送っていません', COPY, '使わないでください', 'Windows の Excel で元のブック']) expect(e.message).toContain(w);
+    await expect(send()).rejects.toThrow(/別の場所に保存/);
+    expect(b.saves).toBe(1);
+  });
+  it.each([
+    ['同じ', '/Users/me/売鉄.xlsx', '/Users/me/売鉄.xlsx'],
+    ['Mac file: と %', '/Users/me/売鉄 1.xlsx', 'file:///Users/me/%E5%A3%B2%E9%89%84%201.xlsx'],
+    ['Mac file://localhost', '/Users/me/a.xlsx', 'file://localhost/Users/me/a.xlsx'],
+    ['Mac 濁点の分け方', '/Users/me/データ.xlsx', '/Users/me/データ.xlsx'.normalize('NFD')],
+    ['Windows 逆斜線と file:', 'C:\\売鉄\\台帳.xlsm', 'file:///C:/%E5%A3%B2%E9%89%84/%E5%8F%B0%E5%B8%B3.xlsm'],
+    ['Windows 大文字小文字', 'C:\\Data\\A.xlsm', 'c:\\data\\a.XLSM'],
+    ['Windows 共有フォルダー', '\\\\srv\\share\\a.xlsm', 'file://srv/share/a.xlsm'],
+    ['名前に % がある', 'C:\\a\\100%.xlsm', 'C:/a/100%.xlsm'],
+    ['OneDrive https の %', 'https://x-my.sharepoint.com/personal/u/Documents/%E5%A3%B2.xlsm', 'https://x-my.sharepoint.com/personal/u/Documents/売.xlsm?web=1'],
+    ['OneDrive フォルダー → https', 'C:\\Users\\me\\OneDrive\\売.xlsm', 'https://d.docs.live.net/abc/%E5%A3%B2.xlsm'],
+  ])('同じ場所の書き方違いは止めない: %s', async (_n, from, to) => {
+    const { b } = make();
+    b.url = from; b.savesTo = to;
+    expect((await send()).built.rows).toHaveLength(3);
+  });
+  it.each([
+    ['同じ名前・別のフォルダー', 'C:\\売鉄\\台帳.xlsm', 'C:\\Users\\me\\Documents\\台帳.xlsm'],
+    ['同じフォルダー・別の名前', '/a/台帳.xlsm', '/a/台帳 (1).xlsm'],
+    ['https から手元へ', 'https://d.docs.live.net/abc/a.xlsm', '/Users/me/Documents/a.xlsm'],
+    ['https の別の名前', '/a/a.xlsm', 'https://d.docs.live.net/abc/b.xlsm'],
+  ])('別の場所は止める: %s', async (_n, from, to) => {
+    const { b } = make();
+    b.url = from; b.savesTo = to;
+    await expect(send()).rejects.toThrow(/別の場所に保存/);
+  });
+  it.each([['例外', () => { throw new Error('x'); }], ['失敗', (cb: (r: unknown) => void) => cb({ status: 'failed' })]])('場所を聞けない Excel（%s）では document.url で比べ、普通の保存を止めない', async (_n, f) => {
+    make();
+    (globalThis as any).Office.context.document.getFilePropertiesAsync = f;
+    expect((await send()).built.rows).toHaveLength(3);
   });
 });
 

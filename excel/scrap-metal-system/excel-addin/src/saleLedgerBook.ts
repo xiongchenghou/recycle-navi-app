@@ -51,6 +51,42 @@ export async function waitSaleBook(onWait: (why: string) => void, everyMs = 1000
   }
 }
 
+/**
+ * いまのファイルの場所。document.url は面板を開いた時のまま変わらないことがあるので、Excel に聞き直す。聞けないときだけ document.url。
+ */
+function bookUrl(): Promise<string> {
+  const doc = Office.context.document;
+  const fallback = () => String(doc?.url ?? '');
+  return new Promise((ok) => {
+    const t = setTimeout(() => ok(fallback()), 3000);
+    const done = (u?: string) => { clearTimeout(t); ok(u || fallback()); };
+    try { doc.getFilePropertiesAsync((r) => done(r?.value?.url)); } catch { done(); }
+  });
+}
+
+/** 画面に出す場所（file: と %E3… をほどく） */
+export function showPlace(url: string): string {
+  let s = url.trim();
+  if (/^(file|https?):/i.test(s)) {
+    if (/^http/i.test(s)) s = s.replace(/[?#].*$/, '');
+    try { s = decodeURIComponent(s); } catch { /* % をそのまま使った名前 */ }
+  }
+  return s.replace(/^file:\/\/(localhost)?(?=\/)/i, '').replace(/^file:(?=\/\/)/i, '').replace(/^\/(?=[A-Za-z]:[\\/])/, '');
+}
+
+/**
+ * 保存の前後で同じファイルか。書き方の違い（file:・逆斜線・%・大文字小文字・濁点の分け方）は同じと見る。
+ * PC の OneDrive フォルダーから開くと、途中で https の場所に変わることがある。同じ名前なら同じファイル（逆向きは別の場所への保存）
+ */
+export function samePlace(before: string, after: string): boolean {
+  const key = (u: string) => showPlace(u).normalize('NFC').replace(/\\/g, '/').toLowerCase();
+  const a = key(before); const b = key(after);
+  if (a === b) return true;
+  const web = (k: string) => /^https?:/.test(k);
+  const name = (k: string) => k.slice(k.lastIndexOf('/') + 1);
+  return !web(a) && web(b) && name(a) === name(b);
+}
+
 /** 文書属性の本の ID（まだ無ければ空）。「前回」を出すためだけ */
 export async function readBookId(): Promise<string> {
   try {
@@ -75,6 +111,9 @@ export interface Read {
   /** 今回書いた番号の数 */
   wroteIds: number;
 }
+
+const READ_ONLY = '読み取り専用で開いているブックです。何も書かず、送っていません。このブックは保存せずに閉じ、'
+  + 'Windows の Excel で元のブックを開いて送ってください（ほかの人が開いているときは、閉じてもらってから開き直してください）';
 
 /** 番号を書いたが、まだ保存を試せていない（セル編集中・名前の無いファイル）。押し直しで保存から続ける */
 let unsaved = false;
@@ -110,7 +149,7 @@ export async function readForSend(newId: () => string, onStep: (s: string) => vo
     const pid = props.getItemOrNullObject(PROP_ID);
     const pat = props.getItemOrNullObject(PROP_AT);
     pid.load('value'); pat.load('value');
-    ctx.workbook.load('name');
+    ctx.workbook.load('name,readOnly');
     await ctx.sync();
 
     // 読み切れない結合を「結合なし」と見なすと、会社名の抜けた行が黙って送られる
@@ -130,10 +169,15 @@ export async function readForSend(newId: () => string, onStep: (s: string) => vo
     };
     const tablesBefore = await tableRanges();
 
+    // 読み取り専用のまま保存すると、Mac は断りなく別の場所へ書き、元のファイルには番号が残らない（2026-12-21 実測。ActiveX のある本は必ずこの開き方になり、
+    // 別の場所の方はボタンが消える）。書く前に止める。その後に手で保存した写しへ書かないよう、開き直すまで。書くものが無ければそのまま送れる
+    const writable = () => { if (ctx.workbook.readOnly) throw stop(READ_ONLY); };
+
     let prepared = false;
     let before = '';
     if (ids[header.row] !== ID_HEADER) {
       if (ids.some((v) => v.trim() !== '')) throw new NotSent(`右端（${ID_COL} 列）に何か入っています。${ID_COL} 列を空けてから押してください`);
+      writable();
       if (!supported('1.10')) throw new NotSent('この Excel が古く、コピーが作れません');
       onStep('コピーをくらべています');
       const now = new Date();
@@ -163,6 +207,7 @@ export async function readForSend(newId: () => string, onStep: (s: string) => vo
     }
 
     const built = buildRows({ values, texts, header, ids, firstRow: 1, newId });
+    if (built.idWrites.length || pid.isNullObject || !String(pid.value ?? '')) writable();
     for (const w of built.idWrites) {
       const c = ws.getRange(`${ID_COL}${w.index + 1}`);
       c.numberFormat = [['@']];
@@ -206,7 +251,7 @@ export async function readForSend(newId: () => string, onStep: (s: string) => vo
     }
     if (unsaved) {
       // 番号がファイルに残ってから送る（上の説明）
-      const url = String(Office.context.document?.url ?? '');
+      const url = await bookUrl();
       if (!/[\\/]/.test(url)) throw new NotSent('まだ保存されていないファイルです。名前を付けて保存してから押してください');
       // 書けないファイルでは、1 回目の save だけ例外になり、2 回目からは元のファイルに書かれていないのに成功と返る（isDirty も false）。
       // しかも錠が外れると元のファイルが消える（どちらも Mac 実測。消えるのは手で ⌘S しても同じ）。
@@ -217,6 +262,11 @@ export async function readForSend(newId: () => string, onStep: (s: string) => vo
       ctx.workbook.load('isDirty');
       await ctx.sync().catch(() => undefined);
       if (ctx.workbook.isDirty) throw failed();
+      const now = await bookUrl();
+      if (!samePlace(url, now)) {
+        throw stop(`元のファイルではなく、別の場所に保存されました。送っていません。\n保存された場所: ${showPlace(now)}\n`
+          + 'このファイルはボタンなどが欠けていることがあるので、使わないでください。このブックを閉じ、Windows の Excel で元のブックを開いて送ってください');
+      }
       unsaved = false;
     }
     return { built, workbookId, workbookIdWrittenAt: writtenAt, workbookName: ctx.workbook.name, prepared, wroteIds: built.idWrites.length };

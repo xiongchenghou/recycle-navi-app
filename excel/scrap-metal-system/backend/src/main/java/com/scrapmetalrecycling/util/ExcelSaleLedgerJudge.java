@@ -33,7 +33,22 @@ public final class ExcelSaleLedgerJudge {
     public record Row(String clientId, Integer excelRow, LocalDate date, String productName,
                       BigDecimal emptyWeight, BigDecimal grossWeight, BigDecimal weight, BigDecimal dustDeduction,
                       BigDecimal netWeight, BigDecimal unitPriceExTax, BigDecimal unitPriceInTax, BigDecimal amount,
-                      String companyName, String plateNo) {}
+                      String companyName, String plateNo) {
+
+        /**
+         * 数の列を excel_sale_rows の列の桁（重さ 2・単価 4・金額 0）へ、PostgreSQL の numeric と同じ丸め（ちょうど半分は 0 から遠い方）でそろえる。
+         * Excel の金額計は 重さ×単価 の小数のまま届くので、そろえずに DB から読み戻した行と比べると、送るたびに「変わった」になる（2026-12-21 実測）。
+         */
+        public Row asStored() {
+            return new Row(clientId, excelRow, date, productName, fit(emptyWeight, 2), fit(grossWeight, 2), fit(weight, 2),
+                    fit(dustDeduction, 2), fit(netWeight, 2), fit(unitPriceExTax, 4), fit(unitPriceInTax, 4), fit(amount, 0),
+                    companyName, plateNo);
+        }
+
+        private static BigDecimal fit(BigDecimal v, int scale) {
+            return v == null ? null : v.setScale(scale, RoundingMode.HALF_UP);
+        }
+    }
 
     public enum Kind { ADDED, UNCHANGED, CHANGED, IDENTITY_CHANGED, CONTENT_MISMATCH }
 

@@ -410,4 +410,69 @@ class ExcelSaleLedgerIntegrationTest {
         assertThat(r.rejected()).extracting(ExcelSaleLedgerService.Rejected::reason)
                 .contains("OUT_OF_RANGE", "DATE_UNREADABLE", "DUPLICATE_CLIENT_ID");
     }
+
+    // ========== DB の列より細かい小数（Excel の式は 重さ×単価 のまま小数で届く） ==========
+
+    /** 数の列だけ差し替えた 1 行。{@code col} は RowIn の欄の名前、{@code v} はその値 */
+    private static RowIn rowWith(String product, String col, String v) {
+        Map<String, BigDecimal> m = new java.util.HashMap<>(Map.of("emptyWeight", new BigDecimal("50"), "grossWeight", new BigDecimal("150"),
+                "weight", new BigDecimal("100"), "dustDeduction", new BigDecimal("1"), "netWeight", new BigDecimal("99"),
+                "unitPriceExTax", new BigDecimal("50"), "unitPriceInTax", new BigDecimal("55"), "amount", new BigDecimal("5445")));
+        assertThat(m).containsKey(col);
+        m.put(col, new BigDecimal(v));
+        return new RowIn("r1", 5, TODAY.toString(), product, m.get("emptyWeight"), m.get("grossWeight"), m.get("weight"),
+                m.get("dustDeduction"), m.get("netWeight"), m.get("unitPriceExTax"), m.get("unitPriceInTax"), m.get("amount"),
+                "試験小数商会", null, null, Map.of());
+    }
+
+    private int versions(String wb) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM excel_sale_rows WHERE workbook_id=?", Integer.class, wb);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0} = {2} → DB は {3}")
+    @org.junit.jupiter.params.provider.CsvSource({
+            // 欄, 列, 届いた値, PostgreSQL がしまう値（ちょうど半分は 0 から遠い方へ）, 本当に直した値
+            "emptyWeight,    empty_weight,      50.125,     50.13,   50.14",
+            "grossWeight,    gross_weight,      150.125,    150.13,  150.14",
+            "weight,         weight,            100.004,    100.00,  100.01",
+            "dustDeduction,  dust_deduction,    1.005,      1.01,    1.02",
+            "netWeight,      net_weight,        98.995,     99.00,   99.01",
+            "unitPriceExTax, unit_price_ex_tax, 49.00005,   49.0001, 49.0002",
+            "unitPriceInTax, unit_price_in_tax, 53.900000000000006, 53.9000, 53.9001",
+            "amount,         amount,            5444.5,     5445,    5446",
+            "amount,         amount,            -5444.5,    -5445,   -5446",
+            "amount,         amount,            5444.4,     5444,    5445",
+    })
+    @DisplayName("同じ中身を 2 回送ったら全部そのまま・しまう値は今までと同じ・本当に直したら変更")
+    void resendWithFinerDecimalsIsUnchanged(String field, String column, String sent, String stored, String edited) {
+        String wb = "wb-" + UUID.randomUUID();
+        assertThat(excel.sync(send(wb, null, List.of(rowWith("試験小数", field, sent))), "事務員").counts()).containsEntry("added", 1);
+        // しまう値は PostgreSQL 自身の丸めと同じ（アプリの丸めを通しても変わらない）
+        String type = jdbc.queryForObject("SELECT format_type(atttypid, atttypmod) FROM pg_attribute "
+                + "WHERE attrelid='excel_sale_rows'::regclass AND attname=?", String.class, column);
+        BigDecimal byDb = jdbc.queryForObject("SELECT CAST(CAST(? AS text) AS " + type + ")", BigDecimal.class, sent);
+        BigDecimal got = jdbc.queryForObject("SELECT " + column + " FROM excel_sale_rows WHERE workbook_id=?", BigDecimal.class, wb);
+        assertThat(got).isEqualByComparingTo(byDb).isEqualByComparingTo(stored);
+
+        SyncResult again = excel.sync(send(wb, null, List.of(rowWith("試験小数", field, sent))), "事務員");
+        assertThat(again.counts()).containsEntry("unchanged", 1).containsEntry("changed", 0);
+        assertThat(again.review()).isEmpty();
+        assertThat(versions(wb)).isEqualTo(1);
+
+        SyncResult fixed = excel.sync(send(wb, null, List.of(rowWith("試験小数", field, edited))), "事務員");
+        assertThat(fixed.counts()).containsEntry("changed", 1);
+        assertThat(versions(wb)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("確認待ちの行も同じ口径: 小数のまま同じ中身を送り直しても、版は増えない")
+    void pendingResendWithFinerDecimalsAddsNoVersion() {
+        String wb = "wb-" + UUID.randomUUID();
+        excel.sync(send(wb, null, List.of(rowWith("試験小数", "amount", "5444.4"))), "事務員");
+        for (int i = 0; i < 3; i++) {
+            SyncResult r = excel.sync(send(wb, null, List.of(rowWith("試験別品", "amount", "5444.4"))), "事務員");
+            assertThat(r.review()).extracting(ExcelSaleLedgerService.Review::reason).containsExactly("IDENTITY_CHANGED");
+        }
+        assertThat(versions(wb)).isEqualTo(2);
+    }
 }

@@ -213,7 +213,7 @@ public class ExcelSaleLedgerService {
             if (d.isBefore(start)) { rejected.add(new Rejected(id, "OUT_OF_RANGE")); continue; }
             valid.add(new Row(id, in.excelRow(), d, trim(in.productName()), in.emptyWeight(), in.grossWeight(), in.weight(),
                     in.dustDeduction(), in.netWeight(), in.unitPriceExTax(), in.unitPriceInTax(), in.amount(),
-                    trim(in.companyName()), trim(in.plateNo())));
+                    trim(in.companyName()), trim(in.plateNo())).asStored());
             rawById.put(id, in);
         }
 
