@@ -18,6 +18,7 @@ import { camFullText, camLabel, camOnlyRows, diffCam } from '../../utils/scaleCa
 import CamPlate, { CamPlateBox } from './CamPlate';
 import RangeCalendar from './RangeCalendar';
 import ScaleHistoryAdminPanel from './ScaleHistoryAdminPanel';
+import ScaleWeightCurve from './ScaleWeightCurve';
 import { useScaleCars } from './useScaleCars';
 import './scaleHistory.css';
 
@@ -1144,6 +1145,7 @@ export default function ScaleHistoryView({ isAdmin, writeTarget, onBack, plate }
             </>
           ) : <div><Dot d={look.dot} /> {statusText(r)}</div>}
         </div>
+        <ScaleWeightCurve row={r} t={t} />
         {/* 在秤上の秒数・記録番号などは一覧から外して、ここへ畳んで残す（裁定 347〔仮番〕・一押しで開く） */}
         <details className="shv-sec shv-evd">
           <summary>{t('scaleHistory.detail.evidence')} <small>{t('scaleHistory.evidence.hint')}</small></summary>

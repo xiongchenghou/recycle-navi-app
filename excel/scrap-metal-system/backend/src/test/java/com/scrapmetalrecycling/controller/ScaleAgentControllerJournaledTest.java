@@ -40,9 +40,9 @@ class ScaleAgentControllerJournaledTest {
     }
 
     @Test void 記録の便は番号が無いと断り_多すぎる便も断る() {
-        assertThatThrownBy(() -> c.historyBatch(new ScaleHistoryIngestService.Batch(" ", "o", 1L, 0, null, List.of(), List.of(), List.of())))
+        assertThatThrownBy(() -> c.historyBatch(new ScaleHistoryIngestService.Batch(" ", "o", 1L, 0, null, List.of(), List.of(), List.of(), null)))
                 .isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> c.historyBatch(new ScaleHistoryIngestService.Batch("a", "o", 1L, 0, null,
-                Collections.nCopies(1001, null), List.of(), List.of()))).isInstanceOf(ResponseStatusException.class);
+                Collections.nCopies(1001, null), List.of(), List.of(), null))).isInstanceOf(ResponseStatusException.class);
     }
 }

@@ -147,7 +147,7 @@ class F6PermissionBoundaryTest {
         }
         // 母数（0 本で空転させない）
         assertThat(admin).isEqualTo(6);
-        assertThat(all).isEqualTo(13); // 11-29 /take-plates・/usual-tare（開単頁の秤上ナンバー・ふだんの空車）で 13。11-09 /trucks（按车看・裁定 247）で 9、11-10 /trucks-range（日付範囲・裁定 248）で 10、11-24 /by-cam-plate（秤の上の車のナンバー・V231〔仮番〕）で 11
+        assertThat(all).isEqualTo(14); // 12-21 /curve（重量の動き）で 14。11-29 /take-plates・/usual-tare（開単頁の秤上ナンバー・ふだんの空車）で 13。11-09 /trucks（按车看・裁定 247）で 9、11-10 /trucks-range（日付範囲・裁定 248）で 10、11-24 /by-cam-plate（秤の上の車のナンバー・V231〔仮番〕）で 11
     }
 
     // ========== 会社名の確認（2026-10-18・#966 A 査読） ==========

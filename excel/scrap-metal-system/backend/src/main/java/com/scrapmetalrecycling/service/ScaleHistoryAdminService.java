@@ -33,6 +33,7 @@ public class ScaleHistoryAdminService {
     private static final Logger log = LoggerFactory.getLogger(ScaleHistoryAdminService.class);
     /** 営業時間内に続けてこれ以上繋がっていなければ、その場で知らせる（1 日 1 通まで・裁定 247） */
     static final int ALERT_GAP_MINUTES = 30;
+    static final int CURVE_YEARS = 1;
     /** 昼の知らせが届かなかったとき、次に試すまで */
     static final Duration ALERT_RETRY = Duration.ofMinutes(10);
     private static final LocalTime OPEN = LocalTime.of(8, 0);
@@ -109,11 +110,13 @@ public class ScaleHistoryAdminService {
         if (from == null) {
             events = jdbc.update("DELETE FROM scale_history_events WHERE started_at < ?", end);
             spans = jdbc.update("DELETE FROM scale_history_spans WHERE started_at < ?", end);
+            jdbc.update("DELETE FROM scale_history_curves WHERE trip_started_at < ?", end);
             jdbc.update("DELETE FROM scale_history_agent_counts WHERE day <= ?", java.sql.Date.valueOf(to));
         } else {
             Timestamp start = Timestamp.valueOf(from.atStartOfDay());
             events = jdbc.update("DELETE FROM scale_history_events WHERE started_at >= ? AND started_at < ?", start, end);
             spans = jdbc.update("DELETE FROM scale_history_spans WHERE started_at >= ? AND started_at < ?", start, end);
+            jdbc.update("DELETE FROM scale_history_curves WHERE trip_started_at >= ? AND trip_started_at < ?", start, end);
             jdbc.update("DELETE FROM scale_history_agent_counts WHERE day >= ? AND day <= ?", java.sql.Date.valueOf(from), java.sql.Date.valueOf(to));
         }
         jdbc.update("INSERT INTO scale_history_purges (kind, from_day, to_day, events, spans, actor, purged_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -145,6 +148,11 @@ public class ScaleHistoryAdminService {
             applyRetention();
         } catch (RuntimeException e) {
             log.warn("秤の記録の保存期限の処理に失敗: {}", e.getMessage());
+        }
+        try {
+            expireCurves();
+        } catch (RuntimeException e) {
+            log.warn("重さの動きの保存期限の処理に失敗: {}", e.getMessage());
         }
         try {
             reconcile();
@@ -200,6 +208,13 @@ public class ScaleHistoryAdminService {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM slips WHERE status <> 'VOID' AND COALESCE(is_test, FALSE) = FALSE "
                 + "AND transaction_date >= ? AND transaction_date < ?)", Boolean.class,
                 Timestamp.valueOf(day.atStartOfDay()), Timestamp.valueOf(day.plusDays(1).atStartOfDay())));
+    }
+
+    /** 重さの動きだけを 1 年で消す（大王 2026-12-21）。重量の記録は残るので、消した記録には載せない */
+    void expireCurves() {
+        int n = jdbc.update("DELETE FROM scale_history_curves WHERE trip_started_at < ?",
+                Timestamp.valueOf(now().toLocalDate().minusYears(CURVE_YEARS).atStartOfDay()));
+        if (n > 0) log.info("重さの動きを期限で削除: {} 件", n);
     }
 
     void applyRetention() {

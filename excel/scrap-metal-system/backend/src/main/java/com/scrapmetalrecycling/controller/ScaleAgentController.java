@@ -91,7 +91,8 @@ public class ScaleAgentController {
         if (req == null || req.agentUuid() == null || req.agentUuid().isBlank() || req.agentUuid().length() > 40 || req.agentNowMs() == null) {
             throw new ResponseStatusException(BAD_REQUEST, "agentUuid / agentNowMs が必要です");
         }
-        int rows = (req.events() == null ? 0 : req.events().size()) + (req.spans() == null ? 0 : req.spans().size());
+        int rows = (req.events() == null ? 0 : req.events().size()) + (req.spans() == null ? 0 : req.spans().size())
+                + (req.curves() == null ? 0 : req.curves().size());
         if (rows > MAX_BATCH_ROWS) throw new ResponseStatusException(BAD_REQUEST, "1 便の行数が多すぎます");
         return journal.ingest(req);
     }

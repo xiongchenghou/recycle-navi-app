@@ -30,6 +30,19 @@ export interface ScaleHistoryRow {
   takeMode?: ScaleHistoryTakeMode | null;
   /** その読数の時に秤の上にいたとカメラが見た車（V231〔仮番〕）。まだ聞いていない読数・700kg 未満は届かない */
   cam?: ScaleHistoryCam | null;
+  /** 重さの動きが在る（{@link ScaleHistoryCurve}）。無い読数・旧い後端は届かない */
+  curve?: boolean | null;
+}
+
+/** 一度の乗り降りの重さの動き（大王 2026-12-21）。時間はどれも乗り始めからのミリ秒・次の点までは同じ重さ */
+export interface ScaleHistoryCurve {
+  startedAt: string;
+  endedAt: string;
+  points: [number, number][];
+  /** 止まっていた間 */
+  holds?: { fromMs: number; toMs: number }[];
+  /** この読数を記録した位置 */
+  atMs: number;
 }
 
 /**
@@ -253,6 +266,11 @@ export const scaleHistoryApi = {
   /** この車番のふだんの空車（直近 10 趟）。3 趟未満は 204 で null */
   usualTare: async (plate: string, excludeSlipId: number | null, signal?: AbortSignal): Promise<ScaleHistoryUsualTare | null> => {
     const r = await client.get('/scale/history/usual-tare', { params: { plate, ...(excludeSlipId != null ? { excludeSlipId } : {}) }, signal });
+    return r.status === 204 || !r.data ? null : r.data;
+  },
+  /** この読数の重さの動き。無ければ 204 で null */
+  curve: async (id: number, signal?: AbortSignal): Promise<ScaleHistoryCurve | null> => {
+    const r = await client.get('/scale/history/curve', { params: { id }, signal });
     return r.status === 204 || !r.data ? null : r.data;
   },
   bySlip: async (no: number, signal?: AbortSignal): Promise<ScaleHistorySlipDetail> =>

@@ -24,6 +24,8 @@ UPLOAD_INTERVAL = 2.0
 UPLOAD_RETRY_SECONDS = 10.0
 BATCH_SIZE = 200
 COUNT_DAYS = 7
+CURVE_MAX_POINTS = 1_000  # 1 回の乗り降りの曲線の点の上限（空のまま 0 に戻らない日でも箱を膨らませない）
+CURVE_BATCH = 20
 SKEW_IGNORE_MS = 2_000  # サーバの ScaleHistoryIngestService.SKEW_IGNORE_MS と同じ
 JST_SECONDS = 9 * 3600
 # 大秤は 10kg 刻みで、空でも 10〜20kg を行き来する。小秤は 0 だけ
@@ -139,6 +141,52 @@ class HistoryTracker:
         self.trip_started_at, self.peak = None, None
 
 
+@dataclass(frozen=True)
+class Curve:
+    """一度の乗り降りの重さの動き。points は (乗り始めからのミリ秒, 重さ)。次の点までは同じ重さ"""
+    trip_started_at: float
+    ended_at: float
+    points: tuple
+
+
+class CurveTracker:
+    """重さが変わったときだけ点を残す（大王 2026-12-21「照草稿做」）。乗り降りの区切りは HistoryTracker に合わせる。"""
+
+    def __init__(self) -> None:
+        self.trip: float | None = None
+        self.last_at = 0.0
+        self.points: list[tuple[int, Decimal]] = []
+
+    def observe(self, trip: float | None, value: Decimal, at: float) -> Curve | None:
+        done = None
+        if self.trip is not None and trip != self.trip:
+            if at - self.last_at <= GAP_SECONDS:
+                self._add(value, at)  # 降りきった点まで描く
+                self.last_at = at
+            done = self._finish()
+        if trip is not None:
+            if self.trip is None:
+                self.trip = trip
+            self._add(value, at)
+        self.last_at = at
+        return done
+
+    def tick(self, trip: float | None) -> Curve | None:
+        return self._finish() if self.trip is not None and trip is None else None
+
+    def _add(self, value: Decimal, at: float) -> None:
+        if self.points and self.points[-1][1] == value:
+            return
+        if len(self.points) >= CURVE_MAX_POINTS:
+            self.points = self.points[::2]  # 古い所も新しい所も同じ割合で粗くする
+        self.points.append((_ms(at - self.trip), value))
+
+    def _finish(self) -> Curve:
+        done = Curve(self.trip, self.last_at, tuple(self.points))
+        self.trip, self.points = None, []
+        return done
+
+
 def _ms(at: float | None) -> int | None:
     return None if at is None else int(round(at * 1000))
 
@@ -161,6 +209,9 @@ class JournalStore:
             CREATE TABLE IF NOT EXISTS spans (
                 uid INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, started_ms INTEGER NOT NULL, ended_ms INTEGER NOT NULL,
                 rev INTEGER NOT NULL DEFAULT 1, sent_rev INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS curves (
+                uid INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, started_ms INTEGER NOT NULL, ended_ms INTEGER NOT NULL,
+                points TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS idx_events_unsent ON events (uid) WHERE sent_rev < rev;
             CREATE INDEX IF NOT EXISTS idx_spans_unsent ON spans (uid) WHERE sent_rev < rev;
             CREATE INDEX IF NOT EXISTS idx_events_started ON events (started_ms);
@@ -224,6 +275,24 @@ class JournalStore:
                 "INSERT INTO events (source, kind, value, trip_started_ms, started_ms, ended_ms) VALUES (?,'PEAK',?,?,?,?)",
                 (source, str(op.value), _ms(op.trip_started_at), _ms(op.trip_started_at), _ms(op.ended_at)))
 
+    def save_curve(self, source: str, c: Curve) -> None:
+        """曲線は添え物。書けなくても writable は倒さない（倒すとサーバも同じ車を記録して 2 行になる）"""
+        points = json.dumps([[ms, float(v)] for ms, v in c.points], separators=(",", ":"))
+        with self.lock:
+            self.db.execute("INSERT INTO curves (source, started_ms, ended_ms, points) VALUES (?,?,?,?)",
+                            (source, _ms(c.trip_started_at), _ms(c.ended_at), points))
+
+    def unsent_curves(self) -> list[dict]:
+        with self.lock:
+            rows = self.db.execute("SELECT uid, source, started_ms, ended_ms, points FROM curves ORDER BY uid LIMIT ?",
+                                   (CURVE_BATCH,)).fetchall()
+        return [dict(uid=r[0], source=r[1], tripStartedMs=r[2], endedMs=r[3], points=json.loads(r[4])) for r in rows]
+
+    def drop_curves(self, curves: list[dict]) -> None:
+        """届いた曲線は手元に残さない（1 年の保存期限はサーバだけが見る）"""
+        with self.lock:
+            self.db.executemany("DELETE FROM curves WHERE uid=?", [(c["uid"],) for c in curves])
+
     def unsent(self, limit: int = BATCH_SIZE) -> tuple[list[dict], list[dict], int]:
         with self.lock:
             ev = self.db.execute(
@@ -286,6 +355,7 @@ class JournalStore:
                         args.append(p["fromDay"])
                     self.db.execute("DELETE FROM events WHERE " + cond, args)
                     self.db.execute("DELETE FROM spans WHERE " + cond, args)
+                    self.db.execute("DELETE FROM curves WHERE " + cond, args)
                     self.db.execute("INSERT INTO meta VALUES ('purge_id', ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v",
                                     (str(p["id"]),))
                 self.db.execute("COMMIT")
@@ -311,6 +381,8 @@ class Journal:
         self.stop_event = threading.Event()
         self.queue: queue.Queue = queue.Queue(maxsize=100_000)
         self.trackers: dict[str, HistoryTracker] = {}
+        self.curves: dict[str, CurveTracker] = {}
+        self.server_takes_curves = False  # 旧いサーバは曲線を捨てて 200 を返す。受けると言われるまで送らず手元に溜める
         self.dropped = 0
 
     def observe(self, source: str, value: Decimal, stable: bool) -> None:
@@ -330,12 +402,22 @@ class Journal:
 
     def process_one(self, item) -> None:
         source, value, stable, at = item
-        self.store.apply(source, self._tracker(source).observe(value, stable, at))
+        t = self._tracker(source)
+        ops = t.observe(value, stable, at)
+        # 曲線の区切りは重さの記録が書けたかに関わらず進める。書くのは記録の後（曲線で記録を巻き込まない）
+        curve = self.curves.setdefault(source, CurveTracker()).observe(t.trip_started_at, value, at)
+        self.store.apply(source, ops)
+        if curve:
+            self.store.save_curve(source, curve)
 
     def tick(self) -> None:
         now = self.clock()
         for source, t in self.trackers.items():
-            self.store.apply(source, t.tick(now))
+            ops = t.tick(now)
+            curve = self.curves[source].tick(t.trip_started_at) if source in self.curves else None
+            self.store.apply(source, ops)
+            if curve:
+                self.store.save_curve(source, curve)
 
     def write_loop(self) -> None:
         last_tick = 0.0
@@ -357,6 +439,7 @@ class Journal:
     def upload_once(self) -> bool:
         """1 便送る。送る物があって全部届いたら True（続けて次の便）"""
         events, spans, pending = self.store.unsent()
+        curves = self.store.unsent_curves() if self.server_takes_curves else []
         now_ms = _ms(self.clock())
         body = {
             "agentUuid": self.store.agent_uuid,
@@ -368,12 +451,17 @@ class Journal:
             "spans": [{k: v for k, v in s.items() if k != "rev"} for s in spans],
             "dayCounts": self.store.day_counts(now_ms),
         }
+        if curves:
+            body["curves"] = curves
         reply = self.api.post("/scale-agent/history-batch", body, timeout=15)
         self.store.mark_sent(events, spans)
         reply = reply or {}
+        self.server_takes_curves = reply.get("curves") is not None
+        if self.server_takes_curves:
+            self.store.drop_curves(curves)
         skew = int(reply.get("skewMs") or 0)
         self.store.apply_purges(reply.get("purges") or [], 0 if abs(skew) <= SKEW_IGNORE_MS else skew)
-        return bool(events or spans)
+        return bool(events or spans or curves)
 
     def upload_loop(self) -> None:
         failing = False

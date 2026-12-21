@@ -51,7 +51,7 @@ class ScaleHistoryQueryServiceTest {
 
     @BeforeEach
     void fresh() {
-        for (String t : List.of("scale_takes", "scale_history_plates", "scale_history_events", "scale_history_spans", "scale_history_agents",
+        for (String t : List.of("scale_takes", "scale_history_plates", "scale_history_events", "scale_history_curves", "scale_history_spans", "scale_history_agents",
                 "scale_history_agent_counts", "scale_history_purges", "slip_items", "slips")) {
             jdbc.update("DELETE FROM " + t);
         }
@@ -1437,5 +1437,77 @@ class ScaleHistoryQueryServiceTest {
         assertThat(s.sweep()).isEqualTo(1);
         assertThat(only(a).cam()).isNull();
         assertThat(only(b).cam().plateNo()).isEqualTo("1234");
+    }
+
+    // ── 重さの動き（V239〔仮番〕） ──
+
+    /** 記録機の時計が skewMs 遅れているときの読数（直した時刻で残り、agent の時計は trip − skew） */
+    private long journaled(String agent, LocalDateTime trip, long startMs, long endMs, int skewMs) {
+        return journaled("STABLE", agent, trip, startMs, endMs, skewMs);
+    }
+
+    private long journaled(String kind, String agent, LocalDateTime trip, long startMs, long endMs, int skewMs) {
+        return jdbc.queryForObject("INSERT INTO scale_history_events (source, kind, value, trip_started_at, started_at, ended_at, agent_id, agent_uuid, agent_uid, clock_skew_ms) "
+                        + "VALUES ('truck', ?, 6750, ?, ?, ?, 'office', ?, ?, ?) RETURNING id", Long.class, kind, Timestamp.valueOf(trip),
+                Timestamp.valueOf(trip.plusNanos(startMs * 1_000_000)), Timestamp.valueOf(trip.plusNanos(endMs * 1_000_000)), agent, nextSeq++, skewMs);
+    }
+
+    private void curve(String agent, LocalDateTime start, LocalDateTime end, long skewMs) {
+        jdbc.update("INSERT INTO scale_history_curves (source, trip_started_at, ended_at, points, agent_uuid, agent_uid, agent_trip_ms) "
+                        + "VALUES ('truck', ?, ?, '[[0,3000],[2000,6750],[60000,0]]', ?, ?, ?)", Timestamp.valueOf(start), Timestamp.valueOf(end), agent, nextSeq++,
+                start.atZone(java.time.ZoneId.of("Asia/Tokyo")).toInstant().toEpochMilli() - skewMs);
+    }
+
+    @Test
+    @DisplayName("重さの動き: 同じ記録機の同じ乗り降りだけに結ぶ。時計のずれを量り直していても外れない")
+    void curveOfReading() {
+        LocalDateTime trip = at("10:12:04").plusNanos(123_000_000);
+        long ev = journaled("a", trip, 2000, 58_000, 12_000);
+        // 降りた後の便で送るので、ずれは 40 ミリ秒ちがう値で量られている
+        curve("a", trip.plusNanos(40_000_000), trip.plusSeconds(60), 12_040);
+        long other = journaled("b", trip, 2000, 58_000, 12_000);
+        long next = journaled("a", trip.plusSeconds(90), 2000, 9_000, 12_000);
+        long old = stable("5620", "09:00:00");
+
+        var c = svc.curve(ev);
+        assertThat(c.points()).isEqualTo("[[0, 3000], [2000, 6750], [60000, 0]]");
+        assertThat(c.atMs()).isEqualTo(2000);
+        assertThat(c.holds()).containsExactly(new ScaleHistoryQueryService.Hold(2000, 58_000));
+        assertThat(List.of(other, next, old)).allSatisfy(id -> assertThat(svc.curve(id)).isNull());
+        assertThat(only(ev).curve()).isTrue();
+        assertThat(List.of(other, next, old)).allSatisfy(id -> assertThat(only(id).curve()).isNull());
+    }
+
+    @Test
+    @DisplayName("重さの動き: 一度も止まらなかった記録（PEAK）の位置は、乗り始めでなく最大値に初めて届いた時")
+    void curveOfPeak() {
+        LocalDateTime trip = at("10:12:04");
+        long ev = journaled("PEAK", "a", trip, 0, 60_000, 0);
+        curve("a", trip, trip.plusSeconds(60), 0);
+        var c = svc.curve(ev);
+        assertThat(c.atMs()).isEqualTo(2000);
+        assertThat(c.holds()).isEmpty();
+
+        jdbc.update("UPDATE scale_history_curves SET points = '[[0,3000],[1000,-6750],[2000,5000],[3000,6750],[60000,0]]'");
+        assertThat(svc.curve(ev).atMs()).as("記録機と同じく絶対値で比べ、同じなら先のほう").isEqualTo(1000);
+    }
+
+    @Test
+    @DisplayName("重さの動きだけ 1 年で消え、重量の記録は残る。記録を消すと動きも消える")
+    void curveExpiry() {
+        LocalDate today = LocalDateTime.ofInstant(hub.now(), java.time.ZoneId.of("Asia/Tokyo")).toLocalDate();
+        LocalDateTime kept = today.minusYears(1).atStartOfDay();
+        LocalDateTime gone = kept.minusSeconds(1);
+        journaled("a", gone, 0, 1000, 0);
+        curve("a", gone, gone.plusSeconds(60), 0);
+        curve("a", kept, kept.plusSeconds(60), 0);
+        admin.nightly();
+        assertThat(jdbc.queryForList("SELECT trip_started_at FROM scale_history_curves", Timestamp.class)).containsExactly(Timestamp.valueOf(kept));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM scale_history_events", Integer.class)).isEqualTo(1);
+        assertThat(admin.logs()).as("重量の記録は消していない").isEmpty();
+
+        curve("a", at("09:00:00"), at("09:01:00"), 0);
+        admin.purge(DAY, DAY, 0, "admin");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM scale_history_curves WHERE trip_started_at >= ?", Integer.class, Timestamp.valueOf(DAY.atStartOfDay()))).isZero();
     }
 }

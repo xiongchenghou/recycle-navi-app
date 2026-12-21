@@ -477,3 +477,9 @@ details.shv-evd .shv-ev{margin-top:4px}
  .shv:not(.shv-ph) .shv-qb{padding:0 10px}
  .shv:not(.shv-ph) .shv-hid{flex-basis:320px}
 }
+/* 重さの動き（大王 2026-12-21）。絵も待ちの字も同じ縦横比＝届いた時に下の証拠を動かさない（裁定 111） */
+.shv-cvb{display:block;width:100%;aspect-ratio:330/178}
+div.shv-cvb{display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;color:var(--s)}
+.shv-cvb text{font-size:11px;fill:var(--s);font-variant-numeric:tabular-nums}.shv-cvb text.v{font-size:12px;font-weight:700;fill:var(--i)}
+.shv-cvb line.g{stroke:var(--l)}.shv-cvb rect{fill:var(--bt);fill-opacity:.1}
+.shv-cvb polyline{fill:none;stroke:var(--bt);stroke-width:2;stroke-linejoin:round}.shv-cvb circle{fill:var(--bt);stroke:var(--bg);stroke-width:2}
