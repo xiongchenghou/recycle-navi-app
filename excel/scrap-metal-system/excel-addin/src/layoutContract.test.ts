@@ -53,6 +53,13 @@ describe.each([['明', false], ['暗', true]])('対比 %s', (_n, dark) => {
     expect(t[k], `--${k} が無い`).toBeTruthy();
     expect(ratio('#ffffff', t[k])).toBeGreaterThanOrEqual(4.5);
   });
+  // 2026-12-21 Mac 実測: 青い帯の「ログアウト」が --link の青のままで読めなかった
+  it('青い帯（.slipbar）の文字ボタンは 4.5 以上', () => {
+    const c = /\.slipbar \.link\{color:(#fff)\}/.exec(paneCss)?.[1];
+    expect(c, '.slipbar .link の色が無い').toBeTruthy();
+    expect(ratio(c!.replace('#fff', '#ffffff'), t.fillblue)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(t.link, t.fillblue)).toBeLessThan(4.5); // 上書きが要る理由（--link のままでは読めない）
+  });
   it.each(['card', 'bg', 'soft'])('--muted on --%s ≥ 4.5', (k) => expect(ratio(t.muted, t[k])).toBeGreaterThanOrEqual(4.5));
 });
 
