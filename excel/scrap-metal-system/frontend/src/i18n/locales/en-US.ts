@@ -9246,6 +9246,8 @@ export const enUS: Messages = {
   'scaleHistory.admin.purgeWhat': 'Deletes readings and no-link records for {from}–{to}.',
   'scaleHistory.admin.purgeBoth': 'Removed from both server and recorder; the recorder copy may go when it next connects.',
   'scaleHistory.admin.purgeKeepSlip': 'Weights on slips stay. The deletion itself is logged.',
+  'scaleHistory.admin.purgeWord': 'Delete {n}',
+  'scaleHistory.admin.purgeType': 'Type “{word}” to confirm',
   'scaleHistory.admin.purgeGo': 'Delete {n}',
   'scaleHistory.admin.purgeDone': 'Deleted {n}',
   'scaleHistory.admin.failed': 'Failed. Please try again',

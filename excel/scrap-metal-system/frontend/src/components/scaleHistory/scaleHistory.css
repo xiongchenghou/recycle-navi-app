@@ -116,6 +116,7 @@
 .shv-bt.del{background:#d70015;color:#fff}.shv-bt.del:disabled{background:var(--hv2);color:var(--s)}
 .shv-bt.pl{background:var(--bg);color:var(--i);box-shadow:inset 0 0 0 1px var(--l)}
 .shv-msg{min-height:26px;font-weight:700;color:var(--ok)}
+.shv-word{display:block;margin-top:12px;font-weight:600}.shv-word .shv-in{display:block;width:100%;margin:6px 0 12px;box-sizing:border-box}
 .shv-num{font-size:44px;font-weight:700;line-height:1.1}
 .shv-log{font-size:14px;color:var(--s)}.shv-log div{padding:3px 0}
 .shv-bg{display:inline-block;padding:2px 9px;border-radius:7px;background:var(--p);color:var(--s);font-size:14px;font-weight:600}

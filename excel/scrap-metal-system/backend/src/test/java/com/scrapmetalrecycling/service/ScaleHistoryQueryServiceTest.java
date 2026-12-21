@@ -1,6 +1,7 @@
 package com.scrapmetalrecycling.service;
 
 import com.scrapmetalrecycling.support.SharedPostgresContainer;
+import com.scrapmetalrecycling.util.JstBusinessDate;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -312,6 +313,67 @@ class ScaleHistoryQueryServiceTest {
         admin.reconcile();
         admin.reconcile();
         Mockito.verify(notifications, Mockito.times(1)).sendSlackMessage(Mockito.contains("記録機 5 件・サーバー 0 件"));
+    }
+
+    /** 時計を hhmmss にした履歴の番（秤の生の読数は無い＝未接続） */
+    private ScaleHistoryAdminService adminAt(String hhmmss) {
+        ScaleReadingHub h = new ScaleReadingHub(java.time.Clock.fixed(at(hhmmss).atZone(JstBusinessDate.ZONE).toInstant(), JstBusinessDate.ZONE));
+        return new ScaleHistoryAdminService(jdbc, h, new ScaleHistoryQueryService(jdbc, h), notifications);
+    }
+
+    @Test
+    @DisplayName("営業中に 30 分切れたらその場で 1 通・その日はもう送らない（裁定 247）")
+    void disconnectAlert() {
+        stableOn(DAY.minusDays(1));
+        span("08:00:00", "10:00:00");
+        adminAt("10:29:00").watchDisconnect();
+        Mockito.verifyNoInteractions(notifications);
+        adminAt("10:30:00").watchDisconnect();
+        Mockito.verify(notifications).sendSlackMessage(Mockito.contains("10:00"));
+        adminAt("11:30:00").watchDisconnect();
+        Mockito.verifyNoMoreInteractions(notifications);
+    }
+
+    @Test
+    @DisplayName("営業時間の外・記録が一度も無い店・休みの日は言わない。伝票が在れば開店から数える")
+    void disconnectAlertQuiet() {
+        slip("1234", "PRINTED", at("08:10:00"), "5620", "0");
+        adminAt("10:00:00").watchDisconnect(); // 秤を使ったことの無い店
+        jdbc.update("DELETE FROM slip_items");
+        jdbc.update("DELETE FROM slips");
+        stableOn(DAY.minusDays(1));
+        span("06:00:00", "07:00:00");
+        adminAt("10:00:00").watchDisconnect(); // 開店後の繋がりも伝票も無い＝休み
+        slip("1234", "PRINTED", at("08:10:00"), "5620", "0");
+        adminAt("08:29:00").watchDisconnect();
+        adminAt("17:01:00").watchDisconnect();
+        Mockito.verifyNoInteractions(notifications);
+        adminAt("08:30:00").watchDisconnect();
+        Mockito.verify(notifications).sendSlackMessage(Mockito.contains("08:00"));
+    }
+
+    @Test
+    @DisplayName("今つながっていれば、控えの行が古くても言わない")
+    void disconnectAlertConnected() {
+        stableOn(DAY.minusDays(1));
+        span("08:00:00", "09:00:00");
+        ScaleReadingHub h = new ScaleReadingHub(java.time.Clock.fixed(at("12:00:00").atZone(JstBusinessDate.ZONE).toInstant(), JstBusinessDate.ZONE));
+        h.report("truck", BigDecimal.ZERO, true, "office");
+        new ScaleHistoryAdminService(jdbc, h, new ScaleHistoryQueryService(jdbc, h), notifications).watchDisconnect();
+        Mockito.verifyNoInteractions(notifications);
+    }
+
+    @Test
+    @DisplayName("夜の知らせは一続きの切れ目で見る: 30 分で言い、短い切れ目の合計では言わない")
+    void nightlyLongestGap() {
+        span("08:00:00", "09:00:00");
+        span("09:20:00", "10:00:00");
+        span("10:20:00", "11:00:00");
+        admin.reconcile();
+        Mockito.verifyNoInteractions(notifications);
+        span("11:30:00", "12:00:00");
+        admin.reconcile();
+        Mockito.verify(notifications).sendSlackMessage(Mockito.contains("30 分"));
     }
 
     @Test

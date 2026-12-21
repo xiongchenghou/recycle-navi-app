@@ -9260,6 +9260,8 @@ export const jaJP = {
   'scaleHistory.admin.purgeWhat': '{from}〜{to} の読数と、繋がっていなかった時間の記録を消します。',
   'scaleHistory.admin.purgeBoth': 'サーバーと記録機の両方から消えます。記録機の分は、次に繋がった時に消えることがあります。',
   'scaleHistory.admin.purgeKeepSlip': '伝票に入っている重量はそのままです。削除したことは記録に残ります。',
+  'scaleHistory.admin.purgeWord': '{n} 件を削除',
+  'scaleHistory.admin.purgeType': '確認のため「{word}」と入力してください',
   'scaleHistory.admin.purgeGo': '{n} 件を削除する',
   'scaleHistory.admin.purgeDone': '{n} 件を削除しました',
   'scaleHistory.admin.failed': 'できませんでした。もう一度試してください',

@@ -393,6 +393,12 @@ export function retentionMonths(n: string, unit: 'month' | 'year'): number | nul
   return m >= 1 && m <= 1200 ? m : null;
 }
 
+/** 削除の確認の言葉が打てたか。空白・桁区切り・全角数字・大文字小文字の違いは許す */
+export function confirmWordTyped(typed: string, word: string): boolean {
+  const norm = (s: string) => s.normalize('NFKC').replace(/[\s,]/g, '').toLowerCase();
+  return norm(word) !== '' && norm(typed) === norm(word);
+}
+
 /** サーバの 1 回の上限。超えた分は offset で続きを読む（limit を増やすだけでは 500 で止まる） */
 export const SEARCH_MAX_LIMIT = 500;
 

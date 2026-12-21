@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { scaleHistoryApi, type ScaleHistoryPurgeLog } from '../../api/scaleHistory';
 import { useI18n } from '../../i18n/useI18n';
-import { addDays, retentionMonths } from '../../utils/scaleHistoryQuery';
+import { addDays, confirmWordTyped, retentionMonths } from '../../utils/scaleHistoryQuery';
 import RangeCalendar from './RangeCalendar';
 
 interface Props {
@@ -31,6 +31,7 @@ export default function ScaleHistoryAdminPanel({ today, recordStart, onClose, on
   const [msg, setMsg] = useState('');
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState('');
   const [ask, setAsk] = useState<null | { type: 'purge'; n: number } | { type: 'keep'; months: number | null; n: number }>(null);
 
   const label = useCallback((m: number | null | undefined) => {
@@ -93,6 +94,7 @@ export default function ScaleHistoryAdminPanel({ today, recordStart, onClose, on
   };
 
   if (ask?.type === 'purge') {
+    const word = t('scaleHistory.admin.purgeWord', { n: ask.n });
     return (
       <div className="shv-ov" role="dialog" aria-modal="true">
         <div className="shv-pn">
@@ -101,9 +103,13 @@ export default function ScaleHistoryAdminPanel({ today, recordStart, onClose, on
           <p>{t('scaleHistory.admin.purgeWhat', { from: slash(from), to: slash(to) })}</p>
           <p><b className="shv-red">{t('scaleHistory.admin.noUndo')}</b>{t('scaleHistory.admin.purgeBoth')}</p>
           <p>{t('scaleHistory.admin.purgeKeepSlip')}</p>
+          <label className="shv-word">
+            {t('scaleHistory.admin.purgeType', { word })}
+            <input className="shv-in" autoFocus autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          </label>
           <div className="shv-pnb">
             <button type="button" className="shv-bt pl" onClick={() => setAsk(null)}>{t('scaleHistory.admin.cancel')}</button>
-            <button type="button" className="shv-bt del" disabled={busy} onClick={doPurge}>{t('scaleHistory.admin.purgeGo', { n: kg(ask.n) })}</button>
+            <button type="button" className="shv-bt del" disabled={busy || !confirmWordTyped(typed, word)} onClick={doPurge}>{t('scaleHistory.admin.purgeGo', { n: kg(ask.n) })}</button>
           </div>
         </div>
       </div>
@@ -164,7 +170,7 @@ export default function ScaleHistoryAdminPanel({ today, recordStart, onClose, on
               {cal && <RangeCalendar today={today} recordStart={recordStart} from={from} to={to} onPick={(a, b) => { setFrom(a); setTo(b); setCal(false); }} />}
             </div>
             <span className="shv-cnt">{count == null ? '—' : t('scaleHistory.admin.nRows', { n: kg(count) })}</span>
-            <button type="button" className="shv-bt del shv-ml" disabled={!count || busy} onClick={() => count && setAsk({ type: 'purge', n: count })}>{t('scaleHistory.admin.purgeNext')}</button>
+            <button type="button" className="shv-bt del shv-ml" disabled={!count || busy} onClick={() => { if (count) { setTyped(''); setAsk({ type: 'purge', n: count }); } }}>{t('scaleHistory.admin.purgeNext')}</button>
           </div>
           <p>{t('scaleHistory.admin.purgeNote')}</p>
         </div>

@@ -9246,6 +9246,8 @@ export const zhCN: Messages = {
   'scaleHistory.admin.purgeWhat': '删除 {from}〜{to} 的读数和没连上时段的记录。',
   'scaleHistory.admin.purgeBoth': '服务器和记录机都会删。记录机的部分可能在下次连上时才删。',
   'scaleHistory.admin.purgeKeepSlip': '单据上的重量不变。删除这件事会留下记录。',
+  'scaleHistory.admin.purgeWord': '删除 {n} 笔',
+  'scaleHistory.admin.purgeType': '请输入「{word}」来确认',
   'scaleHistory.admin.purgeGo': '删除 {n} 笔',
   'scaleHistory.admin.purgeDone': '已删除 {n} 笔',
   'scaleHistory.admin.failed': '没做成，请再试一次',
