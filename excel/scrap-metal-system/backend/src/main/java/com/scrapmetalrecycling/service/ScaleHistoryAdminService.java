@@ -155,7 +155,6 @@ public class ScaleHistoryAdminService {
         LocalDateTime open = today.atTime(OPEN);
         if (now.isBefore(open.plusMinutes(ALERT_GAP_MINUTES)) || now.isAfter(today.atTime(CLOSE))) return null;
         ScaleReadingHub.Reading live = hub.current("truck");
-        if (ScaleReadingHub.connected(live, hub.now())) return null;
 
         LocalDateTime last = jdbc.queryForObject("SELECT max(ended_at) FROM scale_history_spans WHERE source = 'truck'", LocalDateTime.class);
         if (live != null) {
