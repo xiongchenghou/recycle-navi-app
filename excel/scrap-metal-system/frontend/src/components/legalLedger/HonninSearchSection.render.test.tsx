@@ -329,7 +329,8 @@ describe('選んだ人の合計', () => {
 
   it('🔴 人を選ぶとその人の伝票ぜんぶ（探した条件に当たらなかった分も）の合計になり、全部へ戻すと全員分になる', async () => {
     await two();
-    expect(honninSearchApi.totals).toHaveBeenLastCalledWith([4, 2, 1]);   // 作廃は頼まない
+    // 作廃は頼まない。頼むのは画面が出た後の effect なので、名前が見えた時点ではまだのことがある（忙しい CI で赤くなった）
+    await waitFor(() => expect(honninSearchApi.totals).toHaveBeenLastCalledWith([4, 2, 1]));
     await waitFor(() => expect(bar()).toContain('¥300'));
     expect(screen.queryByTestId('honnin-search-left-out')).toBeNull();    // 全部のときは見出しが言っている
     fireEvent.click(people()[0]);
