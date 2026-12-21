@@ -49,11 +49,40 @@ async function fetchUpstream(upstream, rel, timeoutMs) {
   } catch { return null; }
 }
 
-async function writeAtomic(file, buf) {
+async function writeTmp(file, buf) {
   await fsp.mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
   await fsp.writeFile(tmp, buf);
-  await fsp.rename(tmp, file);
+  return tmp;
+}
+
+async function writeAtomic(file, buf) {
+  await fsp.rename(await writeTmp(file, buf), file);
+}
+
+/**
+ * 一式をまとめて入れ替える。先に全部を隣へ書き切ってから名前を替え、途中で 1 つでも替えられなければ
+ * （Windows では別のソフトがつかんでいるファイルの rename が失敗する）替えた分を元へ戻して例外にする
+ */
+async function replaceSet(files, log) {
+  const staged = [];
+  const done = [];
+  try {
+    for (const [file, buf] of files) staged.push([file, await writeTmp(file, buf)]);
+    for (const [file, tmp] of staged) {
+      const old = await fsp.readFile(file).catch((e) => { if (e.code === 'ENOENT') return null; throw e; });
+      await fsp.rename(tmp, file);
+      done.push([file, old]);
+    }
+  } catch (e) {
+    for (const [file, old] of done.reverse()) {
+      try { if (old) await writeAtomic(file, old); else await fsp.rm(file, { force: true }); }
+      catch (e2) { log(`office refresh: could not restore ${path.basename(file)}: ${e2.message}`); }
+    }
+    throw e;
+  } finally {
+    for (const [, tmp] of staged) await fsp.rm(tmp, { force: true }).catch(() => {}); // 名前を替え終えた分はもう無い
+  }
 }
 
 /**
@@ -67,12 +96,16 @@ export function createHandler(o) {
   const refreshEveryMs = o.refreshEveryMs ?? 60 * 60 * 1000;
   let lastRefresh = 0;
   let refreshJob = null;
+  let seenJob = Promise.resolve();
   let seen = new Set();
   try { seen = new Set(JSON.parse(fs.readFileSync(seenFile, 'utf8'))); } catch { /* 初回 */ }
   const remember = (rel) => {
     if (seen.has(rel)) return;
     seen.add(rel);
-    writeAtomic(seenFile, Buffer.from(JSON.stringify([...seen].sort(), null, 1))).catch(() => {});
+    // 1 本ずつ順に書く。同時に書くと、古い一覧が後から着いて新しい名前を消す
+    seenJob = seenJob
+      .then(() => writeAtomic(seenFile, Buffer.from(JSON.stringify([...seen].sort(), null, 1))))
+      .catch((e) => log(`seen.json not saved: ${e.message}`));
   };
   const officeDir = path.join(o.cacheDir, 'office');
 
@@ -88,8 +121,8 @@ export function createHandler(o) {
         if (!b) { log(`office refresh skipped (could not fetch ${rel})`); return; }
         got.push([rel, b]);
       }
-      for (const [rel, b] of got) { const f = safeJoin(officeDir, rel); if (f) await writeAtomic(f, b); }
-    })().catch(() => {}).finally(() => { refreshJob = null; });
+      await replaceSet(got.map(([rel, b]) => [safeJoin(officeDir, rel), b]).filter(([f]) => f), log);
+    })().catch((e) => log(`office refresh failed, kept the old copy: ${e.message}`)).finally(() => { refreshJob = null; });
   }
 
   async function office(rel, res) {
@@ -149,8 +182,8 @@ export function createHandler(o) {
       send(res, 500, 'error');
     }
   };
-  /** 試験用: 裏の取り直しが終わるのを待つ */
-  handler.settle = () => refreshJob || Promise.resolve();
+  /** 試験用: 裏で書いているもの（取り直しと seen.json）が終わるのを待つ */
+  handler.settle = async () => { await refreshJob; await seenJob; };
   return handler;
 }
 
