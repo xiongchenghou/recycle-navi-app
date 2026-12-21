@@ -11,11 +11,12 @@ import DateField from '../components/ui/DateField';
 import LoadFailedPanel from '../components/ui/LoadFailedPanel';
 import PageHeader from '../components/PageHeader';
 import PageShortcutDialog from '../components/PageShortcutDialog';
-import FollowDrawer from '../components/customerFollow/FollowDrawer';
+import FollowDrawer, { FOLLOW_DRAWER_LAYER } from '../components/customerFollow/FollowDrawer';
 import RetentionWatchCard from '../components/customerFollow/RetentionWatchCard';
 import ContactSection from '../components/customerFollow/ContactSection';
 import { useI18n } from '../i18n/useI18n';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useBackClosesLayer } from '../hooks/useBackClosesLayer';
 import { usePageShortcuts } from '../hooks/usePageShortcuts';
 import { useAuthStore } from '../stores/useAuthStore';
 import { formatYen } from '../utils/money';
@@ -160,6 +161,7 @@ export default function CustomerFollowPage() {
   const shop = competitorName(overview?.competitorCode);
   const today = overview?.today ?? '';
   const closeDrawer = useCallback(() => setOpen(null), []);
+  useBackClosesLayer({ isOpen: open !== null, onClose: closeDrawer, token: FOLLOW_DRAWER_LAYER });
 
   const headerActions = (
     <div className="flex items-center gap-2">

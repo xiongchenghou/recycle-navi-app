@@ -1,14 +1,14 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../i18n/useI18n';
-import { useBackClosesLayer } from '../../hooks/useBackClosesLayer';
 import { isTopLayer } from '../../utils/layerStack';
 
 export const FOLLOW_DRAWER_LAYER = 'customer-follow-drawer';
 
 /**
  * お客様フォローの右の抽屉（D 稿 ③）。PC: 右から 500px の浮き層（表の上に重ねる＝表は 1px も動かない・111）。
- * 手機: 1 頁まるごと、上に「‹ 一覧」。戻る・Escape で閉じる（層の帳簿の一番上のときだけ）。
+ * 手機: 1 頁まるごと、上に「‹ 一覧」。Escape で閉じる（層の帳簿の一番上のときだけ）。
+ * 🔴 戻るは開閉を知っている頁が持つ（`useBackClosesLayer`）。ここで持つと × で閉じた瞬間に一緒に消え、積んだ履歴が残って次の戻るが空振りする。
  */
 export default function FollowDrawer({ title, mobile, onClose, children }: {
   title: string;
@@ -17,7 +17,6 @@ export default function FollowDrawer({ title, mobile, onClose, children }: {
   children: ReactNode;
 }) {
   const { t } = useI18n();
-  useBackClosesLayer({ isOpen: true, onClose, token: FOLLOW_DRAWER_LAYER });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -429,7 +429,7 @@ export default function Dashboard() {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <h2 id="dashboard-detail-title" className="text-base font-semibold text-content-heading">{t('home.detail.title')}</h2>
       <span className="text-sm text-content-secondary">{rangeText}</span>
-      <div className="ml-auto flex flex-wrap items-center gap-2">{periodControls}</div>
+      <div className="ml-auto flex flex-wrap items-center gap-2 max-md:w-full">{periodControls}</div>
     </div>
   );
 

@@ -125,6 +125,18 @@ describe('後端へ送る条件', () => {
     expect(buildCriteria('', null, { ...EMPTY_DETAIL, from: '2026-10-31', to: '2026-10-01' }, TODAY)).toEqual({ problem: 'dateOrder' });
   });
 
+  it('会社の種類だけ（後端の比較用の鍵が空になる名前）は送らない。名前が付いていれば送る', () => {
+    for (const only of ['株式会社', '㈱', '（株）', '(有)', '有限会社 株式会社', '・', '株式会社　・']) {
+      expect(buildCriteria(only, 'name', EMPTY_DETAIL, TODAY), only).toEqual({ problem: 'badName' });
+      expect(buildCriteria('', null, { ...EMPTY_DETAIL, name: only }, TODAY), only).toEqual({ problem: 'badName' });
+    }
+    for (const ok of ['株式会社 見本', '見本(株)', '株式 会社', '合同会社', '見']) {
+      expect(buildCriteria(ok, 'name', EMPTY_DETAIL, TODAY), ok).toEqual({ criteria: { name: ok } });
+    }
+    // 詳しい条件の氏名が勝つので、箱の「株式会社」は使われない
+    expect(buildCriteria('株式会社', 'name', { ...EMPTY_DETAIL, name: '見本' }, TODAY)).toEqual({ criteria: { name: '見本' } });
+  });
+
   it('詳しい条件の件数', () => {
     expect(detailCount(EMPTY_DETAIL)).toBe(0);
     expect(detailCount({ ...EMPTY_DETAIL, from: '2026-10-01', noImage: true })).toBe(2);
