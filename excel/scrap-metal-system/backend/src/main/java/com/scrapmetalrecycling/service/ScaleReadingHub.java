@@ -118,7 +118,11 @@ public class ScaleReadingHub {
         lastConnected.put(source, true);
         ScaleRecentReadings rr = recent.get(source);
         if (rr != null) rr.observe(value, stable, next.seq(), next.taken(), now);
-        if ("truck".equals(source)) emptyWatch.observe(value, now);
+        if ("truck".equals(source)) {
+            // 途切れていた間は見ていない（車が乗ったかもしれない）ので、繋がり直したら 0 分から数える
+            if (!wasConnected) emptyWatch.reset();
+            emptyWatch.observe(value, now);
+        }
         // 心跳だけ（値も安定も変わらない・繋がったまま）なら待ち手を起こさない
         if (changed || prev.stable() != stable || !wasConnected) bump();
         return next;

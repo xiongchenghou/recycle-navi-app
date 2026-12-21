@@ -29,12 +29,16 @@ final class ScaleEmptyWatch {
 
     void observe(BigDecimal value, Instant now) {
         if (value.compareTo(OVER) <= 0 || value.compareTo(UNDER) >= 0) {
-            anchor = null;
-            since = null;
+            reset();
         } else if (anchor == null || value.subtract(anchor).abs().compareTo(WOBBLE) > 0) {
             anchor = value;
             since = now;
         }
+    }
+
+    void reset() {
+        anchor = null;
+        since = null;
     }
 
     /** 空のまま何分か。10 分に満たない・営業時間（8:30〜17:00）の外なら null */
