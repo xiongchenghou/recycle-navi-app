@@ -39,6 +39,8 @@ button{font:inherit}
 .entry .scroll{grid-row:4}
 /* 右上は Excel 自身の「i」ボタンが重なる → 右に 44px 空ける */
 .slipbar{display:flex;align-items:center;gap:10px;margin:10px 44px 0 10px;padding:10px 12px;border-radius:12px;background:var(--fillblue);color:#fff;box-shadow:0 2px 6px color-mix(in srgb,var(--blue) 30%,transparent)}
+/* 青い地の上の文字ボタン（ログアウト）は白（--link の青は地に溶ける） */
+.slipbar .link{color:#fff}
 .slipbar-t{display:grid;min-width:0;margin-right:auto}
 .slipbar-t b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slipbar-t small{font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -93,3 +95,15 @@ button{font:inherit}
 .save-bar{margin:0;padding:6px 12px;background:var(--badbg);color:var(--bad);font-size:12px;font-weight:700}
 .save-bar[hidden]{display:none}
 
+
+/* 売鉄を送る（裁定 307）。結果の枠は送る釦の下に 1 つ・上は動かさない（111） */
+.sl-res{display:grid;gap:6px;margin-top:10px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--card)}
+.sl-res[hidden]{display:none}
+.sl-res>b{font-size:17px}
+.sl-res>p{margin:0;font-size:13px;white-space:pre-line}
+.sl-res.ok{border-color:var(--buy)} .sl-res.ok>b{color:var(--buy)}
+.sl-res.wn{border-color:var(--warn);background:var(--warnbg)} .sl-res.wn>b{color:var(--warn)}
+.sl-res.bad{border-color:var(--bad)} .sl-res.bad>b{color:var(--bad)}
+.sl-res ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;max-height:40vh;overflow:auto}
+.sl-res li{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.sl-res li span{min-width:0;overflow-wrap:anywhere}

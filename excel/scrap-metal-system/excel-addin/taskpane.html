@@ -11,6 +11,8 @@
   <main id="app">
     <!-- 印刷確認・ログインの画面でも見えるように一番上（11-18 実機: 開単画面の中だと印刷確認で消えた） -->
     <p id="save-bar" class="save-bar" role="alert" hidden>ファイルが未保存です。今すぐ保存してください</p>
+    <!-- ブックの種類を読めるまで（セル編集中など）。この間は他の画面を出さない -->
+    <p id="boot-wait" class="save-bar" role="status" hidden></p>
     <!-- ログイン -->
     <section id="login" class="login" hidden>
       <div class="brand"><span class="logo" aria-hidden="true">伝</span><div><b>開単パネル</b><small>Excel から伝票を切る</small></div></div>
@@ -62,6 +64,29 @@
         <p id="msg" class="msg" role="status"></p>
       </div>
 
+    </section>
+
+    <!-- 売鉄記録のブック（裁定 307・草稿 v1）。開単の物は出さない -->
+    <section id="sale" class="entry" hidden>
+      <header class="slipbar">
+        <div class="slipbar-t"><b>売鉄記録 → 系統</b><small id="sl-who"></small></div>
+        <button id="sl-logout" class="link">ログアウト</button>
+      </header>
+      <div class="scroll">
+        <div class="card launch">
+          <div class="lc-row"><b>売鉄記録 → 系統</b><span id="sl-last">前回 なし</span></div>
+          <button id="sl-send" class="btn primary launch-btn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h12M12 6l6 6-6 6"/><path d="M20 4v16"/></svg>
+            <span><b>売鉄を送る</b><small>11/01 以降の全行</small></span>
+          </button>
+        </div>
+        <div id="sl-res" class="sl-res" role="status" hidden>
+          <b id="sl-res-t"></b>
+          <p id="sl-res-p"></p>
+          <ul id="sl-res-l"></ul>
+          <button id="sl-res-btn" class="btn warn-btn" hidden></button>
+        </div>
+      </div>
     </section>
 
   </main>

@@ -49,6 +49,7 @@ describe('manifest: 入口の形', () => {
   it('近道 Ctrl+Alt+Shift+K: ExtendedOverrides は VersionOverrides の後・JSON の action は openBig', () => {
     expect(at('<ExtendedOverrides Url="https://localhost:3100/shortcuts.json" />')).toBeGreaterThan(at('</VersionOverrides>'));
     const j = JSON.parse(read('../public/shortcuts.json'));
+    // 「売鉄を送る」の近道は作らない（2026-12-21 大王裁定）: 既定キーの無い動作は Mac Excel が録らせない（InvalidArgument）
     expect(j.actions).toEqual([{ id: 'openBig', type: 'ExecuteFunction', name: expect.any(String) }]);
     expect(j.shortcuts).toEqual([{ action: 'openBig', key: { default: 'Ctrl+Alt+Shift+K', mac: 'Command+Alt+Shift+K' } }]);
   });
@@ -60,6 +61,22 @@ describe('manifest: 入口の形', () => {
 });
 
 describe('入口の動き（main.ts）', () => {
+  it('売鉄記録のブックでは開単の物を起こさない（openBook は伝票台帳などのシートを作る・裁定 307）', () => {
+    const body = (name: string) => { const i = ts.indexOf(name); return ts.slice(i, ts.indexOf('\n}\n', i)); };
+    const sale = body('function startSale()');
+    expect(sale.length).toBeGreaterThan(200);
+    for (const bad of ['openBook(', 'online(', 'setInterval(', 'wireEntry(', 'sendInit(']) expect(sale, bad).not.toContain(bad);
+    expect(sale).not.toMatch(/(^|[^.\w])wire\(\)/); // 開単の wire（sale.wire は売鉄の物）
+    const boot = body('async function boot()');
+    expect(boot.indexOf('return startSale()')).toBeGreaterThan(-1);
+    expect(boot.indexOf('return startSale()')).toBeLessThan(boot.indexOf('start();'));
+    expect(ts).toContain('O.onReady(() => void boot())');
+    // ログインし直しても開単へ行かない
+    const login = body('async function doLogin(');
+    expect(login.indexOf('if (sale) { sale.afterLogin(); return null; }')).toBeGreaterThan(-1);
+    expect(login.indexOf('if (sale)')).toBeLessThan(login.indexOf('sendInit()'));
+    expect(login.indexOf('if (sale)')).toBeLessThan(login.indexOf("online('login')"));
+  });
   it('共有ランタイムの判定: 無い・投げる Office は false', () => {
     expect(sharedRuntime({ context: { requirements: { isSetSupported: (n: string, v: string) => n === 'SharedRuntime' && v === '1.1' } } })).toBe(true);
     expect(sharedRuntime({ context: { requirements: { isSetSupported: () => false } } })).toBe(false);
