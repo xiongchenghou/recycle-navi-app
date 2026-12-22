@@ -61,6 +61,10 @@ describe('「元に戻す」の戻し先', () => {
   it('打った物が秤の読みだけでも消さない', () => {
     expect(undoPlace([t('blank', {}, 1)], 0, 'blank')).toEqual({ do: 'insert', at: 1, keptLeft: true });
   });
+  it('区分・単価・ダスト率だけ変えた物も消さない', () => {
+    for (const o of [{ slipType: 'SALE' as const }, { lines: [{ ...emptyLine(), unitPrice: 50 }] }, { lines: [{ ...emptyLine(), dustRate: 5 }] }])
+      expect(undoPlace([t('blank', o)], 0, 'blank')).toEqual({ do: 'insert', at: 1, keptLeft: true });
+  });
   it('打った上に 5 枚あれば満杯', () => {
     const five = [t('blank', { plateNo: '9' }), ...['b', 'c', 'd', 'e'].map((x) => t(x, { plateNo: '1' }))];
     expect(undoPlace(five, 0, 'blank')).toEqual({ do: 'full' });

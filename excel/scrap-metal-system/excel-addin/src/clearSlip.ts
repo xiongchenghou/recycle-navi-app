@@ -5,7 +5,6 @@
  *   - 「この伝票を直す」で開いた伝票には出さない（白紙にして打ち直すと、別の新しい伝票として二重に入る）
  */
 import { MAX_TABS } from './tabs';
-import { hasUnsavedInput } from './discard';
 import type { ScaleOne } from './scale';
 import { emptyLine, inLedger, isBlankLine, type Draft } from './model';
 
@@ -48,7 +47,8 @@ export type UndoPlace = { do: 'replace'; at: number } | { do: 'insert'; at: numb
 export function undoPlace(tabs: { draft: Draft; takes: number }[], active: number, blankId: string): UndoPlace {
   const home = tabs.findIndex((t) => t.draft.clientId === blankId);
   const at = home >= 0 ? home : active;
-  if (!hasUnsavedInput(tabs[at].draft, tabs[at].takes)) return { do: 'replace', at }; // 台帳に入った標签もここ（離れたら閉じるのと同じ）
+  // 入れ替えてよいのは、台帳に入った標签（離れたら閉じるのと同じ）か、まっさらな標签だけ。区分・単価だけ変えた物も残す
+  if (inLedger(tabs[at].draft) || isPristine(tabs[at].draft, tabs[at].takes)) return { do: 'replace', at };
   if (tabs.length >= MAX_TABS) return { do: 'full' };
   return { do: 'insert', at: home >= 0 ? home + 1 : tabs.length, keptLeft: home >= 0 };
 }
