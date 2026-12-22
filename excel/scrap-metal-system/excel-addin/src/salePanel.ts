@@ -3,6 +3,7 @@
  * —— 起こすと売鉄記録のブックに開単のシートが作られる。
  */
 import type { Api } from './api';
+import type { Handlers } from './commands';
 import { NotSent, excelReason, goRow, readBookId, readForSend } from './saleLedgerBook';
 import { SALE_SHEET } from './saleLedger';
 import { SALE_NO_KAITAN, showRefusal } from './saleRefuse';
@@ -110,34 +111,33 @@ export function createSalePanel(o: { api: Api; toLogin: () => void; operatorName
     }
   }
 
+  /** 送るボタンに焦点を残さない（面板で Enter・空白を押し間違えても送らない・大王 12-22）。キーで送る人は Tab で選ぶ */
+  const unfocus = () => (document.activeElement as HTMLElement | null)?.blur?.();
+
+  /** 開単のボタン・近道は、このブックでは開単をしない（押しても固まらないように受けて断る） */
+  async function refuseKaitan() {
+    refuse();
+    if (!$('login').hidden) $('lg-err').textContent = SALE_NO_KAITAN; // ログイン前は売鉄の画面が隠れている
+    await showRefusal(O);
+  }
+
   function wire() {
-    $('sl-send').addEventListener('click', () => void send());
+    $('sl-send').addEventListener('click', () => { unfocus(); void send(); });
     $('sl-res-btn').addEventListener('click', () => {
+      unfocus();
       if ($('sl-res-btn').dataset.act === 'login') o.toLogin(); else void resend();
     });
-    const g = globalThis as any;
-    // 開単のボタン・近道は、このブックでは開単をしない（押しても固まらないように受けて断る）
-    g.openBig = (event?: { completed?: () => void }) => {
-      refuse();
-      if (!$('login').hidden) $('lg-err').textContent = SALE_NO_KAITAN; // ログイン前は売鉄の画面が隠れている
-      void showRefusal(O).finally(() => event?.completed?.());
-    };
-    g.fixSelected = g.openBig;
-    try {
-      O?.actions?.associate?.('openBig', g.openBig);
-      O?.actions?.associate?.('fixSelected', g.openBig);
-    } catch { /* 古い Excel */ }
   }
 
   return {
     wire,
+    commands: { openBig: refuseKaitan, fixSelected: refuseKaitan } satisfies Handlers,
     show() {
       $('login').hidden = true;
       $('entry').hidden = true;
       $('sale').hidden = false;
       $('sl-who').textContent = `入力者 ${o.operatorName()}`;
       void readBookId().then((id) => { if (id && !workbookId) workbookId = id; $('sl-last').textContent = lastText(id ? sender.last(id) : null); });
-      $('sl-send').focus();
     },
     /** ログインし直したら、ログイン切れで止まっていた分を同じ内容で */
     afterLogin() {

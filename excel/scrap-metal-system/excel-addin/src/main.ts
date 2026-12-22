@@ -28,9 +28,11 @@ import { buildRoster, plateHits } from './roster';
 import type { Product } from './suggest';
 import { applyModLabels, modLabel } from './platformKey';
 import { SCALE_METER_PALETTES, readScaleMeterColor, writeScaleMeterColor } from './scaleMeterColor';
+import { createCommands } from './commands';
 import { AUTO_OPEN_MS, SERVER_DOWN, reachable, sharedRuntime } from './entry';
 import { createSalePanel } from './salePanel';
 import { waitSaleBook } from './saleLedgerBook';
+import { showPane } from './saleRefuse';
 
 const T0 = performance.now();
 const API_BASE: string = import.meta.env.VITE_API_BASE || '/api'; // 本機の小服務（と dev の vite）が /api を後端へ転送する
@@ -600,11 +602,9 @@ function showFallback(why: string) {
 }
 function hideFallback() { $('lc-fallback').hidden = true; }
 
-/** タブのボタン・近道（ExecuteFunction）。終わったら必ず completed（呼ばないと Excel がボタンを固める） */
+/** タブのボタン・近道の中身。失敗の理由は面板に出す（登録と completed は commands.ts） */
 function command(fn: () => Promise<unknown>) {
-  return (event?: { completed?: () => void }) => {
-    void fn().catch((e) => { $('lc-err').textContent = (e as Error).message; }).finally(() => event?.completed?.());
-  };
+  return () => fn().catch((e) => { $('lc-err').textContent = (e as Error).message; });
 }
 
 let autoTimer: ReturnType<typeof setTimeout> | undefined;
@@ -613,10 +613,7 @@ function cancelAutoOpen() { if (autoTimer) { clearTimeout(autoTimer); autoTimer 
 function wireEntry() {
   const open = command(() => openBig());
   const fix = command(async () => { cancelAutoOpen(); await reopenSelected(); if ($('lc-err').textContent) showFallback($('lc-err').textContent!); });
-  const g = globalThis as any;
-  g.openBig = open; // 共有ランタイムの無い Excel は名前で探す
-  g.fixSelected = fix;
-  try { O?.actions?.associate?.('openBig', open); O?.actions?.associate?.('fixSelected', fix); } catch { /* 古い Excel */ }
+  commands.ready({ openBig: open, fixSelected: fix });
   if (!sharedRuntime(O)) {
     // 古い Excel: 自動では開けない。面板の「開単」で（今までの開き方）
     showFallback('この Excel では自動で開けません。下の「開単」を押してください');
@@ -878,12 +875,22 @@ function startSale() {
   $('lg-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('lg-pw').focus(); });
   $('sl-logout').addEventListener('click', () => { session = undefined; save('xl.session', undefined); showLogin(); });
   if (session) sale.show(); else showLogin();
+  commands.ready(sale.commands);
   report('panel_ready', performance.now() - T0, { sale: true });
 }
 
+/** ブックの種類が判るまでの帯。why＝読めない理由・late＝その間に押されたボタンを放した */
+const bootWait = { why: '', late: false };
+function paintBootWait() {
+  $('boot-wait').textContent = [bootWait.why, bootWait.late ? 'まだ準備ができていません。始まったら、もう一度ボタンを押してください' : ''].filter(Boolean).join('。');
+  $('boot-wait').hidden = false;
+}
+const commands = createCommands(async () => { bootWait.late = true; paintBootWait(); await showPane(O); });
+
 async function boot() {
+  commands.register(O, globalThis); // 読み込んだ時に Office.actions がまだ無かった場合の念押し
   if (inExcel()) {
-    const sale = await waitSaleBook((why) => { $('boot-wait').textContent = why; $('boot-wait').hidden = false; });
+    const sale = await waitSaleBook((why) => { bootWait.why = why; paintBootWait(); });
     $('boot-wait').hidden = true;
     if (sale) return startSale();
   }
@@ -906,5 +913,6 @@ function start() {
 }
 
 const O = (globalThis as any).Office;
+commands.register(O, globalThis); // onReady より前（面板を起こした最初の一押しを捨てさせない）
 if (O?.onReady) O.onReady(() => void boot());
 else start();

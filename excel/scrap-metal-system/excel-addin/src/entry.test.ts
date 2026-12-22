@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { COMMANDS } from './commands';
 import { AUTO_OPEN_MS, SERVER_DOWN, reachable, sharedRuntime } from './entry';
 import { openSlipWindow } from './channel';
 import { ENTRY_HINT, ENTRY_HINT_HOSTED, entryHint } from './excelBook';
@@ -39,12 +40,10 @@ describe('manifest: 入口の形', () => {
   });
   it('ExecuteFunction の名前は main.ts で必ず受ける（受けないとボタンが固まる）', () => {
     const fns = [...xml.matchAll(/<FunctionName>(\w+)<\/FunctionName>/g)].map((m) => m[1]);
-    expect(fns).toEqual(['openBig', 'fixSelected']);
-    for (const f of fns) {
-      expect(ts).toContain(`associate?.('${f}'`);
-      expect(ts).toContain(`g.${f} = `);
-    }
-    expect(ts).toMatch(/finally\(\(\) => event\?\.completed\?\.\(\)\)/);
+    expect(fns).toEqual([...COMMANDS]);
+    // 登録は onReady・ブックの種類の判定より前（動きは coldStart.test.ts）
+    expect(ts.indexOf('commands.register(O, globalThis)')).toBeGreaterThan(-1);
+    expect(ts.indexOf('commands.register(O, globalThis)')).toBeLessThan(ts.indexOf('O.onReady('));
   });
   it('近道 Ctrl+Alt+Shift+K: ExtendedOverrides は VersionOverrides の後・JSON の action は openBig', () => {
     expect(at('<ExtendedOverrides Url="https://localhost:3100/shortcuts.json" />')).toBeGreaterThan(at('</VersionOverrides>'));

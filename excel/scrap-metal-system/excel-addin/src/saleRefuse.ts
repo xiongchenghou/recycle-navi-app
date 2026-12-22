@@ -18,7 +18,8 @@ function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
   return Promise.race([p, new Promise<undefined>((ok) => { t = setTimeout(() => ok(undefined), ms); })]).finally(() => clearTimeout(t));
 }
 
-async function showPane(O: any): Promise<boolean> {
+/** 面板を前に出す（出せたら true・3 秒で諦める） */
+export async function showPane(O: any): Promise<boolean> {
   if (typeof O?.addin?.showAsTaskpane !== 'function') return false;
   try { return !!(await within(Promise.resolve(O.addin.showAsTaskpane()).then(() => true), PANE_MS)); } catch { return false; }
 }

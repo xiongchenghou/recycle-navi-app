@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createCommands } from './commands';
 import { createSalePanel } from './salePanel';
 import { readForSend } from './saleLedgerBook';
 
@@ -28,6 +29,8 @@ function setup(over: { show?: any; dialog?: any; shared?: boolean; loggedIn?: bo
   const toLogin = () => { $('login').hidden = false; $('sale').hidden = true; };
   const panel = createSalePanel({ api: { saleLedgerSync: over.sync } as any, toLogin, operatorName: () => 'テスト' });
   panel.wire();
+  const c = createCommands(async () => undefined);
+  c.register(g.Office, g); c.ready(panel.commands);
   $('login').hidden = over.loggedIn !== false;
   $('sale').hidden = over.loggedIn === false;
   return { cmds, show, dialog, closed, panel };
@@ -175,5 +178,37 @@ describe('送信の状態が出ているときに「開単」を押しても、�
     panel.afterLogin(); await flush();
     expect(sync.mock.calls.length).toBeGreaterThan(n);
     expect(new Set(sync.mock.calls.map((c) => c[0].snapshotId)).size).toBe(1);
+  });
+
+  // 12-22 店: 面板の「売鉄を送る」に焦点が入っていて、Enter・空白で送れてしまう状態だった
+  describe('焦点は送るボタンに自動で入らない（Enter・空白の押し間違いで送らない）', () => {
+    const SEND = ['sl-send', 'sl-res-btn'];
+    const focused = () => (document.activeElement as HTMLElement | null)?.id ?? '';
+    const ok = async () => ({ counts: { accepted: 1, unchanged: 0, changed: 0, added: 1, suspectDeleted: 0, ignoredBlank: 0 }, rejected: [], groups: [], review: [] });
+
+    it('面板を出したとき・ログインし直したとき・開単を断ったとき', async () => {
+      const { panel, cmds } = setup();
+      panel.show(); expect(SEND).not.toContain(focused());
+      panel.afterLogin(); expect(SEND).not.toContain(focused());
+      await press(cmds.openBig); expect(SEND).not.toContain(focused());
+    });
+
+    it.each([['送り終わった', ok], ['網が切れた', async () => { throw new TypeError('Failed to fetch'); }]])('送るを押した後（%s）も残らない・押せば送れる', async (_n, sync) => {
+      const spy = vi.fn(sync as any);
+      setup({ sync: spy });
+      $('sl-send').focus(); $('sl-send').click(); await flush();
+      expect(spy).toHaveBeenCalled();
+      expect(SEND).not.toContain(focused());
+    });
+
+    it('「もう一度送る」を押した後も残らない', async () => {
+      const spy = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+      setup({ sync: spy });
+      $('sl-send').click(); await flush();
+      const n = spy.mock.calls.length;
+      $('sl-res-btn').focus(); $('sl-res-btn').click(); await flush();
+      expect(spy.mock.calls.length).toBeGreaterThan(n);
+      expect(SEND).not.toContain(focused());
+    });
   });
 });
