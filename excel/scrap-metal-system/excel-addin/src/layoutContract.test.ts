@@ -125,9 +125,16 @@ describe('800×600 で 離線・保存エラーが出ても「保存して印刷
 
 describe('見出し（取引区分〜戻る）の高さが状態で変わらない（1280 で 離線・未同期が出ると 58→106px に跳ねた）', () => {
   const css = readFileSync(resolve(__dirname, 'dialog.css'), 'utf8');
-  const m = css.slice(css.indexOf('@media (max-width:1440px)'));
-  it('1440px 以下は常に 2 段（区分の段／番号・状態・戻るの段）に固定', () => {
-    expect(css).toContain('@media (max-width:1440px)');
+  const m = css.slice(css.indexOf('@media (max-width:1760px)'));
+  it('札（未保存・仮番・未同期）が増えても段は増えない: 縮むのは札・1761px 以上は折り返さない（実測は layout-check.html）', () => {
+    expect(css).toMatch(/@media \(min-width:1761px\)\{ \.trade:not\(:has\(>\.web-bar:not\(\[hidden\]\)\)\)\{flex-wrap:nowrap\} \}/);
+    expect(css).toMatch(/@media \(max-width:1760px\)\{ \.meta\{max-width:calc\(100% - 670px\)\} \}/);
+    expect(css).toMatch(/\.meta>\*\{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\}/);
+    expect(css).toMatch(/\.trade\{min-width:0\}/); // 無いと折り返さない見出しが窓ごと横へ広げる
+    expect(readFileSync(resolve(__dirname, 'dialog.ts'), 'utf8')).toMatch(/\$\('sync'\)\.title = m\.pending/);
+  });
+  it('1760px 以下は常に 2 段（区分の段／番号・状態・戻るの段）に固定', () => {
+    expect(css).toContain('@media (max-width:1760px)');
     expect(m).toMatch(/\.trade::before\{content:'';flex-basis:100%;order:2\}/);
     expect(m).toMatch(/\.trade>\.grp\{order:1\}/);
     expect(m).toMatch(/\.trade>:not\(\.grp\)\{order:3\}/);

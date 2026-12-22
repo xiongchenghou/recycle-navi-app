@@ -340,14 +340,27 @@ kbd{font-family:var(--num);font-size:11px;font-weight:600;padding:1px 5px;border
   .sc-keys button{height:34px}
 }
 
-/* 見出しは 1440px 以下なら常に 2 段（離線・未同期・支払の注記の出入りで 1 段⇄2 段に跳ねない＝裁定 111 不跳動）。
-   最悪の中身（未同期＋要確認＋注記）を 1 段に並べると 1379px 要るため */
-@media (max-width:1440px){
+/* 見出しは 1760px 以下なら常に 2 段（離線・未同期・支払の注記の出入りで 1 段⇄2 段に跳ねない＝裁定 111 不跳動）。
+   「この伝票をクリア」が入り、最悪の中身（未保存・仮番・未同期・注記）は 1600px でも 1 段に並ばないため（12-22 に 1440→1760） */
+@media (max-width:1760px){
   .trade::before{content:'';flex-basis:100%;order:2}
   .trade{row-gap:0} .trade>:not(.grp){margin-top:8px} /* 改行用の空要素が行間を 1 つ余計に足すので、行間は 2 段目の上だけに */
   .trade>.grp{order:1}
   .trade>:not(.grp){order:3}
 }
+
+/* 札（未保存・仮番・未同期）が増えても見出しの段を増やさない（裁定 111）: 縮むのは札だけで、入り切らない文は … で切る（全文は title）。
+   1761px 以上は 1 段のまま折り返さない。web-bar だけは自分の段が要るので、出ている間は折り返しを許す。測るのは layout-check.html */
+.meta{min-width:0;flex-shrink:1}
+.meta>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta>.dot{flex:none}
+.meta>.prov-bar{flex-shrink:5} .meta>.sync{flex:none;max-width:120px} .meta>#who{flex-shrink:40}
+.meta>.save-bar{flex-shrink:1;min-width:118px} /* 一番大事な札: 「ファイルが未保存」までは必ず読める */
+.trade{min-width:0}
+.trade>.grp{flex:none}
+@media (max-width:1100px){ .meta>.sync{max-width:88px} .meta>#who{display:none} }
+@media (min-width:1761px){ .trade:not(:has(>.web-bar:not([hidden]))){flex-wrap:nowrap} }
+@media (max-width:1760px){ .meta{max-width:calc(100% - 670px)} }
 
 /* 「印刷は成功しましたか？」（印刷の窓の上に重ねる） */
 .pr{position:fixed;inset:0;z-index:30;background:color-mix(in srgb,var(--fg) 45%,transparent);display:grid;place-items:center;padding:20px}

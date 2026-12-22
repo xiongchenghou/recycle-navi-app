@@ -14,6 +14,7 @@ let sent: any[] = [];
 let calls: { url: string; body?: any }[] = [];
 let takeSeq = 7;
 let offline = false;
+let slowDiscard: Promise<unknown> | undefined;
 let truck: Record<string, unknown> = {};
 let pushScale: () => void = () => undefined;
 const from = (m: unknown) => window.dispatchEvent(new MessageEvent('message', { data: m, origin: location.origin, source: window }));
@@ -39,12 +40,13 @@ beforeEach(async () => {
     const add = target.addEventListener.bind(target);
     vi.spyOn(target, 'addEventListener').mockImplementation(((n: string, f: EventListener, o?: AddEventListenerOptions) => { add(n, f, o); cleanup.push(() => target.removeEventListener(n, f, o)); }) as never);
   }
-  sent = []; calls = []; offline = false; truck = { enabled: false, connected: false, value: null, stable: false, seq: null, taken: false, step: null };
+  sent = []; calls = []; offline = false; slowDiscard = undefined; truck = { enabled: false, connected: false, value: null, stable: false, seq: null, taken: false, step: null };
   vi.spyOn(console, 'info').mockImplementation(() => undefined);
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const b = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ url: String(url), body: b });
     const json = (x: unknown) => new Response(JSON.stringify(x), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (slowDiscard && String(url).includes('discard')) await slowDiscard;
     if (offline) throw new TypeError('Failed to fetch');
     if (String(url).includes('/scale/take')) return json({ ok: true, value: 9000, seq: takeSeq });
     if (String(url).includes('/scale/wait')) return new Promise<Response>((ok) => { pushScale = () => ok(json({ token: 't2', small: truck, truck })); });
@@ -230,6 +232,32 @@ describe('クリアと大秤の読み', () => {
     clear(); // 元の伝票をもう一度クリア（この伝票はもう読みを持たない）
     await vi.advanceTimersByTimeAsync(9000);
     expect(discards()).toHaveLength(1); // 取り直す前に返した 1 回だけ
+    expect(lastTabs().takeSeqs).toEqual([7]);
+  });
+  it('返却が 8 秒を過ぎてから失敗しても、その読みを忘れない（面板へ預け続け、次の F8 で返して取り直せる）', async () => {
+    let fail!: (e: Error) => void;
+    slowDiscard = new Promise((_, no) => { fail = no; });
+    clear(); key('F8'); await flush();
+    await vi.advanceTimersByTimeAsync(8100);
+    expect(discards()).toHaveLength(1);
+    fail(new TypeError('Failed to fetch')); await flush();
+    expect(takesN()).toHaveLength(1);
+    expect(lastTabs().takeSeqs).toEqual([7]);
+    expect($('scale').dataset.kind).toBe('ready');
+    slowDiscard = undefined;
+    key('F8'); await flush();
+    expect(discards()).toHaveLength(2);
+    expect(takesN()).toHaveLength(2);
+    expect(lastTabs().takeSeqs).toEqual([7]);
+  });
+  it('期限の返却が失敗した読みも、次の F8 で返して取り直せる', async () => {
+    offline = true; clear();
+    await vi.advanceTimersByTimeAsync(8100);
+    expect(lastTabs().takeSeqs).toEqual([7]);
+    offline = false;
+    key('F8'); await flush();
+    expect(discards()).toHaveLength(2);
+    expect(takesN()).toHaveLength(2);
     expect(lastTabs().takeSeqs).toEqual([7]);
   });
   it('断網: クリアも元に戻すも同じ。期限の返却が届かなくても止まらない', async () => {

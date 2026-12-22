@@ -124,6 +124,7 @@ function onParent(m: ToChild) {
     case 'status':
       setOnline(m.online);
       $('sync').textContent = m.pending;
+      $('sync').title = m.pending; // 狭いと … で切れる
       $('sync').className = m.pending.includes('要確認') ? 'sync bad' : m.pending ? 'sync wn' : 'sync';
       $('prov-bar').hidden = !m.provisional;
       $('save-bar').hidden = !m.unsaved;
@@ -1852,7 +1853,10 @@ function queueTabs() {
 /** クリアした伝票（標签まるごと）と、代わりに置いた白紙の clientId。1 つだけ持つ */
 let undo: { tab: Tab; blankId: string; stopped: boolean } | undefined;
 let undoTimer: ReturnType<typeof setTimeout> | undefined;
-const heldSeqs = () => undo?.tab.takes.map(([, seq]) => seq) ?? [];
+/** 返そうとして届かなかった読み。まだこちらの物なので忘れない（次の F8・F9 で返し直す。窓を閉じたら面板が返す） */
+const unreturned = new Set<number>();
+const undoSeqs = () => undo?.tab.takes.map(([, seq]) => seq) ?? [];
+const heldSeqs = () => [...undoSeqs(), ...unreturned];
 
 /** 釦の出し方: 使えない伝票は席だけ残す・待てば押せるなら灰色 */
 function renderClear() {
@@ -1913,10 +1917,10 @@ function hideUndo() {
 /** 戻せる時間が終わった: 持っていた読みを返す（届かなくても開単は止めない） */
 function endUndo() {
   hideUndo();
-  const seqs = heldSeqs();
+  const seqs = undoSeqs();
   undo = undefined;
   if (!seqs.length) return;
-  for (const s of seqs) void api.scaleDiscard(s).catch(() => undefined);
+  for (const s of seqs) void api.scaleDiscard(s).catch(() => { unreturned.add(s); renderScale(); sendTabs(); });
   renderScale();
   sendTabs();
 }
@@ -1924,10 +1928,17 @@ function endUndo() {
 /** クリアした伝票が持っている読みをもう一度取る前に返す。元に戻しても、その欄は手で打った数字として残る */
 async function giveBackHeld(seq: number) {
   const u = undo;
-  if (!u || !heldSeqs().includes(seq)) return;
-  const before = u.tab.takes;
-  u.tab.takes = before.filter(([, s]) => s !== seq); // 先に外す: 待つ間に 8 秒が過ぎても、取り直した読みを後から返してしまわない
-  try { await api.scaleDiscard(seq); } catch (e) { u.tab.takes = before; throw e; }
+  if (!heldSeqs().includes(seq)) return;
+  const before = u?.tab.takes;
+  // 先に外す: 待つ間に 8 秒が過ぎても、取り直した読みを後から返してしまわない
+  if (u) u.tab.takes = u.tab.takes.filter(([, s]) => s !== seq);
+  unreturned.add(seq);
+  try { await api.scaleDiscard(seq); } catch (e) {
+    if (u && u === undo && before?.some(([, s]) => s === seq)) { u.tab.takes = before; unreturned.delete(seq); }
+    else sendTabs();
+    throw e;
+  }
+  unreturned.delete(seq);
 }
 
 function undoClear() {

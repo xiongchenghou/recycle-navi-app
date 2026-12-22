@@ -71,6 +71,32 @@ for (const s of SIZES) {
   else lines.push(`  ✓ ${s.name}: 4 状態とも y=${[...uniq][0]}`);
   f.remove();
 }
+// 見出し（.trade）の高さは、札（未保存・仮番・未同期）・支払の注記・番号の長さがどう出入りしても変わらない（裁定 111）
+const NOTE = '月結・振込は登録済みのお客様だけ';
+for (const w of [1010, 1257, 1352, 1440, 1500, 1760, 1761, 1766, 1900]) {
+  const f = await frame(w, 800); const d = f.contentDocument; const $ = (id) => d.getElementById(id);
+  $('boot').hidden = true;
+  const hs = new Map(); const cut = [];
+  for (const note of ['', NOTE]) for (const no of ['新規伝票', '仮番 X-20261222-001', 'No.99999 を直し中']) for (const save of [false, true]) for (const prov of [false, true])
+    for (const sync of ['', '未同期 12 枚（うち証件未登録 3）・要確認 2 枚・Excel と系統が違う 4 枚']) {
+      $('who').textContent = 'テスト係員'; $('st').textContent = '接続中'; $('pay-note').textContent = note; $('slip-no').textContent = no;
+      $('save-bar').hidden = !save; $('prov-bar').hidden = !prov; $('sync').textContent = sync; $('sync').className = sync ? 'sync wn' : 'sync';
+      const tr = d.querySelector('.trade'); const h = Math.round(tr.getBoundingClientRect().height);
+      hs.set(h, (hs.get(h) ?? 0) + 1);
+      const right = tr.getBoundingClientRect().right;
+      if (right > w + 0.5 || w >= 1257 && $('b-save').getBoundingClientRect().right > w + 0.5) cut.push('窓の右へはみ出す');
+      if ($('b-close').getBoundingClientRect().right > right + 0.5) cut.push('戻るが外');
+if (save && $('save-bar').getBoundingClientRect().width < 117) cut.push('未保存の札が読めない');
+      const sy = $('sync'); if (sy.textContent && sy.getBoundingClientRect().width < Math.min(sy.scrollWidth, 84)) cut.push(`未同期の枚数が読めない ${Math.round(sy.getBoundingClientRect().width)}`);
+      const last = [...d.querySelector('.meta').children].filter((x) => x.getClientRects().length).at(-1);
+      if (last.getBoundingClientRect().right > $('b-close').getBoundingClientRect().left + 0.5) cut.push(`札が「戻る」に重なる ${note ? '注記' : ''} ${no} ${prov ? '仮番札' : ''}`);
+      if (d.querySelector('.meta').getBoundingClientRect().left < $('slip-no').getBoundingClientRect().right) cut.push('番号に重なる');
+    }
+  const ok = hs.size === 1 && !cut.length;
+  if (!ok) result.pass = false;
+  lines.push(`見出し w=${w} ${ok ? 'ok' : 'NG'} 高さ ${JSON.stringify([...hs])} ${[...new Set(cut)].join(' / ')}`);
+  f.remove();
+}
 lines.unshift(result.pass ? 'PASS' : 'FAIL');
 out.textContent = lines.join('\n');
 window.__layoutY = result;
