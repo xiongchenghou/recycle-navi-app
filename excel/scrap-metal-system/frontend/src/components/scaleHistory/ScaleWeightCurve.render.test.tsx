@@ -35,6 +35,17 @@ it('無い読数は取りに行かず「ありません」・まだ秤の上な�
   expect(api).not.toHaveBeenCalled();
 });
 
+it('今日の読数でまだ無ければ「0 に戻ってから出ます」（2026-12-22 本番: 470 kg のまま戻らない間、残し始める前と書いていた）', () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T15:30:00Z') }); // JST 12-22 00:30
+  try {
+    const { container, rerender } = render(<ScaleWeightCurve row={row(1, { curve: null, startedAt: '2026-12-22T00:10:00' })} t={t} />);
+    expect(container.textContent).toContain('scaleHistory.curve.notYet');
+    expect(container.textContent).not.toContain('scaleHistory.curve.none');
+    rerender(<ScaleWeightCurve row={row(2, { curve: null })} t={t} />); // 12-21
+    expect(container.textContent).toContain('scaleHistory.curve.noneNote');
+  } finally { vi.useRealTimers(); }
+});
+
 it('待つ間と失敗は絵と同じ枠・別の行へ移ったら前の絵を残さない', async () => {
   api.mockResolvedValueOnce(curve).mockRejectedValueOnce(new Error('down'));
   const { container, rerender } = render(<ScaleWeightCurve row={row(1)} t={t} />);

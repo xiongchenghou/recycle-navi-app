@@ -95,7 +95,9 @@ class ScaleEmptyWatchTest {
     @Test
     void onlyInBusinessHours() {
         at(0, "30");
-        at(7 * 60 + 1, "30"); // 17:01
+        at(9 * 60 + 30, "30"); // 19:30
+        assertThat(minutes()).as("夕方の計量が終わるまで（大王 12-22）").isNotNull();
+        at(9 * 60 + 31, "30"); // 19:31
         assertThat(minutes()).isNull();
         at(22 * 60 + 29, "30"); // 翌 8:29
         assertThat(minutes()).isNull();

@@ -26,6 +26,7 @@ BATCH_SIZE = 200
 COUNT_DAYS = 7
 CURVE_MAX_POINTS = 1_000  # 1 回の乗り降りの曲線の点の上限（空のまま 0 に戻らない日でも箱を膨らませない）
 CURVE_BATCH = 20
+CURVE_KEEP = 5_000  # 送れない間に手元へ溜める曲線の数。超えたら古い曲線から捨てる（重さの記録は捨てない）
 SKEW_IGNORE_MS = 2_000  # サーバの ScaleHistoryIngestService.SKEW_IGNORE_MS と同じ
 JST_SECONDS = 9 * 3600
 # 大秤は 10kg 刻みで、空でも 10〜20kg を行き来する。小秤は 0 だけ
@@ -281,6 +282,8 @@ class JournalStore:
         with self.lock:
             self.db.execute("INSERT INTO curves (source, started_ms, ended_ms, points) VALUES (?,?,?,?)",
                             (source, _ms(c.trip_started_at), _ms(c.ended_at), points))
+            self.db.execute("DELETE FROM curves WHERE uid <= (SELECT uid FROM curves ORDER BY uid DESC LIMIT 1 OFFSET ?)",
+                            (CURVE_KEEP,))
 
     def unsent_curves(self) -> list[dict]:
         with self.lock:

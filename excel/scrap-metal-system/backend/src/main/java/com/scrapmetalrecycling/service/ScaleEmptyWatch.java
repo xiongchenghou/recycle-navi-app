@@ -22,7 +22,8 @@ final class ScaleEmptyWatch {
     static final BigDecimal WOBBLE = BigDecimal.TEN;
     static final Duration AFTER = Duration.ofMinutes(10);
     private static final LocalTime OPEN = LocalTime.of(8, 30);
-    private static final LocalTime CLOSE = LocalTime.of(17, 0);
+    /** 17 時を過ぎても計量は続く（2026-12-22 は 18:15〜18:41 に 470 kg のまま）。大王 12-22 問答卡で 19:30 まで */
+    private static final LocalTime CLOSE = LocalTime.of(19, 30);
 
     private BigDecimal anchor;
     private Instant since;
@@ -41,7 +42,7 @@ final class ScaleEmptyWatch {
         since = null;
     }
 
-    /** 空のまま何分か。10 分に満たない・営業時間（8:30〜17:00）の外なら null */
+    /** 空のまま何分か。10 分に満たない・8:30〜19:30 の外なら null */
     Long minutes(Instant now) {
         if (since == null) return null;
         LocalTime t = now.atZone(JstBusinessDate.ZONE).toLocalTime();

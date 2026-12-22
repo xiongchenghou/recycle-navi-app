@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from decimal import Decimal as D
 from pathlib import Path
+from unittest import mock
 from urllib.error import URLError
 
 from scale_agent import journal as journal_module
@@ -340,6 +341,21 @@ class CurveTest(unittest.TestCase):
             self.j.upload_once()
         self.assertEqual(self.api.curves(), [])
         self.assertEqual(len(self.j.store.unsent_curves()), 1)
+
+    def test_受けていたサーバが曲線の返事をやめたら_その便の曲線は残す(self):
+        self.feed((0, "6750"), (1, "0"))
+        self.j.upload_once()
+        self.api.takes = False
+        self.j.upload_once()
+        self.assertEqual(len(self.api.curves()), 1)
+        self.assertEqual(len(self.j.store.unsent_curves()), 1)
+
+    def test_溜まりすぎたら古い曲線から捨て_重さの記録は残す(self):
+        with mock.patch.object(journal_module, "CURVE_KEEP", 3):
+            for i in range(5):
+                self.feed((i * 10, str(1000 + i * 10)), (i * 10 + 1, "0"))
+        self.assertEqual([c["points"][0][1] for c in self.j.store.unsent_curves()], [1020.0, 1030.0, 1040.0])
+        self.assertEqual(len(self.j.store.unsent()[0]), 5)
 
     def test_送れなければ残る(self):
         self.feed((0, "6750"), (1, "0"))

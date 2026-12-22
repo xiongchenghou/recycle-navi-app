@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { scaleHistoryApi, type ScaleHistoryCurve, type ScaleHistoryRow } from '../../api/scaleHistory';
 import type { useI18n } from '../../i18n/useI18n';
+import { jstToday } from '../../utils/priceHistoryStats';
 import { CURVE_BOX as B, curveShape } from '../../utils/scaleCurve';
 
 type T = ReturnType<typeof useI18n>['t'];
@@ -23,12 +24,15 @@ export default function ScaleWeightCurve({ row, t }: { row: ScaleHistoryRow; t: 
   return (
     <div className="shv-sec shv-cv">
       <h5>{t('scaleHistory.curve.title')}</h5>
-      {!has ? (row.endedAt ? (
+      {/* 動きは秤が 0 に戻ってから届く。endedAt はその重さが止まり終えた時刻で、降りた印ではない */}
+      {!has ? (!row.endedAt ? <div>{t('scaleHistory.curve.onScale')}</div> : row.startedAt.slice(0, 10) === jstToday() ? (
+        <div>{t('scaleHistory.curve.notYet')}</div>
+      ) : (
         <>
           <div>{t('scaleHistory.curve.none')}</div>
           <p className="shv-note">{t('scaleHistory.curve.noneNote')}</p>
         </>
-      ) : <div>{t('scaleHistory.curve.onScale')}</div>) : (
+      )) : (
         <>
           {mine?.curve?.points?.length
             ? <Picture curve={mine.curve} value={row.value} t={t} />
