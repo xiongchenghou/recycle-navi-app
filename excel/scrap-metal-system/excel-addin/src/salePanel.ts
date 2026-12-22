@@ -5,6 +5,7 @@
 import type { Api } from './api';
 import { NotSent, excelReason, goRow, readBookId, readForSend } from './saleLedgerBook';
 import { SALE_SHEET } from './saleLedger';
+import { SALE_NO_KAITAN, showRefusal } from './saleRefuse';
 import { createSaleSender, type Draft } from './saleSend';
 import { lastText, viewOf, type SaleState } from './saleView';
 import { load, save, uuid } from './store';
@@ -107,7 +108,11 @@ export function createSalePanel(o: { api: Api; toLogin: () => void; operatorName
     });
     const g = globalThis as any;
     // 開単のボタン・近道は、このブックでは開単をしない（押しても固まらないように受けて断る）
-    g.openBig = (event?: { completed?: () => void }) => { paint({ k: 'notSent', reason: 'このファイルは売鉄記録です。開単は開単のファイルで' }); event?.completed?.(); };
+    g.openBig = (event?: { completed?: () => void }) => {
+      paint({ k: 'notSent', reason: SALE_NO_KAITAN });
+      if (!$('login').hidden) $('lg-err').textContent = SALE_NO_KAITAN; // ログイン前は売鉄の画面が隠れている
+      void showRefusal(O).finally(() => event?.completed?.());
+    };
     g.fixSelected = g.openBig;
     try {
       O?.actions?.associate?.('openBig', g.openBig);
