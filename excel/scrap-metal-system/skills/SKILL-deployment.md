@@ -27,7 +27,7 @@ User(日本) -> Vercel CDN(東京edge) -> React SPA (app.recycle-navi.co.jp)
 
 ## 部署现状 ⚠️
 
-**仓库 Flyway 已到 V239，下一个可用号V240。生产 2026-12-07 00:38 JST SSM只读实测为 V235、failed0，后端 app-20261206-221806-eb71e27f8.jar，前端入口 index-BubTMvyY.js（新仓库 #2 发布后）。合流前仍依main最大+1与所有分支/worktree协调，发布前再实测 `flyway_schema_history`。V78 为意图欠番，发布前复核实体与checksum。**
+**仓库 Flyway 已到 V239，下一个可用号V240。生产 2026-12-22 08:58 JST SSM只读实测为 V239、failed0，后端 app-20261222-000606-ef6d8bc63.jar，前端入口 index-BYR4F_gK.js（#123・#124・#125 发布后）。合流前仍依main最大+1与所有分支/worktree协调，发布前再实测 `flyway_schema_history`。V78 为意图欠番，发布前复核实体与checksum。**
 
 > V98 = 会社しらべ（`V98__lookup_devices.sql`）。2026-09-16 15:29 に `DEPLOY_WITH_MIGRATION=1` で本番適用済み。
 
