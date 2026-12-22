@@ -13,6 +13,7 @@ let cleanup: (() => void)[] = [];
 let sent: any[] = [];
 let calls: { url: string; body?: any }[] = [];
 let takeSeq = 7;
+let offline = false;
 let truck: Record<string, unknown> = {};
 let pushScale: () => void = () => undefined;
 const from = (m: unknown) => window.dispatchEvent(new MessageEvent('message', { data: m, origin: location.origin, source: window }));
@@ -38,12 +39,13 @@ beforeEach(async () => {
     const add = target.addEventListener.bind(target);
     vi.spyOn(target, 'addEventListener').mockImplementation(((n: string, f: EventListener, o?: AddEventListenerOptions) => { add(n, f, o); cleanup.push(() => target.removeEventListener(n, f, o)); }) as never);
   }
-  sent = []; calls = []; truck = { enabled: false, connected: false, value: null, stable: false, seq: null, taken: false, step: null };
+  sent = []; calls = []; offline = false; truck = { enabled: false, connected: false, value: null, stable: false, seq: null, taken: false, step: null };
   vi.spyOn(console, 'info').mockImplementation(() => undefined);
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const b = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ url: String(url), body: b });
     const json = (x: unknown) => new Response(JSON.stringify(x), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (offline) throw new TypeError('Failed to fetch');
     if (String(url).includes('/scale/take')) return json({ ok: true, value: 9000, seq: takeSeq });
     if (String(url).includes('/scale/wait')) return new Promise<Response>((ok) => { pushScale = () => ok(json({ token: 't2', small: truck, truck })); });
     if (String(url).includes('/scale/status')) return json({ token: 't', small: truck, truck });
@@ -112,13 +114,31 @@ describe('「この伝票をクリア」（大窓）', () => {
     expect(tabCount()).toBe(5);
     expect(input('f-customer').value).toBe('客e');
   });
+  it('別の標签へ移ってから戻すと、元の標签へ戻って元の伝票が出る（移った先は触らない）', async () => {
+    await start(); await open(); await open(slip({ clientId: 'next', customerName: 'となりの客' }));
+    const go = (i: number) => document.querySelectorAll<HTMLElement>('#tabs .tab .tab-go')[i].click();
+    go(0); clear(); go(1);
+    expect(input('f-customer').value).toBe('となりの客');
+    expect($('undo').hidden).toBe(false);
+    undo();
+    expect(tabCount()).toBe(2);
+    expect([...document.querySelectorAll('#tabs .tab')].map((x) => x.classList.contains('on'))).toEqual([true, false]);
+    expect(input('f-customer').value).toBe('テスト商事');
+    go(1);
+    expect(input('f-customer').value).toBe('となりの客');
+  });
   it('空の伝票は押しても何も出ない', async () => {
     await start(); clear(); expect($('undo').hidden).toBe(true);
   });
-  it('仮番・直し中・Web で作廃: 釦は席だけ、キーも右クリックも効かない', async () => {
+  it('仮番・正式番号・直し中・Web で作廃／完了: 釦は席だけ、キーも右クリックも効かない', async () => {
     await start();
-    for (const d of [slip({ clientId: 'k', provisionalNo: 'T-1' }), slip({ clientId: 'e', edit: { slipNo: 5, baseVersion: 1, date: '2026-01-01' } })]) {
+    const cases: [Draft, string?][] = [
+      [slip({ clientId: 'k', provisionalNo: 'T-1' })], [slip({ clientId: 'n', slipNo: 6 })], [slip({ clientId: 'e', edit: { slipNo: 5, baseVersion: 1, date: '2026-01-01' } })],
+      [slip({ clientId: 'v', slipNo: 7 }), 'VOID'], [slip({ clientId: 'd', slipNo: 8 }), 'LEDGER_CONFIRMED'],
+    ];
+    for (const [d, status] of cases) {
       await open(d);
+      if (status) { from({ t: 'web', at: '10:00', slips: [{ slip: { id: 1, slipNo: d.slipNo, version: 2, status }, who: 'Web' }] }); await flush(); }
       expect($('b-clear').classList.contains('off')).toBe(true);
       expect($('b-clear').hidden).toBe(false);
       key('Backspace', { ctrlKey: true, shiftKey: true });
@@ -178,7 +198,12 @@ describe('クリアと大秤の読み', () => {
     expect(lastTabs().takeSeqs).toEqual([]);
   });
   it('元に戻せば返さない・読みの印も戻る', async () => {
-    clear(); undo();
+    const cell = () => document.querySelector('#rows input[data-r="0"][data-c="gross"]')!;
+    expect(cell().closest('.from-scale')).not.toBeNull();
+    clear();
+    expect(cell().closest('.from-scale')).toBeNull();
+    undo();
+    expect(cell().closest('.from-scale')).not.toBeNull();
     await vi.advanceTimersByTimeAsync(9000);
     expect(discards()).toHaveLength(0);
     expect(lastTabs().takeSeqs).toEqual([7]);
@@ -199,6 +224,26 @@ describe('クリアと大秤の読み', () => {
     await vi.advanceTimersByTimeAsync(9000);
     expect(discards()).toHaveLength(1);
     expect(lastTabs().takeSeqs).toEqual([7]);
+  });
+  it('取り直した読みは 1 枚の伝票だけが持つ（元の伝票を後でクリアしても、期限が来ても、その読みを返さない）', async () => {
+    clear(); key('F8'); await flush(); undo();
+    clear(); // 元の伝票をもう一度クリア（この伝票はもう読みを持たない）
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(discards()).toHaveLength(1); // 取り直す前に返した 1 回だけ
+    expect(lastTabs().takeSeqs).toEqual([7]);
+  });
+  it('断網: クリアも元に戻すも同じ。期限の返却が届かなくても止まらない', async () => {
+    offline = true; from({ t: 'status', online: false, pending: '' });
+    clear();
+    expect($('undo').hidden).toBe(false);
+    undo();
+    expect(document.querySelector<HTMLInputElement>('#rows input[data-r="0"][data-c="gross"]')!.value.replace(',', '')).toBe('9000');
+    clear();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect($('undo').hidden).toBe(true);
+    type('f-customer', 'つぎの客');
+    expect(input('f-customer').value).toBe('つぎの客');
+    expect($<HTMLButtonElement>('b-clear').disabled).toBe(false);
   });
 });
 
