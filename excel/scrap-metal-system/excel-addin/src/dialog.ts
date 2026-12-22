@@ -1127,6 +1127,8 @@ async function take(field: Field, row: number, seq: number, mode?: 'JUST_LEFT') 
     await giveBackHeld(seq);
     const r = await api.scaleTake({ source: 'truck', seq, targetRef: draft.clientId, targetRow: row, targetField: field, mode });
     if (!r.ok || r.value == null) { msg(takeRefusal(r.code), 'wn'); return; }
+    returning.delete(r.seq ?? seq); // 取り直せた＝前の返却はもう気にしない
+    unreturned.delete(r.seq ?? seq);
     if (locked()) return;
     const l = lineAt(row);
     const old = takes.get(takeKey(row, field));
@@ -1855,6 +1857,8 @@ let undo: { tab: Tab; blankId: string; stopped: boolean } | undefined;
 let undoTimer: ReturnType<typeof setTimeout> | undefined;
 /** 返そうとして届かなかった読み。まだこちらの物なので忘れない（次の F8・F9 で返し直す。窓を閉じたら面板が返す） */
 const unreturned = new Set<number>();
+/** 期限の返却の返事待ち（読み → その回の印）。待つ間に同じ読みを取り直したら外す: 後から失敗と分かっても、使っている読みを「返せなかった」に入れない */
+const returning = new Map<number, symbol>();
 const undoSeqs = () => undo?.tab.takes.map(([, seq]) => seq) ?? [];
 const heldSeqs = () => [...undoSeqs(), ...unreturned];
 
@@ -1920,7 +1924,18 @@ function endUndo() {
   const seqs = undoSeqs();
   undo = undefined;
   if (!seqs.length) return;
-  for (const s of seqs) void api.scaleDiscard(s).catch(() => { unreturned.add(s); renderScale(); sendTabs(); });
+  for (const s of seqs) {
+    const mark = Symbol();
+    returning.set(s, mark);
+    void api.scaleDiscard(s).then(() => true, () => false).then((ok) => {
+      if (returning.get(s) !== mark) return; // 取り直された・新しい返却が走っている
+      returning.delete(s);
+      if (ok) return;
+      unreturned.add(s);
+      renderScale();
+      sendTabs();
+    });
+  }
   renderScale();
   sendTabs();
 }
@@ -1935,7 +1950,6 @@ async function giveBackHeld(seq: number) {
   unreturned.add(seq);
   try { await api.scaleDiscard(seq); } catch (e) {
     if (u && u === undo && before?.some(([, s]) => s === seq)) { u.tab.takes = before; unreturned.delete(seq); }
-    else sendTabs();
     throw e;
   }
   unreturned.delete(seq);

@@ -15,6 +15,7 @@ let calls: { url: string; body?: any }[] = [];
 let takeSeq = 7;
 let offline = false;
 let slowDiscard: Promise<unknown> | undefined;
+let slowTake: Promise<unknown> | undefined;
 let truck: Record<string, unknown> = {};
 let pushScale: () => void = () => undefined;
 const from = (m: unknown) => window.dispatchEvent(new MessageEvent('message', { data: m, origin: location.origin, source: window }));
@@ -40,7 +41,7 @@ beforeEach(async () => {
     const add = target.addEventListener.bind(target);
     vi.spyOn(target, 'addEventListener').mockImplementation(((n: string, f: EventListener, o?: AddEventListenerOptions) => { add(n, f, o); cleanup.push(() => target.removeEventListener(n, f, o)); }) as never);
   }
-  sent = []; calls = []; offline = false; slowDiscard = undefined; truck = { enabled: false, connected: false, value: null, stable: false, seq: null, taken: false, step: null };
+  sent = []; calls = []; offline = false; slowDiscard = slowTake = undefined; truck = { enabled: false, connected: false, value: null, stable: false, seq: null, taken: false, step: null };
   vi.spyOn(console, 'info').mockImplementation(() => undefined);
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const b = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
@@ -48,6 +49,7 @@ beforeEach(async () => {
     const json = (x: unknown) => new Response(JSON.stringify(x), { status: 200, headers: { 'Content-Type': 'application/json' } });
     if (slowDiscard && String(url).includes('discard')) await slowDiscard;
     if (offline) throw new TypeError('Failed to fetch');
+    if (slowTake && String(url).includes('/scale/take')) await slowTake;
     if (String(url).includes('/scale/take')) return json({ ok: true, value: 9000, seq: takeSeq });
     if (String(url).includes('/scale/wait')) return new Promise<Response>((ok) => { pushScale = () => ok(json({ token: 't2', small: truck, truck })); });
     if (String(url).includes('/scale/status')) return json({ token: 't', small: truck, truck });
@@ -259,6 +261,55 @@ describe('クリアと大秤の読み', () => {
     expect(discards()).toHaveLength(2);
     expect(takesN()).toHaveLength(2);
     expect(lastTabs().takeSeqs).toEqual([7]);
+  });
+  const band = async (taken: boolean) => { truck.taken = taken; pushScale(); await flush(); };
+  /** 期限の返却が宙に浮いたまま、秤は「取れる」に戻り、同じ読みを 1 行目に取り直したところ */
+  const retakeWhileReturning = async () => {
+    let fail!: (e: Error) => void;
+    slowDiscard = new Promise((_, no) => { fail = no; });
+    clear();
+    await vi.advanceTimersByTimeAsync(8100);
+    slowDiscard = undefined;
+    await band(false);
+    key('F8'); await flush();
+    await band(true);
+    return fail;
+  };
+  it('期限の返却が、取り直した後で失敗しても、使っている読みを「取れる」に戻さない（同じ重さを 2 行に入れない）', async () => {
+    const fail = await retakeWhileReturning();
+    expect(takesN()).toHaveLength(2);
+    fail(new TypeError('Failed to fetch')); await flush();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(lastTabs().takeSeqs).toEqual([7]);
+    expect($('scale').dataset.kind).not.toBe('ready');
+    key('F8'); await flush();
+    expect(takesN()).toHaveLength(2);
+  });
+  it('期限の返却が、取り直しの返事を待つ間に失敗しても同じ', async () => {
+    let fail!: (e: Error) => void, taken!: (v?: unknown) => void;
+    slowDiscard = new Promise((_, no) => { fail = no; });
+    clear();
+    await vi.advanceTimersByTimeAsync(8100);
+    await band(false);
+    slowTake = new Promise((ok) => { taken = ok; });
+    key('F8'); await flush();
+    fail(new TypeError('Failed to fetch')); await flush();
+    taken(); await flush();
+    await band(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(lastTabs().takeSeqs).toEqual([7]);
+    expect($('scale').dataset.kind).not.toBe('ready');
+  });
+  it('取り直した読みをもう一度クリアして返した後に、古い返却が失敗しても、返し終えた読みを預け直さない', async () => {
+    const fail = await retakeWhileReturning();
+    clear();
+    let done!: (v?: unknown) => void;
+    slowDiscard = new Promise((ok) => { done = ok; });
+    await vi.advanceTimersByTimeAsync(8100);
+    fail(new TypeError('Failed to fetch')); await flush();
+    done(); await flush();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(lastTabs().takeSeqs).toEqual([]);
   });
   it('断網: クリアも元に戻すも同じ。期限の返却が届かなくても止まらない', async () => {
     offline = true; from({ t: 'status', online: false, pending: '' });
