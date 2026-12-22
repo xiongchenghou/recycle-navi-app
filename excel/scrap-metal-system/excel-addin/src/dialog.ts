@@ -26,6 +26,7 @@ import { uuid } from './store';
 import { suggest, type Product } from './suggest';
 import { hasUnsavedInput, type DiscardKind } from './discard';
 import { tabCloseView } from './tabCloseView';
+import { CLEAR_BLOCK_TEXT, UNDO_FULL, UNDO_MS, clearBlock, clearSummary, isClearShortcut, isPristine, undoPlace, unheld } from './clearSlip';
 import { meterFace, renderMeter } from './scaleMeter';
 import { recentView } from './recent';
 import type { HistorySlip } from './api';
@@ -245,7 +246,8 @@ function rowCount() {
 
 /** Web が開いている伝票を変えた印（clientId → 印・webWatch.ts）。作廃・完了は直せない */
 const marks = new Map<string, WebMark & { seen?: boolean }>();
-const webLock = () => { const k = marks.get(draft.clientId)?.kind; return k === 'void' || k === 'done'; };
+const webLockOf = (id: string) => { const k = marks.get(id)?.kind; return k === 'void' || k === 'done'; };
+const webLock = () => webLockOf(draft.clientId);
 const locked = () => inLedger(draft) || webLock();
 
 function cellInput(i: number, c: Col): HTMLInputElement | null {
@@ -395,6 +397,7 @@ function renderTrade() {
   }
   $('pay-note').textContent = sale ? '販売は支払方法を選びません' : draft.customerId == null ? '月結・振込は登録済みのお客様だけ' : '';
   $('slip-no').textContent = slipHeader(draft);
+  renderClear();
   $('price-unit').textContent = sale ? '¥/kg 売値' : '¥/kg';
   renderRecent();
 }
@@ -421,6 +424,7 @@ function renderWebBar() {
   const bar = $('web-bar');
   // 作廃・完了は保存できない（save() でも止める）。押せそうに見せない
   if (!busy) $<HTMLButtonElement>('b-save').disabled = webLock();
+  renderClear();
   const show = !!m && m.kind !== 'reloaded';
   bar.hidden = !show;
   if (!show) return;
@@ -1068,9 +1072,12 @@ function startScale() {
   );
 }
 
+/** 今の大秤。クリアした伝票が「元に戻す」のために持っている読みは、まだ取れる物として見せる（取る時に先に返す） */
+const truckNow = () => unheld(scale?.truck, heldSeqs());
+
 function curBand(): Band {
   if (!scale) return scaleErr === 404 || scaleErr === 403 || scaleErr === 401 ? { kind: 'hidden' } : { kind: 'offline' };
-  return band(scale.truck, reservation != null);
+  return band(truckNow(), reservation != null);
 }
 
 /** 今の光標（表の欄にいるときだけ） */
@@ -1113,8 +1120,10 @@ function endReservation(text?: string) {
 
 async function take(field: Field, row: number, seq: number, mode?: 'JUST_LEFT') {
   taking = true;
+  renderClear();
   const t = performance.now();
   try {
+    await giveBackHeld(seq);
     const r = await api.scaleTake({ source: 'truck', seq, targetRef: draft.clientId, targetRow: row, targetField: field, mode });
     if (!r.ok || r.value == null) { msg(takeRefusal(r.code), 'wn'); return; }
     if (locked()) return;
@@ -1135,6 +1144,7 @@ async function take(field: Field, row: number, seq: number, mode?: 'JUST_LEFT') 
     if (expired) showRelogin();
   } finally {
     taking = false;
+    renderClear();
     renderScale();
   }
 }
@@ -1157,7 +1167,7 @@ function shiftTakes(i: number) {
 
 function onScaleChange() {
   if (reservation) {
-    const st = reservationStep(scale?.truck, performance.now() - reservation.at);
+    const st = reservationStep(truckNow(), performance.now() - reservation.at);
     if (st.do === 'fire' && scale?.truck.seq != null) {
       const { field, row } = reservation;
       endReservation();
@@ -1180,7 +1190,7 @@ function renderScale() {
   renderMeter(el, meterFace({
     band: b,
     netDown: !scale, // 読みに行けない（404・403・401 は上で hidden）。秤そのものの未接続は scale.truck.connected=false
-    one: scale?.truck,
+    one: truckNow(),
     now: Date.now(),
     reservation: reservation && { row: reservation.row, field: reservation.field, elapsedMs: performance.now() - reservation.at },
     taking,
@@ -1269,6 +1279,7 @@ function endSave() {
   const b = $<HTMLButtonElement>('b-save');
   b.disabled = webLock();
   b.innerHTML = `保存して印刷 <kbd>${modLabel('P')}</kbd>`;
+  renderClear();
 }
 
 function save() {
@@ -1290,6 +1301,7 @@ function save() {
   const b = $<HTMLButtonElement>('b-save');
   b.disabled = true;
   b.textContent = '保存中…';
+  renderClear();
   msg([splitNote(compact.lines.length), unpriced ? unpricedNote(unpriced) : ''].filter(Boolean).join('　'), unpriced ? 'wn' : '');
   link.send({ t: 'save', draft });
 }
@@ -1742,6 +1754,7 @@ function cfDone(choice: 'excel' | 'web' | 'copy' | 'later') {
   const b = $<HTMLButtonElement>('b-save');
   b.disabled = true;
   b.textContent = choice === 'excel' ? 'Excel の版を送っています…' : 'Web の版に戻しています…';
+  renderClear();
   saveStarted = performance.now();
   link.send({ t: 'resolve', clientId: c.clientId, choice });
 }
@@ -1812,6 +1825,8 @@ function renderTabs() {
   bar.replaceChildren(...items, plus);
   if (!tabsShown && tabs.length > 1) { tabsShown = true; report('dlg_tabs_shown', 0, { tabs: tabs.length }); }
   if (!was && measureFit()) refit();
+  // 満杯で止めていた「元に戻す」は、1 枚空いたらまた数え始める
+  if (undo?.stopped && tabs.length < MAX_TABS) runUndo();
 }
 
 /** 打ちかけを面板へ（面板が本機の localStorage に残す）。読み値は窓を閉じたら面板が返す */
@@ -1819,8 +1834,9 @@ function sendTabs() {
   clearTimeout(tabsTimer);
   tabsTimer = undefined;
   const ds = draftsNow();
+  const held = heldSeqs(); // クリアした伝票の読みも、窓を閉じたら面板が返す
   const seqs = tabs.flatMap((t, i) => (inLedger(ds[i]) ? [] : i === active ? [...takes.values()] : t.takes.map(([, v]) => v)));
-  link.send({ t: 'tabs', kept: keepable(ds, today()), takeSeqs: seqs });
+  link.send({ t: 'tabs', kept: keepable(ds, today()), takeSeqs: [...seqs, ...held] });
 }
 
 /** 打つたびに送らない（0.8 秒まとめる）。標签の名前はすぐ直す */
@@ -1829,6 +1845,136 @@ function queueTabs() {
   renderTabs();
   clearTimeout(tabsTimer);
   tabsTimer = setTimeout(sendTabs, 800);
+}
+
+/* ---------- この伝票をクリア（clearSlip.ts・大王 2026-12-22 草稿承認） ---------- */
+
+/** クリアした伝票（標签まるごと）と、代わりに置いた白紙の clientId。1 つだけ持つ */
+let undo: { tab: Tab; blankId: string; stopped: boolean } | undefined;
+let undoTimer: ReturnType<typeof setTimeout> | undefined;
+const heldSeqs = () => undo?.tab.takes.map(([, seq]) => seq) ?? [];
+
+/** 釦の出し方: 使えない伝票は席だけ残す・待てば押せるなら灰色 */
+function renderClear() {
+  const b = $<HTMLButtonElement>('b-clear');
+  const block = clearBlock(draft, { webLocked: webLock(), busy: busy || taking });
+  b.classList.toggle('off', block === 'locked' || block === 'edit');
+  b.disabled = block != null;
+}
+
+/** 走っている車号・名前の照会を捨てる（返事が別の中身に書き込まない） */
+function dropLookups() {
+  leaveTab();
+  clearTimeout(plateTimer);
+  clearTimeout(nameTimer);
+  nameSeq++;
+}
+
+function clearSlip() {
+  if (clearBlock(draft, { webLocked: webLock(), busy: busy || taking }) || isPristine(draft, takes.size)) return;
+  endUndo(); // 前のクリアはもう戻せない
+  dropLookups();
+  stash();
+  const tab = tabs[active];
+  tabs[active] = blankTab();
+  curRow = 0;
+  resetBlank();
+  undo = { tab, blankId: draft.clientId, stopped: false };
+  runUndo();
+  renderScale();
+  sendTabs();
+  report('dlg_clear', 0, { lines: tab.draft.lines.length });
+}
+
+/** 8 秒を（はじめから）数える */
+function runUndo() {
+  if (!undo) return;
+  undo.stopped = false;
+  showUndo('入力内容をクリアしました', clearSummary(undo.tab.draft));
+  $('undo').style.setProperty('--undo-ms', `${UNDO_MS}ms`);
+  void $('undo').offsetWidth; // 蓝条を頭から
+  $('undo').classList.add('run');
+  undoTimer = setTimeout(endUndo, UNDO_MS);
+}
+
+function showUndo(title: string, text: string, cls = '') {
+  clearTimeout(undoTimer);
+  $('undo-t').textContent = title;
+  $('undo-p').textContent = text;
+  $('undo').className = `undo ${cls}`.trim();
+  $('undo').hidden = false;
+}
+
+function hideUndo() {
+  clearTimeout(undoTimer);
+  $('undo').hidden = true;
+}
+
+/** 戻せる時間が終わった: 持っていた読みを返す（届かなくても開単は止めない） */
+function endUndo() {
+  hideUndo();
+  const seqs = heldSeqs();
+  undo = undefined;
+  if (!seqs.length) return;
+  for (const s of seqs) void api.scaleDiscard(s).catch(() => undefined);
+  renderScale();
+  sendTabs();
+}
+
+/** クリアした伝票が持っている読みをもう一度取る前に返す。元に戻しても、その欄は手で打った数字として残る */
+async function giveBackHeld(seq: number) {
+  const u = undo;
+  if (!u || !heldSeqs().includes(seq)) return;
+  const before = u.tab.takes;
+  u.tab.takes = before.filter(([, s]) => s !== seq); // 先に外す: 待つ間に 8 秒が過ぎても、取り直した読みを後から返してしまわない
+  try { await api.scaleDiscard(seq); } catch (e) { u.tab.takes = before; throw e; }
+}
+
+function undoClear() {
+  if (!undo || busy || taking) return;
+  stash();
+  const place = undoPlace(tabs.map((t) => ({ draft: t.draft, takes: t.takes.length })), active, undo.blankId);
+  if (place.do === 'full') { showUndo('まだ元に戻していません', UNDO_FULL); undo.stopped = true; return; }
+  const { tab } = undo;
+  undo = undefined;
+  dropLookups();
+  const left = tabs[active];
+  tabs.splice(place.at, place.do === 'replace' ? 1 : 0, tab);
+  // 台帳に入った標签は離れたら閉じる（switchTab と同じ）
+  if (inLedger(left.draft)) tabs = tabs.filter((t) => t !== left);
+  active = tabs.indexOf(tab);
+  loadTab();
+  sendTabs();
+  showUndo(place.do === 'insert' && place.keptLeft ? '元に戻しました（今の入力は左のタブに残っています）' : '元に戻しました', '', 'ok');
+  undoTimer = setTimeout(hideUndo, 4000);
+  report('dlg_clear_undo', 0, { place: place.do });
+}
+
+/* 標签の右クリック */
+let menuFor = '';
+function openTabMenu(e: MouseEvent) {
+  const el = (e.target as HTMLElement).closest('.tab');
+  if (!el) return;
+  e.preventDefault();
+  const d = draftsNow()[[...$('tabs').querySelectorAll('.tab')].indexOf(el)];
+  if (!d) return;
+  menuFor = d.clientId;
+  const block = clearBlock(d, { webLocked: webLockOf(d.clientId), busy: busy || taking });
+  $<HTMLButtonElement>('tm-clear').disabled = block != null;
+  $('tm-note').textContent = block ? CLEAR_BLOCK_TEXT[block] : '';
+  const m = $('tmenu');
+  m.hidden = false;
+  const r = m.getBoundingClientRect();
+  m.style.left = `${Math.max(8, Math.min(e.clientX, innerWidth - r.width - 8))}px`;
+  m.style.top = `${Math.max(8, Math.min(e.clientY, innerHeight - r.height - 8))}px`;
+}
+const closeTabMenu = () => { $('tmenu').hidden = true; };
+function menuClear() {
+  closeTabMenu();
+  const i = draftsNow().findIndex((d) => d.clientId === menuFor);
+  if (i < 0) return;
+  if (i !== active) switchTab(i); // 消す伝票を前に出してから（何が消えたか見える）
+  if (draft.clientId === menuFor) clearSlip();
 }
 
 function samePlateHint() {
@@ -1934,6 +2080,12 @@ function wire() {
 
   $('b-save').addEventListener('click', save);
   $('b-new').addEventListener('click', newSlip);
+  $('b-clear').addEventListener('click', clearSlip);
+  $('undo-go').addEventListener('click', undoClear);
+  $('tabs').addEventListener('contextmenu', openTabMenu);
+  $('tm-clear').addEventListener('click', menuClear);
+  document.addEventListener('mousedown', (e) => { if (!(e.target as HTMLElement).closest('#tmenu')) closeTabMenu(); });
+  window.addEventListener('blur', closeTabMenu);
   $('b-close').addEventListener('click', backToExcel);
   $('web-copy').addEventListener('click', () => {
     const no = draft.edit?.slipNo ?? draft.slipNo;
@@ -1964,6 +2116,7 @@ function wire() {
     if (ledgerKey(e)) return;
     if (printConfirmKey(e)) return;
     if (cfKey(e)) return;
+    if (!$('tmenu').hidden) { closeTabMenu(); if (e.key === 'Escape') { e.preventDefault(); return; } }
     // Ctrl+Tab / Ctrl+Shift+Tab: 標签を移る（Mac も Ctrl。Excel が取るかは実機で見る）
     if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
       e.preventDefault();
@@ -1972,6 +2125,7 @@ function wire() {
     }
     const printing = !$('printer').hidden;
     if (!printing && (e.key === 'F8' || e.key === 'F9')) { e.preventDefault(); press(e.key === 'F8' ? 'gross' : 'tare'); return; }
+    if (!printing && isClearShortcut(e)) { e.preventDefault(); clearSlip(); return; }
     if (!printing && e.key === 'F2') { e.preventDefault(); const fp = focusPos(); openPicker(fp ? fp.row : curRow); return; }
     if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === 'p' || e.key === 'Enter')) {
       e.preventDefault();
@@ -1991,6 +2145,7 @@ function wire() {
   });
   window.addEventListener('resize', () => {
     closeSugg();
+    closeTabMenu();
     if (measureFit()) refit();
   });
   $('grid-wrap').addEventListener('scroll', () => {

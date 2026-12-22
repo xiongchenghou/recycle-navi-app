@@ -30,6 +30,7 @@
         </div>
         <span id="pay-note" class="pay-note"></span>
       </div>
+      <button id="b-clear" class="clr" type="button" tabindex="-1" title="この伝票の入力を全部消します（8 秒以内なら元に戻せます）"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>この伝票をクリア</button>
       <div class="slipno"><span class="cap">伝票番号</span><b id="slip-no">新規伝票</b></div>
       <div class="meta"><span id="who"></span><span id="st" class="dot wn">確認中</span><span id="sync" class="sync"></span><span id="save-bar" class="save-bar" role="alert" title="ファイルが未保存です。今すぐ保存してください" hidden>ファイルが未保存です。今すぐ保存してください</span><span id="prov-bar" class="prov-bar" role="status" title="仮番で開単中・接続後に正式番号へ" hidden>仮番で開単中<span class="prov-more">・接続後に正式番号へ</span></span></div>
       <button id="b-close" class="btn ghost" title="Excel に戻る">Excel に戻る <kbd>Esc</kbd></button>
@@ -194,6 +195,10 @@
         </footer>
       </div>
     </div>
+
+    <!-- 「この伝票をクリア」の後 8 秒だけ出る（clearSlip.ts）。浮き層＝何も押し動かさない -->
+    <div id="undo" class="undo" role="status" hidden><b id="undo-t"></b><p id="undo-p"></p><button id="undo-go" type="button">元に戻す</button><i aria-hidden="true"></i></div>
+    <div id="tmenu" class="tmenu" role="menu" hidden><button id="tm-clear" type="button" role="menuitem"><span>本単をクリア<small id="tm-note"></small></span><kbd>Ctrl+Shift+Backspace</kbd></button></div>
 
     <div id="boot" class="boot">面板とつないでいます…</div>
   </div>

@@ -77,6 +77,13 @@ kbd{font-family:var(--num);font-size:11px;font-weight:600;padding:1px 5px;border
 .pay-note{font-size:12px;color:var(--muted);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px}
 .slipno{display:flex;align-items:baseline;gap:8px;margin-left:auto;white-space:nowrap;flex:none}
 .slipno b{font-size:18px;font-family:var(--num);font-variant-numeric:tabular-nums}
+/* この伝票をクリア（伝票番号の左）。使えない伝票では席を残して見えなくする（裁定 111） */
+.clr{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 12px;margin-left:auto;flex:none;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--muted);font-weight:700;font-size:14px;white-space:nowrap;cursor:pointer;transition:opacity .15s .25s}
+.clr svg{width:16px;height:16px}
+.clr:hover:not(:disabled){color:var(--bad);border-color:var(--bad)}
+.clr:disabled{opacity:.4;cursor:not-allowed}
+.clr.off{visibility:hidden}
+.clr+.slipno{margin-left:0}
 .meta{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted);white-space:nowrap;flex:none}
 
 /* ---------- 左（お客様・表・備考）と右（大秤・合計） ---------- */
@@ -437,3 +444,23 @@ kbd{font-family:var(--num);font-size:11px;font-weight:600;padding:1px 5px;border
 .rl-f{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
 .rl-f input{height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font-size:16px}
 .rl-f input:focus{outline:2px solid var(--blue);outline-offset:1px}
+
+/* ---------- 「クリア」の後の「元に戻す」・標签の右クリック（clearSlip.ts）。どちらも浮き層 ---------- */
+.undo{position:fixed;z-index:9;left:14px;bottom:76px;width:min(560px,60vw);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:14px 16px 16px;border:1px solid rgba(255,255,255,.22);border-radius:12px;background:#1d1d1f;color:#fff;box-shadow:0 12px 32px rgba(0,0,0,.35);overflow:hidden}
+.undo b{font-size:16px}
+.undo p{grid-column:1;margin:0;font-size:13px;line-height:1.5;color:#d2d2d7;overflow-wrap:anywhere}
+.undo p:empty{display:none}
+.undo button{grid-column:2;grid-row:1/3;height:44px;padding:0 18px;border:0;border-radius:8px;background:#fff;color:#1d1d1f;font-weight:800;font-size:15px;white-space:nowrap;cursor:pointer}
+.undo button:focus-visible{outline:3px solid #5ab0ff;outline-offset:2px}
+.undo i{position:absolute;left:0;bottom:0;width:100%;height:4px;background:#5ab0ff;transform-origin:left}
+.undo.run i{animation:undo-left var(--undo-ms,8000ms) linear forwards}
+@keyframes undo-left{to{transform:scaleX(0)}}
+.undo.ok{display:block;width:auto;max-width:60vw;background:#1e7a35}
+.undo.ok button,.undo.ok i{display:none}
+.tmenu{position:fixed;z-index:9;min-width:290px;padding:6px 0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);box-shadow:0 12px 32px rgba(0,0,0,.25)}
+.tmenu button{display:flex;justify-content:space-between;gap:20px;align-items:center;width:100%;padding:10px 18px;border:0;background:transparent;color:inherit;font-size:15px;text-align:left;cursor:pointer}
+.tmenu button:hover:not(:disabled){background:var(--soft)}
+.tmenu button:disabled{color:var(--faint);cursor:not-allowed}
+.tmenu small{display:block;font-size:12px}
+.tmenu small:empty{display:none}
+.tmenu kbd{flex:none}
