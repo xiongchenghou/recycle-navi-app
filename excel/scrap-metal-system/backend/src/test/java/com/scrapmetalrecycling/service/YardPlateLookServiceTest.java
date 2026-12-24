@@ -317,6 +317,43 @@ class YardPlateLookServiceTest {
         assertThat(calls).isEqualTo(2);
     }
 
+    /** 本番の AI はナンバーが無いとき枠を空ではなく「大きさの無い枠」で返す（2026-12-20〜23 実測: 0,0,0,0 や 0.5,0.5,0.5,0.5） */
+    private static RawPlate forkliftBox(double l, double t, double r, double b) {
+        return new RawPlate("none", null, null, null, null, null, l, t, r, b, "forklift");
+    }
+
+    @Test
+    void 大きさの無い枠は枠と数えない_フォークリフトと言い切る() {
+        double[][] empties = {{0, 0, 0, 0}, {0.5, 0.5, 0.5, 0.5}, {0.2, 0.3, 0.2, 0.6}, {0.2, 0.3, 0.6, 0.3}};
+        for (double[] e : empties) {
+            calls = 0;
+            UUID id = begin(s);
+            answers.add(forkliftBox(e[0], e[1], e[2], e[3]));
+            answers.add(forkliftBox(e[0], e[1], e[2], e[3]));
+            s.frame(id, 2, JPEG);
+            s.frame(id, 2, JPEG);
+            assertThat(look(id).state()).as(java.util.Arrays.toString(e)).isEqualTo(State.FORKLIFT);
+            assertThat(calls).as("読み直さない").isEqualTo(2);
+        }
+    }
+
+    @Test
+    void 本物の枠が出ていればフォークリフトと言わない_番号が潰れたトラックかもしれない() {
+        UUID id = begin(s);
+        for (int i = 0; i < 8; i++) answers.add(forkliftBox(0.4, 0.4, 0.6, 0.6));
+        s.frame(id, 2, JPEG);
+        s.frame(id, 2, JPEG);
+        assertThat(look(id).state()).isNotEqualTo(State.FORKLIFT);
+    }
+
+    @Test
+    void トラックの大きさの無い枠は今までどおり_区画を余分に読まない() {
+        UUID id = begin(s);
+        answers.add(new RawPlate("none", null, null, null, null, null, 0.0, 0.0, 0.0, 0.0, "truck"));
+        s.frame(id, 2, JPEG);
+        assertThat(calls).as("AI の費用を増やさない").isEqualTo(1);
+    }
+
     @Test
     void フォークリフトの次の写りで番号が読めたら_普通に答える() {
         UUID id = begin(s);

@@ -640,9 +640,17 @@ public class YardPlateLookService {
     /** 主が続けてこの枚数「フォークリフト」と答えたら言い切る */
     static final int FORKLIFT_FRAMES = 2;
 
-    /** AI が「いちばん大きく写っている物」をフォークリフトと答え、ナンバーも枠も無い（全景の読みだけで決める） */
+    /**
+     * AI が「いちばん大きく写っている物」をフォークリフトと答え、ナンバーも枠も無い（全景の読みだけで決める）。
+     * 🔴 {@code seen()} で聞かない: 本番の AI はナンバーが無いとき枠を空ではなく大きさの無い枠（0,0,0,0 など）で返す
+     */
     private static boolean forkliftOnly(Attempt a, byte[] whole) {
-        return a != null && a.image() == whole && !a.seen() && "forklift".equals(a.raw().vehicleType());
+        return a != null && a.image() == whole && !a.plate() && !hasArea(a.box())
+                && "forklift".equals(a.raw().vehicleType());
+    }
+
+    private static boolean hasArea(double[] box) {
+        return box != null && box[2] > box[0] && box[3] > box[1];
     }
 
     /** 主の 2 枚がフォークリフトで、どのカメラにも番号（欠けを含む）が無い */
